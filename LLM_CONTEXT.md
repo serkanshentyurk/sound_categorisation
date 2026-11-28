@@ -173,6 +173,8 @@ cluster folders to the same place on a laptop.
 - Per-session PSE at this cohort's sigma has SE ≈ 0.1; `pse_fixed` (only the criterion free) is steadier.
   `pse_dynamics` τ is not identifiable at ~500 trials; it is in the tables and per-animal PDFs, not on the
   summary pages, for that reason.
+- Neither October validation run (`model_identification/synthetic_uniform_k50/2026-11-10_0841_08dbd30`,
+  `…_0842_08dbd30`) holds model-identification results: there is no recovery of the October networks to compare.
 - SS03 has no data. SS10, SS17 and SS19 have Uniform sessions but fewer than 4 that pass the model-identification
   selection, so the fits cover 19 mice. SS02, SS10, SS12, SS17, SS19 and SS22 have no Hard sessions; SS19 has no
   laser or masking sessions either. The snapshot also holds eight later mice (SS25–SS35) and `TEST`, one session

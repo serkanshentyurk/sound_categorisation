@@ -3,6 +3,11 @@
 
 ## Unreleased
 
+- **Notebook 91 reads each network's SBC at its own full data** (5 sessions for pooled, 1 for single): it assumed 5
+  for every network and stopped at the single network, whose SBC is at one session. The CV-halves panel lists only
+  the networks that have halves. Neither October validation run (`synthetic_uniform_k50/2026-11-10_0841_08dbd30`,
+  `…_0842_08dbd30`) holds model-identification results, so `call_summary_compare.csv` has nothing to compare; the
+  notebook says so.
 - **Records for the thesis (26 November 2026).** No report number changes; no option or function is renamed.
   - `sc-validation-tables` with `--real` also writes `real_votes.csv`: one row per run, animal and method, with the
     model with the lower mean held-out error, its p-value, the call (p < 0.05) and each model's mean held-out error;
