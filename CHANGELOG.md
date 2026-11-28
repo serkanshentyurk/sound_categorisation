@@ -3,6 +3,13 @@
 
 ## Unreleased
 
+- **The October validation comparison is dropped (28 November 2026).** Both October validation runs are empty, and
+  the October networks were a first attempt that the thesis does not describe. Notebook 91 loses its October
+  validation section, says why the single-session network has no vote (one pair per session, at most 5: the exact
+  Wilcoxon's smallest p is 0.0625) and where the network checks are (`<run>/network_check/`). Notebook 11 gives the
+  validation cohort's size, 100 + 100. `LLM_CONTEXT.md`: 9 of 19 calls unchanged against the October run (not 8)
+  and no mouse SC in both; the grid over the SBI prior listed among the departures from the manuscript.
+  `--october-validation` stays: it compares any older validation run.
 - **Notebook 91 reads each network's SBC at its own full data** (5 sessions for pooled, 1 for single): it assumed 5
   for every network and stopped at the single network, whose SBC is at one session. The CV-halves panel lists only
   the networks that have halves. Neither October validation run (`synthetic_uniform_k50/2026-11-10_0841_08dbd30`,

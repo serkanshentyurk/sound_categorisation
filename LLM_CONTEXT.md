@@ -61,18 +61,27 @@ notebook 13.
   not refuted.
 
 Model identification, November 2026: the final runs; notebooks 11 and 91. The method is the lab manuscript's
-(update matrices, two-fold CV repeated over seeds, the lower-error model called at p < 0.05) with three
+(update matrices, two-fold CV repeated over seeds, the lower-error model called at p < 0.05) with four
 departures: fits on Uniform only (the manuscript fitted Hard-A plus Uniform where it had both), 16 grid-search
-seeds (the manuscript's 64) and SBI beside grid search. It is descriptive: too few mice to test BE against SC.
+seeds (the manuscript's 64), SBI beside grid search, and a grid over the SBI prior instead of the manuscript's
+(`grid_search.MANUSCRIPT_GRID`): σ_percep to 0.50 where it stopped at 0.30 (the pooled SC posterior medians of 10
+of the 19 mice lie above 0.30), BE's learning rates down to 0.005 and 0.001, log-spaced, where they started at 0.1
+and 0.05, and SC's γ from 0.30 and σ_update from 0.05, where both started at 0.1. It is descriptive: too few mice
+to test BE against SC.
 
 - Calls (`model_identification/all-mice/2026-11-17_2256_195866b`, 19 mice): 11 BE, 2 SC (SS14, SS22), 1 split
   (SS07), 5 unclear; none contested. Grid search is significant in 4 of 19; 9 of the 11 BE calls rest on SBI
   alone; the two-vote rule calls only SS09 and SS12. The manuscript's mice: 24 BE, 7 SC of 31. Against the October
-  run (`all-mice/2026-10-23_0951_64a0f89`, scored with today's two voters): 8 of 19 calls unchanged; SS14 and
-  SS22 moved from BE to SC. As reported in October: 12 BE, 3 SC, 4 unclear.
+  run (`all-mice/2026-10-23_0951_64a0f89`, scored with today's two voters): 9 of 19 calls unchanged; the BE
+  majority holds (7 mice BE in both), but no mouse is SC in both: October's SC calls (SS04, SS07, SS15) are now
+  unclear or split, and SS14 and SS22 moved from BE to SC. As reported in October: 12 BE, 3 SC, 4 unclear. The
+  October networks were a first attempt; the thesis does not describe them.
 - Validation (`model_identification/synthetic_uniform_learning_k100/2026-11-17_2358_195866b`, 100 synthetic mice
   per model shaped like the real ones): the consensus is right for 136 of 154 calls; SBI-pooled calls 13 % of true
   SC mice BE, 1 % the other way; grid search leaves 83 % of BE mice uncalled; SBC: 2 of 32 KS tests below 0.05.
+  The 90 % intervals run slightly narrow: 29 of 32 coverage cells below 0.90, median 0.887. The single-session
+  network cannot vote: its comparison has one pair per session, and with at most 5 pairs the exact Wilcoxon's
+  smallest p is 0.0625.
 - Range check (the all-mice run, `range/uniform/`): 14 of 38 mouse–model rows lie outside the simulations under
   the learning prior (31 under the manuscript's). BE calls with BE statistics outside: SS11, SS12, SS13, SS18, SS21.
 - Noise floor (`noise_floor/all-mice/2026-11-26_1322_2e52ece`): a model with no trial history scores a median 1.20
@@ -174,7 +183,10 @@ cluster folders to the same place on a laptop.
   `pse_dynamics` τ is not identifiable at ~500 trials; it is in the tables and per-animal PDFs, not on the
   summary pages, for that reason.
 - Neither October validation run (`model_identification/synthetic_uniform_k50/2026-11-10_0841_08dbd30`,
-  `…_0842_08dbd30`) holds model-identification results: there is no recovery of the October networks to compare.
+  `…_0842_08dbd30`) holds model-identification results: there is no recovery of the October networks to compare,
+  and the comparison is dropped (28 November 2026).
+- A validation run's network checks are in its `network_check/`, beside `tables/`: a copy of `tables/` alone
+  leaves notebook 91 §1 empty.
 - SS03 has no data. SS10, SS17 and SS19 have Uniform sessions but fewer than 4 that pass the model-identification
   selection, so the fits cover 19 mice. SS02, SS10, SS12, SS17, SS19 and SS22 have no Hard sessions; SS19 has no
   laser or masking sessions either. The snapshot also holds eight later mice (SS25–SS35) and `TEST`, one session
