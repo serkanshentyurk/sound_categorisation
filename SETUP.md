@@ -61,11 +61,14 @@ On the cluster, after `load-env` and `sc-update`:
 conda create -n sound_cat_disrnn -c conda-forge python=3.11 graphviz
 load-env disrnn
 pip install -e ".[dev,disrnn]"
-pytest tests/disrnn -q
+taskset -c 0 pytest tests/disrnn -q
 ```
 
 `load-env disrnn` (`source slurm/env.sh disrnn`) loads this environment as `load-env` loads `sound_cat`. `sc-update`
-works in either; after a change to the `[disrnn]` pins, run `pip install -e ".[dev,disrnn]"` again.
+works in either; after a change to the `[disrnn]` pins, run `pip install -e ".[dev,disrnn]"` again. On the login
+node, run anything that computes with JAX on one core, as above: the node caps the threads one user can start, JAX
+starts one per core the first time it computes, and Python aborts ("Aborted (core dumped)"). Training only runs as
+Slurm jobs, which see their own cores.
 
 ## 2. One-time settings
 

@@ -3,6 +3,16 @@
 
 ## Unreleased
 
+- **disRNN trial sequences (thesis analysis 5, step 2, 29 November 2026).** `sound_categorisation/disrnn/data.py`
+  turns the BE/SC fits' sessions into the networks' arrays, starting from behav_utils throughout: the sessions from
+  `select_animals`, split by `selection.fold_sessions` (or the last session held out), aborts dropped by
+  `filter_trials(trial_type='all')`, each session read as `TrialArrays` with behav_utils' previous-trial view. One
+  row per trial: the current stimulus, then the previous trial's stimulus, choice (-1 A, +1 B) and outcome (-1 error,
+  +1 correct), 0 where there is none; the target is the choice (0 A, 1 B), -1 after a no-response and on padding.
+  `cohort_folds` gives each fold's four sets: `choose` and `held_back` (each mouse's latest training session) to
+  choose the bottleneck strength, `train` and `test` for the scored networks. numpy only, so it runs in the main
+  environment. Tests: `tests/unit/test_disrnn_data.py`. SETUP.md: on the cluster's login node, JAX runs on one core
+  (`taskset -c 0`), since the node's thread cap otherwise aborts Python.
 - **The disRNN environment (thesis analysis 5, step 1, 29 November 2026).** A `[disrnn]` extra pins
   `disentangled-rnns` 0.2.0, JAX 0.10.2 and Haiku 0.0.17 for a second conda environment, `sound_cat_disrnn`, with no
   torch (SETUP.md §1). `source slurm/env.sh disrnn`, or `load-env disrnn`, loads it on the cluster. `tests/disrnn`
