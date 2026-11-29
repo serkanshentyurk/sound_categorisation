@@ -3,6 +3,10 @@
 
 ## Unreleased
 
+- **The direct model classifier is dropped (29 November 2026).** `LLM_CONTEXT.md`'s open work no longer lists it,
+  and says the thesis claims follow what this cohort shows. Notebook 91 §1 lists every configuration difference
+  expected of the October networks (prior and bounds, accuracy rule, sessions, trials, data-amount inputs,
+  simulations); the network check of 28 November found these and no fingerprint flag.
 - **The October validation comparison is dropped (28 November 2026).** Both October validation runs are empty, and
   the October networks were a first attempt that the thesis does not describe. Notebook 91 loses its October
   validation section, says why the single-session network has no vote (one pair per session, at most 5: the exact

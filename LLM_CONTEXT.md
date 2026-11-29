@@ -201,14 +201,16 @@ cluster folders to the same place on a laptop.
   of Hard trials may still be silent (the unchecked end of each run, and 13 Hard sessions with no check).
 - `*.egg-info`, `build/`, `__pycache__` are build artefacts; they must not be tracked.
 
-## Open work (26 November 2026)
+## Open work (29 November 2026)
 The thesis data are the snapshot of 14 November 2026, frozen: no new data, no re-export. The final runs of model
 identification (networks retrained Uniform only under the `learning` prior, `settings.SBI_PRIOR`, with the number
 of sessions and valid trials as inputs; pooled votes with grid search, single is listed beside them), the opto
 battery and the analyses above are done; the thesis plan, kept outside the repository, holds the run behind each
 figure. Primary consensus rule: more significant votes (≥ 1), contested calls flagged; the two-vote rule
-alongside. Still to do: the direct model classifier (on the pooled networks' training sets,
-`inference/training_sets.py`), disRNN (JAX in its own environment), the figures and the writing.
+alongside. Still to do: disRNN (JAX in its own environment), the figures and the writing. Dropped on 29 November:
+the direct model classifier, whose message the noise floor, the range check's separability and the confusion matrix
+already carry. The thesis claims follow what this cohort shows; the PhD proposal's predictions are background and
+future work, not its frame.
 Optional: the learning phase (state-space models). Not planned: Hard-distribution and moments networks (both
 still train by name, e.g. `sc-sbi-train --rep moments`).
 Next-cohort design (blocked distributions, interleaved session types, opsin-negative light control at
