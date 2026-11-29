@@ -6,6 +6,8 @@ Layout:
     tests/e2e/    the report pipeline on synthetic     pytest tests/e2e -q      (marker: e2e)
                   data, with a pinned reference
     tests/fit/    needs torch + sbi; skipped without   pytest tests/fit -q      (marker: fit)
+    tests/disrnn/ needs the [disrnn] extra (JAX);      pytest tests/disrnn -q   (marker: disrnn)
+                  skipped without
 
 Nothing here reads or writes a results root: everything goes to pytest's tmp_path.
 """

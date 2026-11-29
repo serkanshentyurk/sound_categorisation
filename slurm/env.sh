@@ -1,10 +1,17 @@
 # The cluster environment for this repo. Source it, don't run it:
 #
-#   source slurm/env.sh
+#   source slurm/env.sh            sound_cat: everything but thesis analysis 5
+#   source slurm/env.sh disrnn     sound_cat_disrnn: analysis 5, disRNN and the GRU (SETUP.md)
 #
-# The Slurm jobs source it, and so does the load-env alias (START_HERE.md, "On the cluster").
+# The Slurm jobs source it, and so does the load-env alias (START_HERE.md, "On the cluster"), so `load-env disrnn`
+# works too. Only the exact word `disrnn` switches: a job script that sources this file without arguments passes
+# its own first argument on, and none of them is `disrnn`.
 module load miniconda
-conda activate sound_cat
+if [ "${1:-}" = "disrnn" ]; then
+  conda activate sound_cat_disrnn
+else
+  conda activate sound_cat
+fi
 # If sound_cat was already active (from ~/.bashrc, or a job inheriting the submitting shell), `module load`
 # has just put the shared miniconda's bin ahead of it and `conda activate` changes nothing, so `python` and
 # `pip` would be the shared ones. Put the environment first again.

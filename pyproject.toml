@@ -14,6 +14,9 @@ dependencies = [
 
 [project.optional-dependencies]
 fit = ["torch", "sbi", "hmmlearn"]
+# Thesis analysis 5 (disRNN and the GRU), in its own environment (SETUP.md). Pinned, unlike the rest: networks
+# trained on one machine are read on the other, and disentangled-rnns 0.2.0 renamed the saved parameters.
+disrnn = ["disentangled-rnns==0.2.0", "jax==0.10.2", "dm-haiku==0.0.17"]
 dev = ["pytest", "ruff", "nbmake", "ipykernel", "jupyterlab"]
 
 [project.scripts]
@@ -50,6 +53,7 @@ testpaths = ["tests"]
 markers = [
     "e2e: the report pipeline end to end on synthetic data (minutes)",
     "fit: needs torch + sbi; skipped where they are not installed",
+    "disrnn: needs the [disrnn] extra (JAX, Haiku, disentangled-rnns); skipped where it is not installed",
 ]
 
 [tool.ruff]

@@ -37,6 +37,36 @@ identification). `pip install -e .` installs the `sc-*` commands and `behav_util
 `pyproject.toml`, with its `store` extra (pyarrow), which the snapshot needs. Keep the `-e`: the code finds
 `config.yaml`, the data and the results from the repository.
 
+### The disRNN environment (thesis analysis 5)
+
+disRNN and the GRU run in a second environment, `sound_cat_disrnn`, with JAX, Haiku and DeepMind's
+`disentangled-rnns` and no torch. The `[disrnn]` extra pins all three, unlike the rest of `pyproject.toml`: networks
+trained on one machine are read on the other, and `disentangled-rnns` 0.2.0 renamed the saved parameters. `graphviz`
+gives the `dot` program that draws the library's bottleneck graphs. JAX's Linux build needs glibc 2.27 or newer.
+
+On the laptop, after `conda activate sound_cat` and the tests of §4 in the main environment:
+
+```bash
+conda create -n sound_cat_disrnn -c conda-forge python=3.11 graphviz
+conda activate sound_cat_disrnn
+cd <X>/repos/sound_categorisation
+pip install -e ".[dev,disrnn]"
+pip install -e "<path to your behav_utils checkout>[store]"
+pytest tests/disrnn -q
+```
+
+On the cluster, after `load-env` and `sc-update`:
+
+```bash
+conda create -n sound_cat_disrnn -c conda-forge python=3.11 graphviz
+load-env disrnn
+pip install -e ".[dev,disrnn]"
+pytest tests/disrnn -q
+```
+
+`load-env disrnn` (`source slurm/env.sh disrnn`) loads this environment as `load-env` loads `sound_cat`. `sc-update`
+works in either; after a change to the `[disrnn]` pins, run `pip install -e ".[dev,disrnn]"` again.
+
 ## 2. One-time settings
 
 Add the lines in [START_HERE.md, "Your own data folder"](START_HERE.md#your-own-data-folder) to
@@ -59,8 +89,8 @@ ruff check .
 ```
 
 `tests/unit` takes seconds and `tests/e2e` minutes (the report pipeline on synthetic data, compared with
-pinned numbers). `pytest tests/fit -q` needs torch and sbi and skips itself without them. Tests only
-write to temporary folders.
+pinned numbers). `pytest tests/fit -q` needs torch and sbi and skips itself without them; `pytest tests/disrnn -q`
+needs the disRNN environment (§1) and skips itself elsewhere. Tests only write to temporary folders.
 
 If a change moves the pinned numbers on purpose, regenerate them and say so in the commit:
 
@@ -111,6 +141,9 @@ For a later set of final runs, export again and make the same edits:
 ```bash
 conda env export -n sound_cat --no-builds > environment.lock.yml
 ```
+
+The disRNN environment gets its own lock, `environment.disrnn.lock.yml`, exported from the cluster the same way when
+analysis 5's final runs are made.
 
 ## Troubleshooting
 

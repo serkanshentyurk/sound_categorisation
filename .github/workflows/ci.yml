@@ -60,3 +60,22 @@ jobs:
       # every stage of the model-identification chain on tiny networks, with a check after each
       - name: Smoke run of the chain
         run: sc-smoke --dir /tmp/sc_smoke --n-simulations 200 --n-per-model 1 --sbc-draws 2 --fingerprint-draws 150
+
+  # Analysis 5 (disRNN and the GRU) runs in its own environment: the [disrnn] extra (JAX, Haiku, disentangled-rnns,
+  # pinned) and no torch, as on the Mac and the cluster.
+  disrnn:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install with the disRNN stack
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,disrnn]"
+      - name: Versions
+        run: python -c "import jax, haiku, disentangled_rnns; print('jax', jax.__version__, '| haiku', haiku.__version__, '| disentangled_rnns', disentangled_rnns.__version__)"
+      - name: disRNN tests
+        run: pytest tests/disrnn -q

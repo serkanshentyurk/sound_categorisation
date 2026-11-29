@@ -3,6 +3,12 @@
 
 ## Unreleased
 
+- **The disRNN environment (thesis analysis 5, step 1, 29 November 2026).** A `[disrnn]` extra pins
+  `disentangled-rnns` 0.2.0, JAX 0.10.2 and Haiku 0.0.17 for a second conda environment, `sound_cat_disrnn`, with no
+  torch (SETUP.md §1). `source slurm/env.sh disrnn`, or `load-env disrnn`, loads it on the cluster. `tests/disrnn`
+  (marker `disrnn`) checks that the pinned versions are installed, that the scoring code imports without torch, and
+  that a small disRNN and a GRU train on simulated BE sessions; it skips itself without JAX, and CI runs it in a job
+  of its own. No analysis code yet; no number changes.
 - **The direct model classifier is dropped (29 November 2026).** `LLM_CONTEXT.md`'s open work no longer lists it,
   and says the thesis claims follow what this cohort shows. Notebook 91 §1 lists every configuration difference
   expected of the October networks (prior and bounds, accuracy rule, sessions, trials, data-amount inputs,
