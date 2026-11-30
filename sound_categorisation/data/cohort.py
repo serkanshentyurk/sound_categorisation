@@ -20,6 +20,7 @@ from typing import Dict, List, Tuple
 
 from behav_utils.config import load_cohorts
 from behav_utils.data import (
+    filter_trials,
     list_presets,
     load_experiment,
     register_presets_from_config,
@@ -221,7 +222,9 @@ def _real_records(cohort, config_path=None, preset='model_id_uniform', experimen
     for aid in cohorts[cohort]:
         if aid not in experiment.animals:
             continue
-        sessions = select_sessions(experiment.get_animal(aid), preset)
+        # Aborts dropped, as pool_arrays and to_stat_vector require: the rig writes the previous trial's lick on an
+        # aborted row, so one left in counts as a response. min_trials=0 keeps every session the preset chose.
+        sessions = filter_trials(select_sessions(experiment.get_animal(aid), preset), trial_type='all', min_trials=0)
         records.append(AnimalRecord(aid, sessions, None, None))
     return records
 
@@ -253,7 +256,8 @@ def select_animals(cohort, config_path=None, preset='model_id_uniform', experime
     the animal is in ``records``; ``reason`` why not). Writers put the table next to the fits.
 
     ``cohort`` is either a synthetic cohort (``sc-make-synthetic-cohort``; truth populated) or a
-    cohort name from ``config.yaml`` (real animals, sessions selected with ``preset``).
+    cohort name from ``config.yaml`` (real animals, sessions selected with ``preset``, their aborted
+    trials dropped with ``filter_trials(trial_type='all')``; no-response trials stay, choice NaN).
     """
     import pandas as pd
     if is_synthetic_cohort(cohort):

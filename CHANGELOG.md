@@ -3,6 +3,18 @@
 
 ## Unreleased
 
+- **Model identification no longer gives the models aborted trials (29 November 2026).** Real cohort records
+  (`cohort.select_animals`) now drop aborted trials with `filter_trials(trial_type='all', min_trials=0)`, as
+  behav_utils' `pool_arrays` and `representation.to_stat_vector` require. Until now the records kept them: 3,839
+  of 37,113 trials (10 %) in the all-mice model-identification sessions. The rig writes the previous trial's lick
+  on an aborted row (3,834 of the 3,839 carry it), so those aborts counted as responses (a repeat of the previous
+  choice) in the SBI observation (psychometric, lapse and history statistics, `n_valid_trials`) and in the animal's
+  update matrices; and BE and SC chose and learned on every abort wherever a model was simulated on an animal's
+  sessions (the grid-search fits, the held-out scoring of grid search and SBI through `selection.simulated_target`).
+  These sessions have no no-response trials. Unchanged: session selection (its valid-trial counts already left
+  aborts out), synthetic cohorts (no aborts), analysis 6 and the opto battery (already filtered). Everything that
+  reads the real all-mice model-identification run is rerun: grid search, SBI conditioning (the posteriors),
+  consensus, noise floor, range check, validation tables, and analyses 3 and 4, which draw from the posteriors.
 - **disRNN trial sequences (thesis analysis 5, step 2, 29 November 2026).** `sound_categorisation/disrnn/data.py`
   turns the BE/SC fits' sessions into the networks' arrays, starting from behav_utils throughout: the sessions from
   `select_animals`, split by `selection.fold_sessions` (or the last session held out), aborts dropped by

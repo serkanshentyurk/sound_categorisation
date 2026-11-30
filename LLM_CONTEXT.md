@@ -60,7 +60,9 @@ notebook 13.
   so silencing had little updating to disrupt, and the cohort that followed in blocks had no laser. Untested,
   not refuted.
 
-Model identification, November 2026: the final runs; notebooks 11 and 91. The method is the lab manuscript's
+Model identification, November 2026: notebooks 11 and 91. The runs below kept aborted trials in the records,
+counted as responses (CHANGELOG, 29 November); the all-mice runs and analyses 3 and 4 are rerun without them,
+and their numbers here are replaced then. The method is the lab manuscript's
 (update matrices, two-fold CV repeated over seeds, the lower-error model called at p < 0.05) with four
 departures: fits on Uniform only (the manuscript fitted Hard-A plus Uniform where it had both), 16 grid-search
 seeds (the manuscript's 64), SBI beside grid search, and a grid over the SBI prior instead of the manuscript's

@@ -99,10 +99,12 @@ Common options: `--cohort` (default `opto1-cohort`), `--snapshot`, `--config`, `
 | `sc-consensus --cohort C --distribution D [--run-id ID\|latest] [--with-experiment]` | GS-UM + SBI-pooled-UM calls → one BE/SC call per animal; SBI-single-UM is listed beside them without a vote (`_be` / `_sc`: its mean held-out error per model, `_lower`: the model with the lower one); the summary gives every method's mean held-out error. `--with-experiment` (real cohorts) adds an Unclear row for each of the cohort's animals that is in the snapshot but has no results | the finals of one run | `model_identification/<cohort>/<ID>/consensus/<D>/{assignments.csv, summary.txt, meta.json}` | seconds |
 
 Real cohorts: sessions come from the `model_id_<D>` preset (`config.yaml`: regular sessions only, the last 5 that pass
-accuracy > 0.7 and ≥ 250 valid trials), read from the snapshot; an animal with fewer than `MODEL_ID_MIN_SESSIONS` (4) is
-left out. Every runner writes `<run>/sessions/<D>.csv` listing each animal's sessions (kept and dropped). Grid-search
-seeds: 16 for every cohort, so a synthetic validation run repeats the real procedure; `--n-seeds N` changes it (pass it
-through `submit.sh`). Each repeat and seed keeps its per-fold errors (`fold_errors`). The BE/SC call follows the
+accuracy > 0.7 and ≥ 250 valid trials), read from the snapshot, with their aborted trials dropped (`filter_trials`;
+the rig writes the previous trial's lick on an aborted row, so one left in would count as a response); an animal
+with fewer than `MODEL_ID_MIN_SESSIONS` (4) is left out. Every runner writes `<run>/sessions/<D>.csv` listing each
+animal's sessions (kept and dropped). Grid-search seeds: 16 for every cohort, so a synthetic validation run repeats
+the real procedure; `--n-seeds N` changes it (pass it through `submit.sh`). Each repeat and seed keeps its per-fold
+errors (`fold_errors`). The BE/SC call follows the
 manuscript (see ARCHITECTURE.md): the consensus calls the model with more significant votes (at least one) and flags a
 call made with a significant vote against it (`contested`); `--min-votes 2` is the stricter rule. With ground truth,
 `sc-consensus` reports how many animals were called and how many of those were right.
