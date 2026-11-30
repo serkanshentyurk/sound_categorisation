@@ -3,6 +3,10 @@
 
 ## Unreleased
 
+- **SBI conditioning also runs on cpu_backfill (30 November 2026).** `slurm/sbi_condition.sh` asks for
+  `cpu,cpu_backfill` and 12 h, as `slurm/grid_search.sh` does, where it asked for `cpu` alone and a day: the cpu
+  partition's nodes (enc1-node1–13) were unavailable and the conditioning waited on them (`ReqNodeNotAvail`).
+  A task takes up to about 2 h for the real cohort and 10 h for the 100-animal validation cohort.
 - **Model identification no longer gives the models aborted trials (29 November 2026).** Real cohort records
   (`cohort.select_animals`) now drop aborted trials with `filter_trials(trial_type='all', min_trials=0)`, as
   behav_utils' `pool_arrays` and `representation.to_stat_vector` require. Until now the records kept them: 3,839
