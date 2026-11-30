@@ -7,6 +7,9 @@ Everything starts from behav_utils. The sessions are the BE/SC fits' (``cohort.s
 view: aborts bridged, no-response trials kept. Nothing here filters, pools or shifts trials itself. numpy only: JAX
 is not imported, so this module runs and is tested in the main environment.
 
+This is the adaptor from behav_utils. The networks (``networks``) and everything after them take only the arrays
+it returns, so data from elsewhere, in the same layout, skips this module.
+
 One row per trial:
 
     stimulus        the current stimulus, on the library's axis            to the choice network

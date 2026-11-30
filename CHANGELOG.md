@@ -3,6 +3,17 @@
 
 ## Unreleased
 
+- **disRNN and GRU networks (thesis analysis 5, step 3, 30 November 2026).** `sound_categorisation/disrnn/networks.py`
+  holds the four networks, on plain arrays: `network_inputs` builds one layout for all of them (a real-trial marker,
+  the subject index, then the features). The disRNNs are the library's (`HkDisentangledRNN`, `MultisubjectDisRnn`)
+  with two changes, made by subclassing: the features given as `choice` (the current sound) go straight to the
+  choice network beside the latents, and the bottleneck penalty is zeroed on padding, which the library sums over
+  every step. They keep the library's parameter names, so its bottleneck tools read them, and `library_params` lets
+  its update- and choice-rule plots run. Every bottleneck penalty weighs 1 under one strength (the trainer's
+  `loss_param`), without L2, as in the paper; sizes from the plan (5 latents, update networks 3 × 5, choice network
+  2 × 4, subject embedding 2). The GRUs are Haiku's GRU with a linear readout, the all-mice one with the subject as
+  a one-hot input. Nothing in the module reads behav_utils or the project's data code (tested); `disrnn/data.py` is
+  the adaptor from sessions. Tests: `tests/disrnn/test_networks.py`.
 - **SBI conditioning also runs on cpu_backfill (30 November 2026).** `slurm/sbi_condition.sh` asks for
   `cpu,cpu_backfill` and 12 h, as `slurm/grid_search.sh` does, where it asked for `cpu` alone and a day: the cpu
   partition's nodes (enc1-node1–13) were unavailable and the conditioning waited on them (`ReqNodeNotAvail`).
