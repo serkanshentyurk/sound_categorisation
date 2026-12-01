@@ -1,0 +1,74 @@
+"""The disRNN and GRU sweep end to end on a tiny synthetic cohort, through the commands: round 1 in parallel, the
+array range and the missing tasks, ``chosen.csv``, round 2, and a trained network that loads and scores its test
+sessions. Minutes: the fast settings, two mice, the last session held out.
+
+Needs the ``[disrnn]`` extra; skips itself where JAX, Haiku or disentangled-rnns is missing.
+"""
+
+import numpy as np
+import pandas as pd
+import pytest
+
+pytestmark = pytest.mark.disrnn
+
+pytest.importorskip('jax')
+pytest.importorskip('haiku')
+pytest.importorskip('disentangled_rnns')
+
+from sound_categorisation.cli import disrnn_choose, disrnn_train  # noqa: E402
+from sound_categorisation.cli.make_synthetic_cohort import make_cohort  # noqa: E402
+from sound_categorisation.disrnn import choose, sweep, training  # noqa: E402
+from sound_categorisation.disrnn.data import load_folds  # noqa: E402
+
+COHORT, RUN = 'synthetic_sweep', 'r1'
+ARGS = ['--cohort', COHORT, '--split', 'last', '--run-id', RUN]
+
+
+@pytest.fixture
+def cohort(tmp_path, monkeypatch):
+    monkeypatch.setenv('SC_DATA_ROOT', str(tmp_path / 'data'))
+    monkeypatch.setenv('SC_RESULTS_ROOT', str(tmp_path / 'results'))
+    make_cohort(COHORT, distribution='uniform', n_per_model=1, n_sessions=5, trials=60, burn_in=20, seed=1)
+    return tmp_path / 'results' / 'disrnn' / COHORT / RUN / 'last'
+
+
+def test_sweep_end_to_end(cohort, capsys):
+    plan = sweep.make_plan(fast=True)
+    disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--print-array'])
+    n_tasks = 1 * 3 * len(plan.settings) * plan.copies             # one fold x (2 mice + all) x settings x copies
+    assert capsys.readouterr().out.strip().splitlines()[-1] == f'0-{n_tasks - 1}'
+    assert sweep.read_plan(cohort) == plan
+
+    disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--jobs', '3'])
+    assert len(list((cohort / 'choose').glob('*.npz'))) == n_tasks and not list((cohort / 'state').glob('*'))
+    with np.load(sweep.task_path(cohort, 'choose', 0)) as f:
+        assert f['held_back'].shape[0] == len(plan.steps) and (f['held_back'] <= 0).all()
+
+    sweep.task_path(cohort, 'choose', 4).unlink()
+    capsys.readouterr()
+    disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--print-missing'])
+    assert capsys.readouterr().out.strip().splitlines()[-1] == '4'
+    with pytest.raises(FileNotFoundError, match='1 of'):
+        disrnn_choose.main(ARGS)
+    disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--task-id', '4'])
+    with pytest.raises(ValueError, match='another plan'):
+        disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--strengths', '0.5', '--print-array'])
+
+    disrnn_choose.main(ARGS)
+    chosen = pd.read_csv(cohort / 'chosen.csv')
+    assert list(chosen.columns) == list(choose.CHOSEN_COLUMNS)
+    assert set(chosen.network) == {'BE00', 'SC00', sweep.ALL} and set(chosen.step) <= set(plan.steps)
+
+    rows = sweep.score_rows(chosen)
+    disrnn_train.main(ARGS + ['--round', 'score', '--jobs', '2'])
+    assert len(list((cohort / 'score').glob('*.npz'))) == len(rows) * plan.copies
+
+    params, labels = sweep.load_scored(cohort, 0)
+    row = rows.iloc[0]
+    assert (labels['network'], labels['kind'], labels['step']) == (row['network'], row['kind'], row['step'])
+    n_subjects = None if labels['network'] != sweep.ALL else 2
+    _, quiet, _, _ = sweep.constructors(labels['kind'], labels['value'], n_subjects)
+    test = load_folds(COHORT, 'last')[labels['fold']].test
+    inputs, ys, _ = sweep.network_data(test, labels['network'])
+    scores = training.trial_log_likelihoods(training.forward(quiet), params, inputs, ys)
+    assert np.isfinite(scores[ys[..., 0] != training.NO_TARGET]).all()

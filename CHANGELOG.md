@@ -3,6 +3,22 @@
 
 ## Unreleased
 
+- **disRNN and GRU training and choosing (thesis analysis 5, step 4, 1 December 2026).** Two rounds and a choice
+  between them (`docs/runs.md`, "disRNN and the GRU"). `disrnn/training.py` trains one network on plain arrays with
+  the library's trainer: the library notebook's warm-up (no bottleneck noise or penalty, the learning rate ramped up
+  from 0), then Adam at 5 × 10⁻³ on the whole training set, scoring held-back sessions (noiseless) at each of the
+  plan's steps; a run stopped at a checkpoint continues from it exactly. `disrnn/sweep.py` sets the tasks
+  (`inference.tasks.TaskGrid`): round 1, for each fold, network (each mouse, all mice), setting (each strength,
+  each GRU size) and copy, a network trained without each mouse's latest training session and scored on it; round
+  2, the chosen settings trained on all the training sessions to their chosen step, in every copy. The test
+  sessions are touched by neither. `disrnn/choose.py` (tables only) picks each network's strength (size) and step:
+  the copies averaged, each setting at its best step, then the strongest bottleneck (smallest GRU) within one
+  standard error of the best, per network (`own`) and once for all one-mouse networks (`common`). Commands
+  `sc-disrnn-train` (local `--jobs`, `--task-id`, `--print-array`, `--print-missing`, `--fast`) and
+  `sc-disrnn-choose`; `slurm/disrnn_train.sh` (cpu and cpu_backfill, 12 h, one thread) and a `disrnn-train` stage
+  in `slurm/submit.sh` with `--missing`. New report `disrnn` (`paths.REPORTS`); settings `DISRNN_*`. Tests:
+  `tests/disrnn/test_training.py`, `tests/disrnn/test_sweep.py` (the sweep end to end on a tiny synthetic cohort),
+  `tests/unit/test_disrnn_choose.py`.
 - **disRNN and GRU networks (thesis analysis 5, step 3, 30 November 2026).** `sound_categorisation/disrnn/networks.py`
   holds the four networks, on plain arrays: `network_inputs` builds one layout for all of them (a real-trial marker,
   the subject index, then the features). The disRNNs are the library's (`HkDisentangledRNN`, `MultisubjectDisRnn`)

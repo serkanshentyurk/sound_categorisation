@@ -41,6 +41,8 @@ sc-feature-selection = "sound_categorisation.cli.feature_selection:main"
 sc-update          = "sound_categorisation.cli.update:main"
 sc-fetch           = "sound_categorisation.cli.fetch:main"
 sc-daily-tracker   = "sound_categorisation.cli.daily_tracker:main"
+sc-disrnn-train    = "sound_categorisation.cli.disrnn_train:main"
+sc-disrnn-choose   = "sound_categorisation.cli.disrnn_choose:main"
 
 [tool.setuptools.packages.find]
 include = ["sound_categorisation*"]

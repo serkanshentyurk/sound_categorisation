@@ -124,6 +124,28 @@ suffixes the run id with `_fast`. `--coarse` on `sc-grid-search` selects the coa
 run id when none is given and prints it; Slurm logs go to `<run>/logs/`. `C` is a synthetic cohort
 (`sc-make-synthetic-cohort`) or a cohort name from `config.yaml`; the kind is detected from the name.
 
+## disRNN and the GRU (thesis analysis 5; cluster or laptop, in `sound_cat_disrnn`)
+
+Two rounds and a choice between them, all in one run under `disrnn/<cohort>/<run_id>/<split>/` (`disrnn/sweep.py`
+says what is trained on which sessions). Round 1 (`--round choose`) trains, for each fold, network (each mouse, and
+all mice together), setting (each bottleneck strength, each GRU size) and copy, one network on the training
+sessions without each mouse's latest one, and scores that held-back session at each step of the plan. `sc-disrnn-choose`
+picks each network's strength or size and step by the one-standard-error rule (`disrnn/choose.py`), and round 2
+(`--round score`) trains only the chosen settings, on all the training sessions, in every copy. The test sessions
+are touched by neither round.
+
+| command | computes | inputs | writes | time |
+|---|---|---|---|---|
+| `sc-disrnn-train --cohort C --split session\|last --round choose [--run-id ID] [--jobs N] [--strengths …] [--gru-sizes …] [--copies N] [--steps …] [--fast]` / `submit.sh disrnn-train` | round 1; the first call fixes the settings in `plan.json` (defaults `settings.DISRNN_*`, `--fast` the `FAST_DISRNN_*` ones), and every later call of the run must give the same | the snapshot (or a synthetic cohort), sessions as the BE/SC fits select them | `<split>/plan.json`, `<split>/choose/<task>.npz` (held-back log-likelihood per trial at each step) | per task, upper estimates at 10⁵ steps: about 1 h for a one-mouse network, 7 h for an all-mice one; the GRUs less |
+| `sc-disrnn-choose --cohort C --split S --run-id ID` | each network's strength (size) and step: own, and one common to the one-mouse networks | round 1 | `<split>/chosen.csv` | seconds |
+| `sc-disrnn-train ... --round score --run-id ID [--jobs N]` / `submit.sh disrnn-train ... --round score` | round 2: each chosen setting on all the training sessions, up to its step | `chosen.csv`, `plan.json` | `<split>/score/<task>.npz` (the network's parameters; `sweep.load_scored`) | as round 1, per task |
+
+A task runs on one CPU thread and saves a checkpoint at each of the plan's steps (`<split>/state/`); stopped, it
+continues from there when run again, so `submit.sh disrnn-train ... --run-id ID --missing` resubmits stopped tasks
+as for grid search. `--print-array` and `--print-missing` do not import JAX. Locally, `--jobs N` runs N tasks at a
+time. A fast run: `RUN=$(sc-new-run --report disrnn --cohort C --fast)`, then the commands with `--run-id $RUN
+--fast` (round 1).
+
 ## What reads what
 
 | consumer | reads |
@@ -133,6 +155,7 @@ run id when none is given and prints it; Slurm logs go to `<run>/logs/`. `C` is 
 | notebooks | a run's tables via `nb_setup.open_run` → `paths.resolve_run(report, cohort, 'latest')`; `SC_NB_SYNTHETIC=1` reads the synthetic runs |
 | `sc-blocked-update` | a model-identification run's saved posteriors (`--fits`) and the cohort's opto-contrasts run (`--opto-run`) |
 | `sc-hard-predictions` | a model-identification run's saved posteriors and fitted-session table (`--fits`), and the snapshot |
+| `sc-disrnn-choose`, `sc-disrnn-train --round score` | one `disrnn` run's round 1 (`plan.json`, `choose/`), then its `chosen.csv` |
 | `tests/e2e/` | nothing on disk; it builds the synthetic experiment, runs the pipeline into `tmp_path` and compares against `tests/e2e/reference/` |
 
 ## Not yet here

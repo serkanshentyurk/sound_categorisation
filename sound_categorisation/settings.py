@@ -144,6 +144,27 @@ EQUIVALENCE_MARGINS = {
 
 
 # =============================================================================
+# disRNN AND THE GRU (thesis analysis 5; sound_categorisation/disrnn)
+# =============================================================================
+
+DISRNN_STRENGTHS = (1e-5, 3e-5, 1e-4, 3e-4, 1e-3, 3e-3, 1e-2, 3e-2, 1e-1)   # bottleneck strengths: the paper's
+                            # wide grid (its Appendix B), for the synthetic check; the real mice get the few
+                            # values it points to (sc-disrnn-train --strengths)
+DISRNN_GRU_SIZES = (2, 4, 8, 16)   # GRU hidden units
+DISRNN_COPIES = 3           # trainings of each setting from different random starts (the paper's Appendix B)
+DISRNN_STEPS = (1_000, 2_000, 3_000, 5_000, 10_000, 20_000, 30_000, 50_000, 100_000)   # where the choosing
+                            # networks are scored on the held-back sessions, counted after the warm-up
+DISRNN_WARMUP_STEPS = 1_000   # the library notebook's warm-up: no bottleneck noise or penalty, the learning
+                            # rate ramped up from 0
+DISRNN_LEARNING_RATE = 5e-3   # Adam, as in the paper
+FAST_DISRNN_STRENGTHS = (1e-3, 1e-2)
+FAST_DISRNN_GRU_SIZES = (4,)
+FAST_DISRNN_COPIES = 1
+FAST_DISRNN_STEPS = (20, 40)
+FAST_DISRNN_WARMUP_STEPS = 20
+
+
+# =============================================================================
 # RANDOM SEED (base)
 # =============================================================================
 

@@ -1,0 +1,252 @@
+"""The disRNN and GRU sweep of thesis analysis 5: which networks are trained, on which sessions, and where the
+results go. It joins the data (``data``, from behav_utils) to the networks and the training (plain arrays).
+
+Round ``choose``: for each fold, network (each mouse, or ``all`` mice), setting (each bottleneck strength, each GRU
+size) and copy, one network is trained on the training sessions without each mouse's latest one (``Fold.choose``)
+and scored on that held-back session (``Fold.held_back``) at each step of the schedule. ``choose.choose`` reads the
+scores into ``chosen.csv``. Round ``score``: each chosen setting, trained on all the training sessions
+(``Fold.train``) up to its chosen step, in every copy. The test sessions are touched by neither round.
+
+    <results root>/disrnn/<cohort>/<run_id>/<split>/
+        plan.json             the settings both rounds use, fixed by round 1's first call
+        choose/<i>.npz        round 1, task i: the held-back trials' log-likelihoods at each step
+        chosen.csv            sc-disrnn-choose
+        score/<i>.npz         round 2, task i: the trained network's parameters
+        state/<round>_<i>.npz a running task's last checkpoint, removed when the task ends
+
+JAX is imported only by the functions that train, so the task grids are read (``--print-array``) without it.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import asdict, dataclass
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from sound_categorisation.disrnn.data import FEATURES, Sequences
+from sound_categorisation.inference.tasks import TaskGrid
+from sound_categorisation.settings import (
+    BASE_SEED,
+    DISRNN_COPIES,
+    DISRNN_GRU_SIZES,
+    DISRNN_LEARNING_RATE,
+    DISRNN_STEPS,
+    DISRNN_STRENGTHS,
+    DISRNN_WARMUP_STEPS,
+    FAST_DISRNN_COPIES,
+    FAST_DISRNN_GRU_SIZES,
+    FAST_DISRNN_STEPS,
+    FAST_DISRNN_STRENGTHS,
+    FAST_DISRNN_WARMUP_STEPS,
+)
+
+ROUNDS = ('choose', 'score')
+KINDS = ('disrnn', 'gru')
+ALL = 'all'   # the all-mice network
+CHOICE_FEATURES = ('stimulus',)                                       # straight to the choice network
+MEMORY_FEATURES = ('prev_stimulus', 'prev_choice', 'prev_outcome')     # to the update networks
+CHOICE = tuple(FEATURES.index(f) for f in CHOICE_FEATURES)
+MEMORY = tuple(FEATURES.index(f) for f in MEMORY_FEATURES)
+SCORE_COLUMNS = ('fold', 'network', 'kind', 'value', 'step')
+
+
+@dataclass(frozen=True)
+class Plan:
+    """The settings of a sweep: the disRNN strengths, the GRU sizes, the copies of each, and the schedule."""
+
+    strengths: tuple
+    gru_sizes: tuple
+    copies: int
+    steps: tuple
+    warmup: int
+    learning_rate: float
+
+    @property
+    def settings(self) -> tuple:
+        """Every (kind, value): the disRNN strengths, then the GRU sizes."""
+        return (tuple(('disrnn', float(s)) for s in self.strengths)
+                + tuple(('gru', int(n)) for n in self.gru_sizes))
+
+    def schedule(self, last_step: int | None = None):
+        """The training schedule; with ``last_step``, its steps up to that one (round 2)."""
+        from sound_categorisation.disrnn.training import Schedule
+        steps = self.steps if last_step is None else tuple(s for s in self.steps if s <= last_step)
+        if last_step is not None and (not steps or steps[-1] != last_step):
+            raise ValueError(f'step {last_step} is not one of the plan\'s steps {self.steps}')
+        return Schedule(steps, self.warmup, self.learning_rate)
+
+
+def make_plan(fast: bool = False, strengths=None, gru_sizes=None, copies=None, steps=None) -> Plan:
+    """The settings' defaults (``settings.DISRNN_*``, or ``FAST_DISRNN_*``), with any given value instead."""
+    return Plan(
+        strengths=tuple(float(s) for s in (strengths or (FAST_DISRNN_STRENGTHS if fast else DISRNN_STRENGTHS))),
+        gru_sizes=tuple(int(n) for n in (gru_sizes or (FAST_DISRNN_GRU_SIZES if fast else DISRNN_GRU_SIZES))),
+        copies=int(copies or (FAST_DISRNN_COPIES if fast else DISRNN_COPIES)),
+        steps=tuple(int(s) for s in (steps or (FAST_DISRNN_STEPS if fast else DISRNN_STEPS))),
+        warmup=FAST_DISRNN_WARMUP_STEPS if fast else DISRNN_WARMUP_STEPS,
+        learning_rate=DISRNN_LEARNING_RATE)
+
+
+def split_dir(run: Path, split: str) -> Path:
+    return Path(run) / split
+
+
+def fix_plan(directory: Path, plan: Plan) -> Plan:
+    """Write ``plan.json`` if there is none; if there is one, it must be ``plan``, so every task of a sweep runs
+    the same settings."""
+    path = Path(directory) / 'plan.json'
+    if path.exists():
+        saved = read_plan(directory)
+        if saved != plan:
+            raise ValueError(f'{path} holds another plan ({saved}); give the same settings as the first call, or '
+                             f'use another run id')
+        return saved
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name('plan.json.tmp')
+    tmp.write_text(json.dumps(asdict(plan), indent=2))
+    tmp.replace(path)
+    return plan
+
+
+def read_plan(directory: Path) -> Plan:
+    path = Path(directory) / 'plan.json'
+    if not path.exists():
+        raise FileNotFoundError(f'no {path}: round 1 (sc-disrnn-train --round choose) fixes the plan')
+    raw = json.loads(path.read_text())
+    return Plan(strengths=tuple(raw['strengths']), gru_sizes=tuple(raw['gru_sizes']), copies=int(raw['copies']),
+                steps=tuple(raw['steps']), warmup=int(raw['warmup']), learning_rate=float(raw['learning_rate']))
+
+
+def choose_grid(animal_ids, n_folds: int, plan: Plan) -> TaskGrid:
+    """Round 1: fold x network (each mouse, then ``all``) x setting x copy, the last fastest."""
+    return TaskGrid.of(fold=tuple(range(n_folds)), network=tuple(animal_ids) + (ALL,), setting=plan.settings,
+                       copy=tuple(range(plan.copies)))
+
+
+def score_rows(chosen: pd.DataFrame) -> pd.DataFrame:
+    """The distinct (fold, network, kind, value, step) in ``chosen.csv``: one network to train per row and copy
+    (a mouse's own and the common setting can be the same)."""
+    rows = chosen.loc[:, list(SCORE_COLUMNS)].drop_duplicates()
+    return rows.sort_values(list(SCORE_COLUMNS)).reset_index(drop=True)
+
+
+def score_grid(rows: pd.DataFrame, plan: Plan) -> TaskGrid:
+    """Round 2: row of ``score_rows`` x copy."""
+    return TaskGrid.of(row=tuple(range(len(rows))), copy=tuple(range(plan.copies)))
+
+
+def seed(copy: int) -> int:
+    """Copy ``c`` of every setting starts from the same random values, so settings are compared from the same
+    start; the copies differ."""
+    return BASE_SEED + int(copy)
+
+
+def task_path(directory: Path, round_name: str, task_id: int) -> Path:
+    return Path(directory) / round_name / f'{task_id}.npz'
+
+
+def state_path(directory: Path, round_name: str, task_id: int) -> Path:
+    return Path(directory) / 'state' / f'{round_name}_{task_id}.npz'
+
+
+def missing(directory: Path, round_name: str, grid: TaskGrid) -> list:
+    """The task ids of ``grid`` with no output yet."""
+    return [i for i in range(grid.n) if not task_path(directory, round_name, i).exists()]
+
+
+def network_data(sequences: Sequences, network: str):
+    """``(inputs, ys, animals)`` for one network: the mouse's sessions (all of them for ``all``) in the networks'
+    layout, the targets, and each sequence's animal."""
+    from sound_categorisation.disrnn.networks import network_inputs
+    chosen = sequences if network == ALL else sequences.select([network])
+    xs, ys, real = chosen.arrays()
+    return network_inputs(xs, real, chosen.subjects), ys, chosen.animals
+
+
+def constructors(kind: str, value, n_subjects: int | None):
+    """``(make, make_quiet, loss, strength)`` for ``train``: a disRNN at strength ``value`` and its noiseless twin,
+    or a GRU of ``value`` units; ``n_subjects`` for the all-mice network, None for one mouse."""
+    from sound_categorisation.disrnn import networks
+    if kind == 'disrnn':
+        make = networks.make_disrnn(networks.disrnn_config(MEMORY_FEATURES, n_subjects=n_subjects), CHOICE, MEMORY)
+        quiet = networks.make_disrnn(networks.disrnn_config(MEMORY_FEATURES, n_subjects=n_subjects, noiseless=True),
+                                     CHOICE, MEMORY)
+        return make, quiet, 'penalized_categorical', float(value)
+    if kind == 'gru':
+        make = networks.make_gru(len(FEATURES), int(value), n_subjects)
+        return make, make, 'categorical', 0.0
+    raise ValueError(f'unknown kind {kind!r}; kinds: {list(KINDS)}')
+
+
+def run_choose_task(task_id: int, task: dict, fit: Sequences, held_back: Sequences, plan: Plan,
+                    directory: Path) -> Path:
+    """Round 1, task ``task_id`` (``task``: its ``choose_grid().decode``): train on ``fit``, score ``held_back`` at
+    each step, write the held-back trials' log-likelihoods. A task with an output already is skipped; one stopped
+    part-way continues from its last checkpoint."""
+    from sound_categorisation.disrnn import training
+    out = task_path(directory, 'choose', task_id)
+    if out.exists():
+        return out
+    kind, value = task['setting']
+    network = task['network']
+    n_subjects = len(fit.animal_ids) if network == ALL else None
+    inputs, ys, _ = network_data(fit, network)
+    held_inputs, held_ys, held_animals = network_data(held_back, network)
+    schedule = plan.schedule()
+    scored = held_ys[..., 0] != training.NO_TARGET
+    state = _train(task, inputs, ys, schedule, directory, 'choose', task_id, n_subjects,
+                   held_back=(held_inputs, held_ys))
+    animals = np.broadcast_to(np.asarray(held_animals)[None, :], scored.shape)[scored]
+    training.save_npz(out, dict(
+        _labels(task, kind, value), steps=np.asarray(schedule.steps), train_loss=np.asarray(state.train_loss),
+        held_back=np.stack([s[scored] for s in state.held_back]), trial_animal=animals.astype(str)))
+    state_path(directory, 'choose', task_id).unlink(missing_ok=True)
+    return out
+
+
+def run_score_task(task_id: int, task: dict, row: pd.Series, fit: Sequences, plan: Plan, directory: Path) -> Path:
+    """Round 2, task ``task_id`` (``task``: its ``score_grid().decode``): train ``row``'s setting on ``fit`` (all
+    the training sessions) up to its step, in copy ``task['copy']``, and write the parameters."""
+    from sound_categorisation.disrnn import training
+    out = task_path(directory, 'score', task_id)
+    if out.exists():
+        return out
+    network = row['network']
+    n_subjects = len(fit.animal_ids) if network == ALL else None
+    inputs, ys, _ = network_data(fit, network)
+    full = {'fold': int(row['fold']), 'network': network, 'setting': (row['kind'], row['value']),
+            'copy': int(task['copy'])}
+    state = _train(full, inputs, ys, plan.schedule(int(row['step'])), directory, 'score', task_id, n_subjects)
+    training.save_npz(out, dict(_labels(full, row['kind'], row['value']), step=np.array(int(row['step'])),
+                                **training.params_arrays(state.params)))
+    state_path(directory, 'score', task_id).unlink(missing_ok=True)
+    return out
+
+
+def _labels(task: dict, kind: str, value) -> dict:
+    return {'fold': np.array(int(task['fold'])), 'network': np.array(str(task['network'])),
+            'kind': np.array(kind), 'value': np.array(float(value)), 'copy': np.array(int(task['copy'])),
+            'seed': np.array(seed(task['copy']))}
+
+
+def _train(task, inputs, ys, schedule, directory, round_name, task_id, n_subjects, held_back=None):
+    from sound_categorisation.disrnn import training
+    kind, value = task['setting']
+    make, quiet, loss, strength = constructors(kind, value, n_subjects)
+    saved = state_path(directory, round_name, task_id)
+    state = training.load_state(saved, schedule) if saved.exists() else None
+    return training.train(make, inputs, ys, loss=loss, strength=strength, schedule=schedule, seed=seed(task['copy']),
+                          make_quiet=quiet, held_back=held_back, state=state,
+                          on_checkpoint=lambda s: training.save_state(saved, s))
+
+
+def load_scored(directory: Path, task_id: int):
+    """A round-2 network: ``(params, labels)``, the labels being its fold, network, kind, value, step, copy and
+    seed."""
+    from sound_categorisation.disrnn.training import params_from_arrays
+    with np.load(task_path(directory, 'score', task_id)) as f:
+        labels = {k: f[k].item() for k in ('fold', 'network', 'kind', 'value', 'step', 'copy', 'seed')}
+        return params_from_arrays(f), labels
