@@ -1,0 +1,116 @@
+"""
+sc-disrnn-score: the trained disRNNs and GRUs (round 2 of the sweep) scored on the test sessions, beside BE and SC
+(thesis analysis 5, step 5; ``disrnn/score.py`` says how).
+
+    sc-disrnn-score --cohort all-mice --split session --run-id ID --floor-run ID --fits-run ID --jobs 8
+
+``--floor-run``: a noise-floor run of the cohort, for the floor and no history's update-matrix error (its session
+split, so only with ``--split session``). ``--fits-run``: a model-identification run of the cohort, its grid search
+gathered and its SBI conditioned, for BE and SC. Both optional: without them the summary has the networks and no
+history's likelihood. Writes ``<split>/scores.csv`` (every network, copy, fold and mouse), ``<split>/summary.csv``
+(one row per mouse, model and stat: ``um_error``, ``over_floor``, ``likelihood``) and ``<split>/meta_summary.json``.
+``--preset`` must be the one the networks were trained with (the default for all three disRNN commands). Laptop, in
+the sound_cat_disrnn environment; ``--jobs`` networks at a time, one thread each.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import time
+
+
+def main(argv=None):
+    from sound_categorisation.disrnn.data import SPLITS
+    from sound_categorisation.settings import DISRNN_PLAYS
+
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('--cohort', required=True)
+    p.add_argument('--split', required=True, choices=list(SPLITS))
+    p.add_argument('--run-id', required=True, help='the disrnn run')
+    p.add_argument('--floor-run', default=None, help='a noise_floor run id of the cohort')
+    p.add_argument('--fits-run', default=None, help='a model_identification run id of the cohort')
+    p.add_argument('--distribution', default='uniform', help="the BE/SC fits' distribution (with --fits-run)")
+    p.add_argument('--preset', default='model_id_uniform', help="sessions, as the BE/SC fits' and the training's")
+    p.add_argument('--plays', type=int, default=DISRNN_PLAYS, help='plays of the test sessions per network')
+    p.add_argument('--jobs', type=int, default=1)
+    a = p.parse_args(argv)
+    from sound_categorisation.cli.disrnn_train import THREADS
+    for name, value in THREADS.items():
+        os.environ.setdefault(name, value)
+    run(a)
+
+
+def run(a):
+    import pandas as pd
+
+    from sound_categorisation.data.cohort import select_animals
+    from sound_categorisation.data.paths import build_metadata, model_id_dir, resolve_run
+    from sound_categorisation.disrnn import score, sweep
+    from sound_categorisation.disrnn.data import cohort_folds
+    from sound_categorisation.inference.cv_utils import load_cv_results
+    from sound_categorisation.inference.noise_floor import model_errors
+
+    run_path = resolve_run('disrnn', a.cohort, a.run_id)
+    directory = sweep.split_dir(run_path, a.split)
+    plan = sweep.read_plan(directory)
+    chosen = pd.read_csv(directory / 'chosen.csv')
+    grid = sweep.score_grid(sweep.score_rows(chosen), plan)
+    absent = sweep.missing(directory, 'score', grid)
+    if absent:
+        raise SystemExit(f'{len(absent)} of {grid.n} round-2 networks are missing (first: {absent[:10]}); '
+                         f'train them first (sc-disrnn-train --round score)')
+    floor, errors, used = None, {}, {'floor_run_id': None, 'fits_run_id': None}       # read first: a bad id fails now
+    if a.floor_run:
+        if a.split != 'session':
+            print('the noise floor has the session split only: no floor for this split')
+        else:
+            floor_path = resolve_run('noise_floor', a.cohort, a.floor_run)
+            floor = pd.read_csv(floor_path / 'noise_floor.csv')
+            used['floor_run_id'] = floor_path.name
+            print(f'floor: noise_floor/{a.cohort}/{floor_path.name}')
+    if a.fits_run:
+        fits = resolve_run('model_identification', a.cohort, a.fits_run)
+        for name, folder in (('grid search', model_id_dir(fits, 'grid_search', 'update_matrix', a.distribution)),
+                             ('SBI pooled', model_id_dir(fits, 'sbi', 'update_matrix', a.distribution, 'pooled'))):
+            comparison = load_cv_results(folder).comparison
+            if not len(comparison):
+                raise SystemExit(f'no BE and SC results in {folder}: grid search gathered, SBI conditioned?')
+            errors[name] = model_errors(comparison)
+        used['fits_run_id'] = fits.name
+        print(f'BE and SC: model_identification/{a.cohort}/{fits.name}')
+    records, _ = select_animals(a.cohort, preset=a.preset)
+    folds = cohort_folds(records, a.split)
+    parts = score.test_parts(records, folds, a.split)
+    print(f'disrnn/{a.cohort}/{run_path.name}/{a.split}: scoring {grid.n} networks, {a.plays} plays each, '
+          f'{a.jobs} at a time')
+    t0 = time.time()
+    jobs = []
+    for task_id in range(grid.n):
+        params, labels = sweep.load_scored(directory, task_id)
+        jobs.append((task_id, params, labels, {labels['fold']: parts[labels['fold']]}, a.plays))
+    if a.jobs == 1:
+        rows = [score.score_network(*job) for job in jobs]
+    else:
+        from joblib import Parallel, delayed
+        rows = Parallel(n_jobs=a.jobs)(delayed(score.score_network)(*job) for job in jobs)
+    scores = pd.DataFrame([r for part in rows for r in part], columns=list(score.SCORE_COLUMNS))
+    scores.to_csv(directory / 'scores.csv', index=False)
+
+    table = score.summary(scores, chosen, score.no_history(parts), floor, errors)
+    table.to_csv(directory / 'summary.csv', index=False)
+    meta = build_metadata('disrnn_score', {**vars(a), **used}, run_id=run_path.name)
+    (directory / 'meta_summary.json').write_text(json.dumps(meta, indent=2, default=str))   # meta_score.json: round 2
+
+    stats = [s for s in ('over_floor', 'um_error', 'likelihood') if (table['stat'] == s).any()]
+    medians = table[table['stat'].isin([stats[0], 'likelihood'])].pivot_table(
+        index='model', columns='stat', values='value', aggfunc='median')
+    print('medians over the mice:')
+    print(medians.round(3).to_string())
+    print(f'done in {time.time() - t0:.0f} s -> {directory / "summary.csv"}')
+    return directory
+
+
+if __name__ == '__main__':
+    main()

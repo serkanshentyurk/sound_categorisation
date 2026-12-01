@@ -3,6 +3,19 @@
 
 ## Unreleased
 
+- **disRNN and GRU scoring (thesis analysis 5, step 5, 1 December 2026).** `sc-disrnn-score` scores every round-2
+  network on its fold's test sessions, mouse by mouse (`disrnn/score.py`; `docs/runs.md`, "disRNN and the GRU"). The
+  update-matrix error is BE and SC's: the network plays the mouse's test sessions itself (`disrnn/agent.py`: its own
+  choices sampled, its feedback from the sessions' categories, as BE and SC play them), and each play's matrix goes
+  through `selection.target_from_choices` and `matrix_error` against the mouse's held-out matrix, averaged over 16
+  plays (`settings.DISRNN_PLAYS`), then the copies, then the folds (NaN if a fold has none, as a fit's). The
+  held-out likelihood is the probability the network gave each choice the mouse made, fed the mouse's history; no
+  history's is the psychometric of the fold's training sessions. `summary.csv` adds, per mouse, the floor and no
+  history's error from a noise-floor run (session split) and BE and SC from a model-identification run (grid
+  search, pooled SBI), and every error over the floor. `disrnn/data.py`'s sequences now carry each trial's category.
+  Tests: `tests/disrnn/test_agent.py` (fed the mouse's choices, the agent gives the trained network's own
+  probabilities), `tests/unit/test_disrnn_score.py` (BE's choices through the scoring give exactly the noise floor's
+  true-model error; the summary), `tests/disrnn/test_sweep.py` through the command.
 - **disRNN and GRU training and choosing (thesis analysis 5, step 4, 1 December 2026).** Two rounds and a choice
   between them (`docs/runs.md`, "disRNN and the GRU"). `disrnn/training.py` trains one network on plain arrays with
   the library's trainer: the library notebook's warm-up (no bottleneck noise or penalty, the learning rate ramped up

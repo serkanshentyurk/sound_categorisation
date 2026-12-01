@@ -157,6 +157,7 @@ DISRNN_STEPS = (1_000, 2_000, 3_000, 5_000, 10_000, 20_000, 30_000, 50_000, 100_
 DISRNN_WARMUP_STEPS = 1_000   # the library notebook's warm-up: no bottleneck noise or penalty, the learning
                             # rate ramped up from 0
 DISRNN_LEARNING_RATE = 5e-3   # Adam, as in the paper
+DISRNN_PLAYS = 16           # plays of the test sessions per scored network (as the noise floor's simulations)
 FAST_DISRNN_STRENGTHS = (1e-3, 1e-2)
 FAST_DISRNN_GRU_SIZES = (4,)
 FAST_DISRNN_COPIES = 1

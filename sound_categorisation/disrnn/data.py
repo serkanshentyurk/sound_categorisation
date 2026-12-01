@@ -80,15 +80,17 @@ def trial_features(arrays: TrialArrays) -> Tuple[np.ndarray, np.ndarray]:
 
 @dataclass(frozen=True)
 class Sequences:
-    """A set of sessions, each with its animal, its position in that animal's record, its features (trials, 4) and
-    its targets (trials,). ``animal_ids`` lists the cohort's animals, sorted: an animal's position in it is its
-    subject index in the all-mice networks."""
+    """A set of sessions, each with its animal, its position in that animal's record, its features (trials, 4), its
+    targets (trials,) and its trials' categories (trials,; the task's, by which a network playing the session is
+    given feedback). ``animal_ids`` lists the cohort's animals, sorted: an animal's position in it is its subject
+    index in the all-mice networks."""
 
     animals: Tuple[str, ...]
     session_index: Tuple[int, ...]
     features: Tuple[np.ndarray, ...]
     targets: Tuple[np.ndarray, ...]
     animal_ids: Tuple[str, ...]
+    categories: Tuple[np.ndarray, ...] = ()
 
     @property
     def n_sessions(self) -> int:
@@ -119,6 +121,15 @@ class Sequences:
             real[:len(y), j] = True
         return xs, ys, real
 
+    def category_array(self) -> np.ndarray:
+        """(trial, session) float, padded as ``arrays``: each trial's category, 0 (A) or 1 (B); NaN on padding."""
+        if len(self.categories) != self.n_sessions:
+            raise ValueError('these sequences carry no categories')
+        out = np.full((int(self.n_trials.max()), self.n_sessions), np.nan)
+        for j, c in enumerate(self.categories):
+            out[:len(c), j] = c
+        return out
+
     def select(self, animals: Sequence[str]) -> Sequences:
         """The sessions of ``animals`` only; subject indices are kept, and ``arrays`` pads to these sessions."""
         unknown = sorted(set(animals) - set(self.animal_ids))
@@ -127,7 +138,7 @@ class Sequences:
         keep = [j for j, a in enumerate(self.animals) if a in set(animals)]
         return Sequences(tuple(self.animals[j] for j in keep), tuple(self.session_index[j] for j in keep),
                          tuple(self.features[j] for j in keep), tuple(self.targets[j] for j in keep),
-                         self.animal_ids)
+                         self.animal_ids, tuple(self.categories[j] for j in keep) if self.categories else ())
 
 
 @dataclass(frozen=True)
@@ -171,7 +182,8 @@ def cohort_folds(records: Sequence, split: str) -> List[Fold]:
     rows: Dict[Tuple[int, str], list] = defaultdict(list)
     for record in records:
         arrays = session_arrays(record.sessions)
-        features = {id(s): (i, trial_features(a)) for i, (s, a) in enumerate(zip(record.sessions, arrays))}
+        features = {id(s): (i, trial_features(a), np.asarray(a.category, dtype=float))
+                    for i, (s, a) in enumerate(zip(record.sessions, arrays))}
         for f, (train, test) in enumerate(split_folds(record.sessions, split)):
             if len(train) < 2:
                 raise ValueError(f'{record.animal_id}: fold {f} of split {split!r} has {len(train)} training '
@@ -179,15 +191,15 @@ def cohort_folds(records: Sequence, split: str) -> List[Fold]:
             parts = {'choose': train[:-1], 'held_back': train[-1:], 'train': train, 'test': test}
             for name, sessions in parts.items():
                 for s in sessions:
-                    i, (x, y) = features[id(s)]
-                    rows[(f, name)].append((record.animal_id, i, x, y))
+                    i, (x, y), c = features[id(s)]
+                    rows[(f, name)].append((record.animal_id, i, x, y, c))
     n_folds = 1 + max(f for f, _ in rows) if rows else 0
     return [Fold(split, f, *(_sequences(rows[(f, name)], animal_ids) for name in SETS)) for f in range(n_folds)]
 
 
 def _sequences(rows: list, animal_ids: Tuple[str, ...]) -> Sequences:
-    animals, index, features, targets = zip(*rows) if rows else ((), (), (), ())
-    return Sequences(tuple(animals), tuple(index), tuple(features), tuple(targets), animal_ids)
+    animals, index, features, targets, categories = zip(*rows) if rows else ((), (), (), (), ())
+    return Sequences(tuple(animals), tuple(index), tuple(features), tuple(targets), animal_ids, tuple(categories))
 
 
 def load_folds(cohort: str, split: str, preset: str = 'model_id_uniform') -> List[Fold]:

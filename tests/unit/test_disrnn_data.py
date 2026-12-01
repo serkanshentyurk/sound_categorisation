@@ -140,9 +140,14 @@ def test_arrays_pad_and_mask_and_subjects_are_stable():
         assert (ys[k:, j, 0] == NO_TARGET).all() and (xs[k:, j] == 0).all()
     assert fold.train.animal_ids == ('M1', 'M2')
     np.testing.assert_array_equal(fold.train.subjects, [1 if a == 'M2' else 0 for a in fold.train.animals])
+    category = fold.train.category_array()                  # the task's category: B above the boundary
+    for j, k in enumerate(n):
+        np.testing.assert_array_equal(category[:k, j], (xs[:k, j, STIM] > 0).astype(float))
+        assert np.isnan(category[k:, j]).all()
     one = fold.train.select(['M1'])
     assert set(one.animals) == {'M1'} and (one.subjects == 0).all()
     assert one.arrays()[0].shape[0] == one.n_trials.max() < n.max()
+    assert one.category_array().shape == one.arrays()[2].shape
     with pytest.raises(ValueError, match='unknown animals'):
         fold.train.select(['M9'])
 

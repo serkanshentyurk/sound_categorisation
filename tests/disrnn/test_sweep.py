@@ -1,9 +1,11 @@
 """The disRNN and GRU sweep end to end on a tiny synthetic cohort, through the commands: round 1 in parallel, the
-array range and the missing tasks, ``chosen.csv``, round 2, and a trained network that loads and scores its test
-sessions. Minutes: the fast settings, two mice, the last session held out.
+array range and the missing tasks, ``chosen.csv``, round 2, a trained network that loads and scores its test
+sessions, and the scoring command. Minutes: the fast settings, two mice, the last session held out.
 
 Needs the ``[disrnn]`` extra; skips itself where JAX, Haiku or disentangled-rnns is missing.
 """
+
+import json
 
 import numpy as np
 import pandas as pd
@@ -15,9 +17,9 @@ pytest.importorskip('jax')
 pytest.importorskip('haiku')
 pytest.importorskip('disentangled_rnns')
 
-from sound_categorisation.cli import disrnn_choose, disrnn_train  # noqa: E402
+from sound_categorisation.cli import disrnn_choose, disrnn_score, disrnn_train  # noqa: E402
 from sound_categorisation.cli.make_synthetic_cohort import make_cohort  # noqa: E402
-from sound_categorisation.disrnn import choose, sweep, training  # noqa: E402
+from sound_categorisation.disrnn import choose, score, sweep, training  # noqa: E402
 from sound_categorisation.disrnn.data import load_folds  # noqa: E402
 
 COHORT, RUN = 'synthetic_sweep', 'r1'
@@ -72,3 +74,22 @@ def test_sweep_end_to_end(cohort, capsys):
     inputs, ys, _ = sweep.network_data(test, labels['network'])
     scores = training.trial_log_likelihoods(training.forward(quiet), params, inputs, ys)
     assert np.isfinite(scores[ys[..., 0] != training.NO_TARGET]).all()
+
+    sweep.task_path(cohort, 'score', 1).unlink()
+    with pytest.raises(SystemExit, match='1 of'):
+        disrnn_score.main(ARGS + ['--plays', '2'])
+    disrnn_train.main(ARGS + ['--round', 'score', '--task-id', '1'])
+    disrnn_score.main(ARGS + ['--plays', '2', '--jobs', '2'])
+    scores = pd.read_csv(cohort / 'scores.csv')
+    assert list(scores.columns) == list(score.SCORE_COLUMNS)
+    assert len(scores) == plan.copies * sum(2 if n == sweep.ALL else 1 for n in rows['network'])
+    assert (scores['log_lik'] < 0).all() and (scores['n_trials'] > 0).all() and (scores['n_plays'] == 2).all()
+    summary = pd.read_csv(cohort / 'summary.csv')
+    assert list(summary.columns) == list(score.SUMMARY_COLUMNS)
+    assert set(summary['model']) == {f'{k} {m}' for k in ('disrnn', 'gru') for m in ('own', 'common', 'all')} | {
+        'no history'}
+    assert set(summary['stat']) == {'um_error', 'likelihood'}                     # no floor run given
+    likelihood = summary[summary['stat'] == 'likelihood']['value']
+    assert ((likelihood > 0) & (likelihood < 1)).all()
+    assert json.loads((cohort / 'meta_score.json').read_text())['script'] == 'disrnn_train'
+    assert json.loads((cohort / 'meta_summary.json').read_text())['script'] == 'disrnn_score'
