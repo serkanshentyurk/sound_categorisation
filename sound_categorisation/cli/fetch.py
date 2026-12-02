@@ -5,7 +5,7 @@ Copy files from your folder on ceph to the same place on this laptop (rsync over
     sc-fetch networks
     sc-fetch synthetic
     sc-fetch results model_identification/all-mice
-    sc-fetch results model_identification/all-mice/2026-10-23_0951_64a0f89
+    sc-fetch results model_identification/all-mice/2026-11-30_1603_92f93bc
 
 On ceph the files are under $BEHAV_DATA_DIR/Processed; here they land under data_root() (results under
 results_root()), in the same sub-folders, so the code finds them without any further setting. Needs

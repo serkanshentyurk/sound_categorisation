@@ -3,12 +3,19 @@
 
 ## Unreleased
 
+- **LLM_CONTEXT.md and START_HERE.md with the numbers after the abort fix (2 December 2026).** The calls, range
+  check, noise floor, Hard predictions and silenced-trial memory are now those of the runs of 30 November and
+  1 December (`model_identification/all-mice/2026-11-30_1603_92f93bc` and the runs that read its fits). Two
+  statements changed with them: SC is no longer closer on block convergence for all five block mice (SC for SS04,
+  SS05 and SS07, BE for SS06, SS09 a tie), and BE now predicts about as large a Hard-A − Hard-B shift as SC for
+  three of the five, so SC is clearly closer on it only for SS04 and SS07. The commands' examples name that run
+  instead of October's.
 - **Commands exit 0 (1 December 2026).** `sc-hard-predictions`, `sc-blocked-update`, `sc-noise-floor` and
   `sc-disrnn-choose` returned their output folder from `main`, which the console script turns into exit status 1
   (`sys.exit(path)` prints the path and exits 1): a `&&` chain stopped after the first of them, as the
   analysis 3 and 4 reruns did on 1 December. `main` now returns nothing; `data/synthetic.py` and the tests of the
-  noise floor, hard predictions and blocked update take the run from `latest_run`. `tests/unit/test_cli_exit.py` checks that no command's `main` returns
-  anything but an exit status.
+  noise floor, hard predictions and blocked update take the run from `latest_run`. `tests/unit/test_cli_exit.py`
+  checks that no command's `main` returns anything but an exit status.
 - **Notebook 91 without the October runs (1 December 2026).** The October networks are out of the thesis (28
   November), and the validation tables were rewritten with `--real all-mice/2026-11-30_1603_92f93bc` and no
   `--october`, so section 7 shows the run after the abort fix alone. Section 1 shows the check of the networks in

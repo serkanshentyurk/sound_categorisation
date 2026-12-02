@@ -3,7 +3,7 @@ What complete blocking of learning on laser trials would do to the next trial, p
 models, read against what the animal did (``inference.blocked_update``).
 
     sc-blocked-update --fits all-mice/<model-identification run id>
-    sc-blocked-update --fits all-mice/2026-10-23_0951_64a0f89 --jobs 4
+    sc-blocked-update --fits all-mice/2026-11-30_1603_92f93bc --jobs 4
 
 Needs the snapshot, the saved SBI posteriors of a model-identification run (``sc-fetch results
 model_identification/all-mice/<run id>``) and an opto-contrasts run of the cohort with the post-laser condition
@@ -78,7 +78,7 @@ def write_run(run: Path, experiment, animals, draws: dict, opto_run: Path, *, n_
 
 def _fit_run(spec: str) -> Path:
     if '/' not in spec:
-        sys.exit(f'--fits takes <cohort>/<run_id>, e.g. all-mice/2026-10-23_0951_64a0f89; got {spec!r}')
+        sys.exit(f'--fits takes <cohort>/<run_id>, e.g. all-mice/2026-11-30_1603_92f93bc; got {spec!r}')
     cohort, run_id = spec.split('/', 1)
     return resolve_run('model_identification', cohort, run_id)
 
@@ -86,7 +86,7 @@ def _fit_run(spec: str) -> Path:
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--fits', required=True, help='<cohort>/<run_id> of the model-identification run whose SBI '
-                                                 'posteriors are used, e.g. all-mice/2026-10-23_0951_64a0f89')
+                                                 'posteriors are used, e.g. all-mice/2026-11-30_1603_92f93bc')
     p.add_argument('--cohort', default='opto1-cohort', help='the opto cohort in config.yaml')
     p.add_argument('--opto-run', default='latest', help='the opto-contrasts run of the cohort holding the observations')
     p.add_argument('--animals', nargs='*', default=None, help='default: every animal of the cohort')

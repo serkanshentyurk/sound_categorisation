@@ -60,9 +60,9 @@ notebook 13.
   so silencing had little updating to disrupt, and the cohort that followed in blocks had no laser. Untested,
   not refuted.
 
-Model identification, November 2026: notebooks 11 and 91. The runs below kept aborted trials in the records,
-counted as responses (CHANGELOG, 29 November); the all-mice runs and analyses 3 and 4 are rerun without them,
-and their numbers here are replaced then. The method is the lab manuscript's
+Model identification, November 2026: notebooks 11 and 91. The runs on real mice below were made after the abort
+fix (CHANGELOG, 29 November); before it, the records kept the aborted trials, 10 % of them, as responses. The
+method is the lab manuscript's
 (update matrices, two-fold CV repeated over seeds, the lower-error model called at p < 0.05) with four
 departures: fits on Uniform only (the manuscript fitted Hard-A plus Uniform where it had both), 16 grid-search
 seeds (the manuscript's 64), SBI beside grid search, and a grid over the SBI prior instead of the manuscript's
@@ -71,38 +71,46 @@ of the 19 mice lie above 0.30), BE's learning rates down to 0.005 and 0.001, log
 and 0.05, and SC's γ from 0.30 and σ_update from 0.05, where both started at 0.1. It is descriptive: too few mice
 to test BE against SC.
 
-- Calls (`model_identification/all-mice/2026-11-17_2256_195866b`, 19 mice): 11 BE, 2 SC (SS14, SS22), 1 split
-  (SS07), 5 unclear; none contested. Grid search is significant in 4 of 19; 9 of the 11 BE calls rest on SBI
-  alone; the two-vote rule calls only SS09 and SS12. The manuscript's mice: 24 BE, 7 SC of 31. Against the October
-  run (`all-mice/2026-10-23_0951_64a0f89`, scored with today's two voters): 9 of 19 calls unchanged; the BE
-  majority holds (7 mice BE in both), but no mouse is SC in both: October's SC calls (SS04, SS07, SS15) are now
-  unclear or split, and SS14 and SS22 moved from BE to SC. As reported in October: 12 BE, 3 SC, 4 unclear. The
-  October networks were a first attempt; the thesis does not describe them.
+- Calls (`model_identification/all-mice/2026-11-30_1603_92f93bc`, 19 mice): 15 BE, 4 unclear (SS06, SS18, SS21,
+  SS23); no SC, split or contested call. Grid search is significant in 3 of 19 (SS09, SS12, SS13, all BE); 12 of
+  the 15 BE calls rest on SBI alone; the two-vote rule calls only SS09, SS12 and SS13. The manuscript's mice: 24 BE,
+  7 SC of 31. Dropping the aborted trials changed 8 of 19 calls (before the fix, `all-mice/2026-11-17_2256_195866b`:
+  11 BE, 2 SC, 1 split, 5 unclear): both SC calls (SS14, SS22) and the split (SS07) became BE, three unclear mice
+  became BE (SS04, SS15, SS20) and two BE mice unclear (SS18, SS21). The October networks were a first attempt; the
+  thesis does not describe them.
 - Validation (`model_identification/synthetic_uniform_learning_k100/2026-11-17_2358_195866b`, 100 synthetic mice
   per model shaped like the real ones): the consensus is right for 136 of 154 calls; SBI-pooled calls 13 % of true
   SC mice BE, 1 % the other way; grid search leaves 83 % of BE mice uncalled; SBC: 2 of 32 KS tests below 0.05.
   The 90 % intervals run slightly narrow: 29 of 32 coverage cells below 0.90, median 0.887. The single-session
   network cannot vote: its comparison has one pair per session, and with at most 5 pairs the exact Wilcoxon's
   smallest p is 0.0625.
-- Range check (the all-mice run, `range/uniform/`): 14 of 38 mouse–model rows lie outside the simulations under
-  the learning prior (31 under the manuscript's). BE calls with BE statistics outside: SS11, SS12, SS13, SS18, SS21.
-- Noise floor (`noise_floor/all-mice/2026-11-26_1322_2e52ece`): a model with no trial history scores a median 1.20
-  times the floor between sessions (above 1.35 in 6 of 19 mice: SS02, SS04, SS06, SS11, SS13, SS21) and 1.11
-  within sessions (above 1.35 in 4). For most mice the held-out errors of two history models can differ only by a
-  small fraction of the floor.
-- Hard sessions predicted from the Uniform fits (`hard_predictions/behaviour1-cohort/2026-11-25_1809_2e52ece`,
-  `hard_predictions/opto1-cohort/2026-11-25_1839_2e52ece`; notebook 11 §6): both models under-predict the
-  Hard-phase criterion (the observed PSE inside a model's 10–90 % range in 2–3 of 15 rows; the mice sit above both,
-  as the upward drift would make them). On the Hard-A − Hard-B shift SC predicts +0.06 to +0.14 in every clean
-  block mouse, BE about zero for SS04, SS06 and SS07; four of the five shifted the normative way, so SC is closer
-  for all five, on that and on block convergence. SS05 moved the wrong way, which both models miss. Opto cohort: BE
-  is closer on masking days for 5 of the 6 kept mice and on laser days for 4; learning on laser trials or not does
-  not separate the genotypes. The manuscript's Fig 3 fitted Hard-A and both models reproduced the Hard-B shift.
-- Silenced-trial memory (`blocked_update/opto1-cohort/2026-11-25_1624_5f14619`, on the November fits): no reading
-  is consistent with blocking, and the test rarely decides. Of the 30 HET readings (5 mice, 3 measures, 2 models),
-  21 are too weak to test, 6 unclear and 3 not fully blocked (SS23 under SC); WT gives 8, 6 and 4 (SS20). Complete
-  blocking would move recency and win-stay by about −0.05 under BE and −0.01 to −0.02 under SC (HET medians),
-  against observed 95 % intervals of ±0.15 to ±0.22.
+- Range check (the all-mice run, `range/uniform/`): 12 of 38 mouse–model rows lie outside the simulations under
+  the learning prior (30 under the manuscript's). BE calls with BE statistics outside: SS04, SS07, SS13, SS15,
+  SS22; all but SS13 are called on SBI alone and were not BE before the abort fix.
+- Noise floor (`noise_floor/all-mice/2026-11-30_1721_92f93bc`): a model with no trial history scores a median 1.15
+  times the floor between sessions (above 1.35 in 6 of 19 mice: SS02, SS06, SS11, SS12, SS13, SS21) and 1.09
+  within sessions (above 1.35 in 2: SS11, SS13). 1.35 is a correct model's 90th percentile: on 44 simulated mice
+  the true model averaged 1.03 times the floor, 0.76–1.35 for 80 % of them (`inference/noise_floor.py`). BE
+  and SC fitted by pooled SBI score a median 0.97 and 1.03 times the floor between sessions (grid search 1.17 and
+  1.08). For most mice the held-out errors of two history models can differ only by a small fraction of the floor.
+- Hard sessions predicted from the Uniform fits of the all-mice run
+  (`hard_predictions/behaviour1-cohort/2026-12-01_0138_39465c3`, `hard_predictions/opto1-cohort/2026-12-01_1433_39465c3`;
+  notebook 11 §6): both models under-predict the Hard-phase criterion (the observed block PSE inside the 10–90 %
+  range in 2 of 15 rows for BE, 3 for SC; above each model's median in 11 of 15, as the upward drift would make
+  them). On the Hard-A − Hard-B shift SC predicts +0.08 to +0.12 in every kept block mouse; BE predicts less for
+  SS04 and SS07 (+0.03, +0.045) and about as much as SC for SS05, SS06 and SS09. Four of the five shifted the
+  normative way (+0.095 to +0.28); SS05 moved the wrong way (−0.23), which both models miss. SC is closer on that
+  shift for all five, clearly only for SS04 and SS07; on block convergence (CRPS summed over the switches) SC is
+  closer for SS04, SS05 and SS07, BE for SS06, and SS09 is a tie. Opto cohort: BE is closer on masking days for 3 of
+  the 6 kept mice (SS15, SS18, SS21) and on laser days for 2 (SS15, SS21; with learning on laser trials SS23 as
+  well); learning on laser trials or not does not separate the genotypes (CRPS differences of −0.08 to +0.11 on
+  laser days, of either sign in both). The manuscript's Fig 3 fitted Hard-A and both models reproduced the Hard-B
+  shift.
+- Silenced-trial memory (`blocked_update/opto1-cohort/2026-12-01_1506_39465c3`, on the all-mice run's fits): no
+  reading is consistent with blocking, and the test rarely decides. Of the 30 HET readings (5 mice, 3 measures, 2
+  models), 21 are too weak to test and 9 unclear; WT gives 8 too weak, 6 unclear and 4 not fully blocked (SS20).
+  Complete blocking would move recency and win-stay by about −0.04 to −0.05 under BE and −0.03 under SC, lose-shift
+  by −0.02 and −0.03 (HET medians), against observed 95 % intervals of ±0.14 to ±0.22.
 
 ## Repository shape
 Two packages, imports one way: `sound_categorisation` (project) → `behav_utils` (library, v1.1.0). Both are
@@ -203,13 +211,15 @@ cluster folders to the same place on a laptop.
   of Hard trials may still be silent (the unchecked end of each run, and 13 Hard sessions with no check).
 - `*.egg-info`, `build/`, `__pycache__` are build artefacts; they must not be tracked.
 
-## Open work (29 November 2026)
+## Open work (2 December 2026)
 The thesis data are the snapshot of 14 November 2026, frozen: no new data, no re-export. The final runs of model
 identification (networks retrained Uniform only under the `learning` prior, `settings.SBI_PRIOR`, with the number
-of sessions and valid trials as inputs; pooled votes with grid search, single is listed beside them), the opto
-battery and the analyses above are done; the thesis plan, kept outside the repository, holds the run behind each
-figure. Primary consensus rule: more significant votes (≥ 1), contested calls flagged; the two-vote rule
-alongside. Still to do: disRNN (JAX in its own environment), the figures and the writing. Dropped on 29 November:
+of sessions and valid trials as inputs; pooled votes with grid search, single is listed beside them; rerun without
+aborted trials on 30 November and 1 December), the opto battery and the analyses above are done; the thesis plan,
+kept outside the repository, holds the run behind each figure. Primary consensus rule: more significant votes
+(≥ 1), contested calls flagged; the two-vote rule alongside. Still to do: disRNN (JAX in its own environment; the
+networks train and are scored beside BE and SC, `sc-disrnn-*` in `docs/runs.md`; their latents, figures and full
+runs are left), the figures and the writing. Dropped on 29 November:
 the direct model classifier, whose message the noise floor, the range check's separability and the confusion matrix
 already carry. The thesis claims follow what this cohort shows; the PhD proposal's predictions are background and
 future work, not its frame.

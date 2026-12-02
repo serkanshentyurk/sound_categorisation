@@ -3,7 +3,7 @@ Which model, fitted on Uniform sessions only, predicts how the criterion moves o
 (``inference.hard_predictions``; thesis analysis 3).
 
     sc-hard-predictions --fits all-mice/<model-identification run id> --cohort behaviour1-cohort
-    sc-hard-predictions --fits all-mice/2026-10-23_0951_64a0f89 --cohort opto1-cohort --jobs 8
+    sc-hard-predictions --fits all-mice/2026-11-30_1603_92f93bc --cohort opto1-cohort --jobs 8
 
 Needs the snapshot and a model-identification run's saved SBI posteriors and fitted-session table
 (``sc-fetch results model_identification/all-mice/<run id>``). Each animal of the cohort is run from its fitted
@@ -124,7 +124,7 @@ def write_run(run: Path, experiment, animals, draws: dict, fitted: dict, *, lase
 
 def _fit_run(spec: str) -> Path:
     if '/' not in spec:
-        sys.exit(f'--fits takes <cohort>/<run_id>, e.g. all-mice/2026-10-23_0951_64a0f89; got {spec!r}')
+        sys.exit(f'--fits takes <cohort>/<run_id>, e.g. all-mice/2026-11-30_1603_92f93bc; got {spec!r}')
     cohort, run_id = spec.split('/', 1)
     return resolve_run('model_identification', cohort, run_id)
 
@@ -132,7 +132,7 @@ def _fit_run(spec: str) -> Path:
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--fits', required=True, help='<cohort>/<run_id> of the model-identification run whose SBI '
-                                                 'posteriors are used, e.g. all-mice/2026-10-23_0951_64a0f89')
+                                                 'posteriors are used, e.g. all-mice/2026-11-30_1603_92f93bc')
     p.add_argument('--cohort', required=True, help='a cohort in config.yaml, e.g. behaviour1-cohort or opto1-cohort')
     p.add_argument('--animals', nargs='*', default=None, help='default: every animal of the cohort')
     p.add_argument('--draws', type=int, default=DRAWS, help='posterior draws per animal and model')

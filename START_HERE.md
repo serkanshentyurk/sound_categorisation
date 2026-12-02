@@ -321,7 +321,7 @@ manuscript; ask Serkan or Athena Akrami for the current draft.
 - The Hard-session baseline comes from the `expert_uniform` preset, not from masking sessions only as
   first planned; the report README says so.
 
-## Status (November 2026)
+## Status (December 2026)
 
 - Expert phase, PPC (opto1 cohort, 5 HET and 4 WT): no large effect of silencing in HET animals, but the null
   is only partly shown: against margins set in advance, about 2 of 5 HET animals are within the margin for the
@@ -334,12 +334,18 @@ manuscript; ask Serkan or Athena Akrami for the current draft.
   its last block went one-sided and one the wrong way; Hard-A → Hard-B, which the slow upward drift works
   against, is the switch that tells following from drift. The post-shift prediction could not be tested
   cleanly on either design.
-- Model identification on all mice (October 2026 run): 12 BE, 3 SC, 4 unclear; a description of the animals,
-  too few for a BE/SC split of the opto effects. Superseded in Nov 2026: the networks were conditioned on CV halves
-  (2–3 sessions) outside their 4–6-session training design, so they are retrained under a wider prior
-  (`learning`) with the amount of data as an input, and the run is redone, with a validation run on 100 BE + 100 SC
-  synthetic mice (notebook 91).
-- Not done: the learning phase (state-space models), disRNN, imaging. Networks for the Hard distributions are not
+- Model identification on all mice (the run of 30 November 2026, notebooks 11 and 91): 15 BE, 4 unclear, no SC.
+  Grid search agrees in 3 mice; the other 12 BE calls rest on SBI alone, and dropping the aborted trials from the
+  records (29 November) changed 8 of 19 calls. It describes the animals; with no SC call there is no BE/SC split
+  of the opto effects. On 100 BE + 100 SC synthetic mice shaped like ours, the consensus is right for 136 of the
+  154 calls it makes. The BE and SC fits score about the noise floor of the held-out error, so the data can hardly
+  separate them. The October 2026 run (12 BE, 3 SC, 4 unclear) is superseded: its networks were conditioned on CV
+  halves (2–3 sessions) outside their 4–6-session training design.
+- Hard sessions predicted from the Uniform fits (notebook 11 §6): both models under-predict the Hard-phase
+  criterion; SC is closer on the Hard-A − Hard-B shift, clearly in two of the five block mice. Whether a silenced
+  trial is remembered (notebook 20 §7): no reading is consistent with blocking, and most are too weak to test.
+- Not done: the learning phase (state-space models), imaging. disRNN (analysis 5) is under way: the networks train
+  and are scored beside BE and SC; their latents and figures are next. Networks for the Hard distributions are not
   planned: the Hard sessions are to be predicted from the Uniform fits instead. The single-session network is
   trained beside the pooled one but does not vote, since a single-session voter cannot reach p < 0.05 with ≤ 5
   sessions; its per-session fits are exploratory.
