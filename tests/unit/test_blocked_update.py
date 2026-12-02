@@ -137,7 +137,7 @@ def test_the_command_writes_its_tables(tmp_path, monkeypatch):
     opto run, an animal without fits left out."""
     monkeypatch.setenv('SC_RESULTS_ROOT', str(tmp_path / 'results'))
     from sound_categorisation.cli import blocked_update as cli
-    from sound_categorisation.data.paths import start_run
+    from sound_categorisation.data.paths import latest_run, start_run
 
     exp = synthetic_experiment(n_animals=3, n_trials=150)
     monkeypatch.setattr(cli, 'load_experiment_any', lambda config, snapshot: exp)
@@ -153,8 +153,9 @@ def test_the_command_writes_its_tables(tmp_path, monkeypatch):
     _contrasts_csv(opto / 'Uniform' / 'ppc_post_opto' / 'ST00' / 'contrasts.csv',
                    [{'kind': 'dod', 'unit': 'trials', 'stat': st, 'diff': 0.0, 'ci_lo': -0.1, 'ci_hi': 0.1, 'n_a': 1}
                     for st in STATS])
-    run = cli.main(['--fits', 'all-mice/fits', '--cohort', 'synthetic', '--opto-run', 'opto', '--draws', '1'])
-    assert run.parent.name == 'synthetic' and run.parent.parent.name == 'blocked_update'
+    args = ['--fits', 'all-mice/fits', '--cohort', 'synthetic', '--opto-run', 'opto', '--draws', '1']
+    assert cli.main(args) is None                                                  # exit status 0
+    run = latest_run('blocked_update', 'synthetic')
     predicted, summary = pd.read_csv(run / 'predicted.csv'), pd.read_csv(run / 'summary.csv')
     assert set(predicted['animal']) == {'ST00', 'ST01'} and set(predicted['draw']) == {0}
     assert len(summary) == 2 * 2 * len(STATS) and (summary['n_draws'] == 1).all()

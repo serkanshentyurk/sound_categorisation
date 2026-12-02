@@ -57,7 +57,6 @@ def main(argv=None):
     summary = table.groupby('split')[['floor', 'no_history', 'true_model']].median()
     print(summary.round(4).to_string())
     print(f'-> {run}')
-    return run
 
 
 if __name__ == '__main__':

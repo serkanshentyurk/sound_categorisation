@@ -3,6 +3,18 @@
 
 ## Unreleased
 
+- **Commands exit 0 (1 December 2026).** `sc-hard-predictions`, `sc-blocked-update`, `sc-noise-floor` and
+  `sc-disrnn-choose` returned their output folder from `main`, which the console script turns into exit status 1
+  (`sys.exit(path)` prints the path and exits 1): a `&&` chain stopped after the first of them, as the
+  analysis 3 and 4 reruns did on 1 December. `main` now returns nothing; `data/synthetic.py` and the tests of the
+  noise floor, hard predictions and blocked update take the run from `latest_run`. `tests/unit/test_cli_exit.py` checks that no command's `main` returns
+  anything but an exit status.
+- **Notebook 91 without the October runs (1 December 2026).** The October networks are out of the thesis (28
+  November), and the validation tables were rewritten with `--real all-mice/2026-11-30_1603_92f93bc` and no
+  `--october`, so section 7 shows the run after the abort fix alone. Section 1 shows the check of the networks in
+  use; the session checks of the October run and the run before the abort fix are no longer shown. The text no
+  longer describes the October comparison.
+- `docs/runs.md`: `sc-disrnn-score`'s time, measured on the fast run (about 2 s a network).
 - **disRNN and GRU scoring (thesis analysis 5, step 5, 1 December 2026).** `sc-disrnn-score` scores every round-2
   network on its fold's test sessions, mouse by mouse (`disrnn/score.py`; `docs/runs.md`, "disRNN and the GRU"). The
   update-matrix error is BE and SC's: the network plays the mouse's test sessions itself (`disrnn/agent.py`: its own

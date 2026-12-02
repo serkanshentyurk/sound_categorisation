@@ -37,7 +37,6 @@ def main(argv=None):
                                                    median_step=('step', 'median'))
     print(summary.to_string())
     print(f'-> {out}')
-    return out
 
 
 if __name__ == '__main__':

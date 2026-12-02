@@ -97,8 +97,10 @@ def test_the_command_writes_its_tables(tmp_path, monkeypatch):
     monkeypatch.setenv('SC_RESULTS_ROOT', str(tmp_path / 'results'))
     from sound_categorisation.cli import noise_floor
     from sound_categorisation.cli.make_synthetic_cohort import make_cohort
+    from sound_categorisation.data.paths import latest_run
     make_cohort('synthetic_uniform_nf', n_per_model=1, n_sessions=4, trials=200, burn_in=200)
-    run = noise_floor.main(['--cohort', 'synthetic_uniform_nf', '--repeats', '1'])
+    assert noise_floor.main(['--cohort', 'synthetic_uniform_nf', '--repeats', '1']) is None   # exit status 0
+    run = latest_run('noise_floor', 'synthetic_uniform_nf')
     assert run.parent.name == 'synthetic_uniform_nf' and run.parent.parent.name == 'noise_floor'
     table = pd.read_csv(run / 'noise_floor.csv')
     assert set(table['split']) == {'session', 'within'} and table['animal'].nunique() == 2

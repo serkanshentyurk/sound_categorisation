@@ -126,7 +126,6 @@ def main(argv=None):
         print(summary.groupby(['genotype', 'model', 'stat'])['verdict'].value_counts().unstack(fill_value=0)
               .to_string())
     print(f'-> {run}')
-    return run
 
 
 if __name__ == '__main__':

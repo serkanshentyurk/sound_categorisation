@@ -187,7 +187,6 @@ def main(argv=None):
         print(total.pivot_table(index=['design', 'readout', 'kind', 'group'], columns=['model', 'laser_learning'],
                                 values='crps_sum').to_string())
     print(f'-> {run}')
-    return run
 
 
 if __name__ == '__main__':

@@ -141,7 +141,7 @@ def write_synthetic_runs(results_root, data_root, *, with_model_id: bool = True)
     results_root.mkdir(parents=True, exist_ok=True)
     data_root.mkdir(parents=True, exist_ok=True)
 
-    from sound_categorisation.data.paths import start_run
+    from sound_categorisation.data.paths import latest_run, start_run
     from sound_categorisation.reports.cli import run_animal, run_group
     from sound_categorisation.reports.compute import Settings
     from sound_categorisation.reports.summary import write_summary
@@ -186,6 +186,7 @@ def write_synthetic_runs(results_root, data_root, *, with_model_id: bool = True)
         consensus.main(['--cohort', 'synthetic_uniform', '--distribution', 'uniform', '--run-id', mrun.name])
         out['model_identification'] = mrun
         from sound_categorisation.cli import noise_floor
-        out['noise_floor'] = noise_floor.main(['--cohort', 'synthetic_uniform', '--repeats', '2'])
+        noise_floor.main(['--cohort', 'synthetic_uniform', '--repeats', '2'])
+        out['noise_floor'] = latest_run('noise_floor', 'synthetic_uniform')
     print('synthetic runs ->', results_root)
     return out

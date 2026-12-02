@@ -219,7 +219,7 @@ def test_the_command_writes_its_tables(tmp_path, monkeypatch, exp):
     model-identification run, an animal without fits left out, a wrong cohort refused with the valid ones."""
     monkeypatch.setenv('SC_RESULTS_ROOT', str(tmp_path / 'results'))
     from sound_categorisation.cli import hard_predictions as cli
-    from sound_categorisation.data.paths import start_run
+    from sound_categorisation.data.paths import latest_run, start_run
 
     monkeypatch.setattr(cli, 'load_experiment_any', lambda config, snapshot: exp)
     monkeypatch.setattr(cli, 'load_cohorts', lambda path: {'synthetic': ['ST00', 'ST01']})
@@ -233,8 +233,9 @@ def test_the_command_writes_its_tables(tmp_path, monkeypatch, exp):
     dates = [str(s.date) for s in _fitted(exp.animals['ST01'])]
     pd.DataFrame({'animal_id': 'ST01', 'kept': True, 'date': dates}).to_csv(fits / 'sessions' / 'uniform.csv',
                                                                              index=False)
-    run = cli.main(['--fits', 'all-mice/fits', '--cohort', 'synthetic', '--draws', '1', '--laser-learning', 'on'])
-    assert run.parent.name == 'synthetic' and run.parent.parent.name == 'hard_predictions'
+    args = ['--fits', 'all-mice/fits', '--cohort', 'synthetic', '--draws', '1', '--laser-learning', 'on']
+    assert cli.main(args) is None                                                  # exit status 0
+    run = latest_run('hard_predictions', 'synthetic')
     for name in ('observed', 'predicted', 'scores', 'totals', 'trajectories', 'sessions'):
         assert (run / f'{name}.csv').exists(), name
     scores = pd.read_csv(run / 'scores.csv')
