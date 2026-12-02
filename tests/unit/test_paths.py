@@ -148,6 +148,7 @@ def test_build_metadata_is_json_and_stamped():
     assert {'argv', 'run_id', 'git_sha', 'git_dirty', 'settings', 'versions', 'timestamp_utc'} <= set(m)
     assert isinstance(m['git_dirty'], bool)
     assert m['versions']['sound_categorisation'] != 'not installed'
+    assert all(type(v) is str for v in m['versions'].values())     # torch's own version type needs torch to unpickle
 
 
 def test_data_root_env_override(tmp_path, monkeypatch):

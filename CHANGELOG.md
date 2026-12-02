@@ -3,6 +3,12 @@
 
 ## Unreleased
 
+- **BE and SC results read without torch (2 December 2026).** `sc-disrnn-score --fits-run` stopped on the cluster
+  with `No module named 'torch'`: every result's metadata stores the package versions, and `torch.__version__` is
+  a str subclass defined in torch, which the disRNN environment does not have. `load_cv_results` now reads each
+  result with `read_cv_result`, which puts a placeholder where a module is missing (the numbers are plain), and new
+  metadata stores the versions as plain strings. `tests/unit/test_cv_utils.py` writes a result with a module that
+  is gone when it is read.
 - **LLM_CONTEXT.md and START_HERE.md with the numbers after the abort fix (2 December 2026).** The calls, range
   check, noise floor, Hard predictions and silenced-trial memory are now those of the runs of 30 November and
   1 December (`model_identification/all-mice/2026-11-30_1603_92f93bc` and the runs that read its fits). Two

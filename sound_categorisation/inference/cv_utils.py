@@ -262,8 +262,7 @@ def load_cv_results(results_dir) -> CVResults:
 
     by_animal: Dict[str, Dict[str, dict]] = {}
     for pkl in sorted(results_dir.glob('*.pkl')):
-        with open(pkl, 'rb') as f:
-            d = pickle.load(f)
+        d = read_cv_result(pkl)        # readable without torch: the disRNN environment has none
         by_animal.setdefault(d['animal_id'], {})[d['model']] = d
 
     long_parts, comp_parts, recov_rows = [], [], []

@@ -148,6 +148,35 @@ class TestSaveLoadRoundtrip:
         assert comp['n_pairs'].iloc[0] == 6 and comp['winner'].iloc[0] == 'BE'
         assert comp['p_value'].iloc[0] < 0.05
 
+    def test_reads_results_written_with_a_package_it_lacks(self, tmp_path, monkeypatch):
+        """Results written where torch is installed carry ``torch.__version__`` in their metadata, a str subclass
+        defined in torch, and the disRNN environment has no torch: sc-disrnn-score stopped there on 2 December 2026.
+        A module that is gone at reading time stands in for torch."""
+        import pickle
+        import sys
+        import types
+
+        from sound_categorisation.inference.cv_utils import load_cv_results, save_cv_result
+
+        module = types.ModuleType('package_gone_when_read')
+
+        class Version(str):
+            pass
+
+        Version.__module__, Version.__qualname__ = module.__name__, 'Version'
+        module.Version = Version
+        monkeypatch.setitem(sys.modules, module.__name__, module)
+        for model, error in (('BE', 0.1), ('SC', 0.3)):
+            save_cv_result(tmp_path / f'A_{model}.pkl', 'A', model,
+                           [{'rep': i, 'test_error': error, 'best_params': {}} for i in range(3)],
+                           'update_matrix', metadata={'versions': {'torch': Version('2.5.1')}})
+        monkeypatch.delitem(sys.modules, module.__name__)
+        with open(tmp_path / 'A_BE.pkl', 'rb') as f, pytest.raises(ModuleNotFoundError):
+            pickle.load(f)                                       # what sc-disrnn-score met
+        comp = load_cv_results(tmp_path).comparison
+        assert comp['winner'].iloc[0] == 'BE'
+        assert comp['be_mean'].iloc[0] == pytest.approx(0.1) and comp['sc_mean'].iloc[0] == pytest.approx(0.3)
+
     def test_unpaired_animal_dropped(self, tmp_path):
         from sound_categorisation.inference.cv_utils import load_cv_results, save_cv_result
         save_cv_result(tmp_path / 'X_BE.pkl', 'X', 'BE',

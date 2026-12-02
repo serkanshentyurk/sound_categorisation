@@ -368,12 +368,13 @@ def build_metadata(script_name: str, args: dict, run_id: str | None = None) -> d
 
 
 def _get_versions() -> dict:
-    """Version info for key libraries. Silent on failure."""
+    """Version info for key libraries, as plain strings. Silent on failure. ``torch.__version__`` is a str subclass
+    defined in torch: stored as it is, a result pickled with it can be read only where torch is installed."""
     versions = {}
     for pkg in ('behav_utils', 'sound_categorisation', 'numpy', 'scipy', 'pandas', 'torch', 'sbi', 'joblib'):
         try:
             mod = __import__(pkg)
-            versions[pkg] = getattr(mod, '__version__', 'unknown')
+            versions[pkg] = str(getattr(mod, '__version__', 'unknown'))
         except Exception:
             versions[pkg] = 'not installed'
     return versions
