@@ -1,6 +1,6 @@
 """
-sc-disrnn-choose: round 1 of the disRNN and GRU sweep -> ``chosen.csv`` (thesis analysis 5; ``disrnn/choose.py``
-says how). Between ``sc-disrnn-train --round choose`` and ``--round score``.
+sc-disrnn-choose: round 1 of the disRNN and GRU sweep -> ``chosen.csv``, and ``curves.csv`` for the figures (thesis
+analysis 5; ``disrnn/choose.py`` says how). Between ``sc-disrnn-train --round choose`` and ``--round score``.
 
     sc-disrnn-choose --cohort all-mice --split session --run-id ID
 
@@ -33,6 +33,8 @@ def main(argv=None):
     table = choose.choose(curves, plan)
     out = directory / 'chosen.csv'
     table.to_csv(out, index=False)
+    choose.curve_table(directory, folds[0].train.animal_ids, len(folds), plan).to_csv(directory / 'curves.csv',
+                                                                                     index=False)
     summary = table.groupby(['kind', 'rule']).agg(networks=('network', 'size'), median_value=('value', 'median'),
                                                    median_step=('step', 'median'))
     print(summary.to_string())

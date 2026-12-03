@@ -79,6 +79,48 @@ def test_a_stopped_run_resumes_exactly(tmp_path):
     assert resumed.train_loss == full.train_loss
 
 
+def _assert_same(a, b):
+    assert a.keys() == b.keys()
+    for module, values in a.items():
+        assert values.keys() == b[module].keys()
+        for name, value in values.items():
+            np.testing.assert_array_equal(np.asarray(b[module][name]), np.asarray(value))
+
+
+def test_parameters_kept_at_each_checkpoint_and_through_a_stop(tmp_path):
+    kept = _train(keep_params=True)
+    assert len(kept.snapshots) == 3 and not _train().snapshots
+    _assert_same(kept.snapshots[-1], kept.params)
+    arrays = training.stack_params(kept.snapshots)
+    assert all(v.shape[0] == 3 for v in arrays.values())
+    for i, snapshot in enumerate(kept.snapshots):
+        _assert_same(training.params_at(arrays, i), snapshot)
+    with pytest.raises(KeyError, match='no checkpoint parameters'):
+        training.params_at(training.params_arrays(kept.params), 0)
+
+    path = tmp_path / 'state.npz'
+
+    class Stop(Exception):
+        pass
+
+    def stop_after_two(state):
+        training.save_state(path, state)
+        if state.done == 2:
+            raise Stop
+
+    with pytest.raises(Stop):
+        _train(keep_params=True, on_checkpoint=stop_after_two)
+    schedule = training.Schedule((10, 20, 30), warmup=10)
+    resumed = _train(keep_params=True, state=training.load_state(path, schedule))
+    for a, b in zip(kept.snapshots, resumed.snapshots, strict=True):
+        _assert_same(a, b)
+
+    with pytest.raises(Stop):
+        _train(on_checkpoint=stop_after_two)                     # a state that did not keep them
+    with pytest.raises(ValueError, match='must start from one that kept them'):
+        _train(keep_params=True, state=training.load_state(path, schedule))
+
+
 def test_schedule_and_parameter_files(tmp_path):
     with pytest.raises(ValueError, match='positive and increasing'):
         training.Schedule((10, 10))

@@ -8,11 +8,13 @@ data).
     state = train(make, inputs, ys, loss='penalized_categorical', strength=1e-3, schedule=schedule, seed=42,
                   make_quiet=make_noiseless, held_back=(held_inputs, held_ys), on_checkpoint=save)
     state.held_back[i]     the held-back trials' log-likelihoods after schedule.steps[i] steps (NaN: no choice)
+    state.snapshots[i]     the parameters after schedule.steps[i] steps (with keep_params=True)
 
 Training runs on the whole training set at every step. First ``schedule.warmup`` steps with the learning rate
 ramped up from 0, the library notebook's warm-up, on ``make_quiet`` (a disRNN's noiseless twin: no bottleneck noise
 or penalty; a GRU is its own); then Adam at ``schedule.learning_rate`` on ``make``. After each step in
-``schedule.steps`` the held-back sessions are scored on ``make_quiet`` and ``on_checkpoint`` gets the state; a run
+``schedule.steps`` the held-back sessions are scored on ``make_quiet``, the parameters are kept if asked
+(``keep_params``; ``stack_params`` and ``params_at`` store and read them), and ``on_checkpoint`` gets the state; a run
 stopped there continues from that state (``save_state``, ``load_state``) exactly as if it had not stopped.
 """
 
@@ -57,13 +59,15 @@ class Schedule:
 class TrainState:
     """A network part-way through ``train``: its parameters, the optimiser's state, how many of the schedule's
     checkpoints are done (0: the warm-up only), and per checkpoint the held-back trials' log-likelihoods (None
-    without held-back sessions) and the last training loss the library logged."""
+    without held-back sessions), the last training loss the library logged and, with ``keep_params``, the
+    parameters (empty otherwise)."""
 
     params: dict
     opt_state: object
     done: int = 0
     held_back: list = field(default_factory=list)
     train_loss: list = field(default_factory=list)
+    snapshots: list = field(default_factory=list)
 
 
 def optimiser(schedule: Schedule) -> optax.GradientTransformation:
@@ -104,7 +108,8 @@ def trial_log_likelihoods(apply: Callable, params, inputs, ys) -> np.ndarray:
 
 def train(make: Callable[[], hk.RNNCore], inputs, ys, *, loss: str, strength: float, schedule: Schedule, seed: int,
           make_quiet: Callable[[], hk.RNNCore] | None = None, held_back: tuple | None = None,
-          state: TrainState | None = None, on_checkpoint: Callable[[TrainState], None] | None = None) -> TrainState:
+          state: TrainState | None = None, on_checkpoint: Callable[[TrainState], None] | None = None,
+          keep_params: bool = False) -> TrainState:
     """Train one network through ``schedule``, or the rest of it from ``state``.
 
     Args:
@@ -119,7 +124,14 @@ def train(make: Callable[[], hk.RNNCore], inputs, ys, *, loss: str, strength: fl
         held_back: ``(inputs, ys)`` scored at each checkpoint; None for none.
         state: A state from an earlier, stopped run of the same arguments, to continue from.
         on_checkpoint: Called with the state after each checkpoint (to save it).
+        keep_params: Keep the parameters of every checkpoint in ``state.snapshots``.
+
+    Raises:
+        ValueError: ``keep_params`` with a ``state`` that did not keep its earlier checkpoints' parameters.
     """
+    if keep_params and state is not None and len(state.snapshots) != state.done:
+        raise ValueError(f'the state has the parameters of {len(state.snapshots)} of its {state.done} checkpoints; '
+                         f'a run that keeps them must start from one that kept them')
     make_quiet = make_quiet or make
     opt = optimiser(schedule)
     data = rnn_utils.DatasetRNNCategorical(np.asarray(inputs, dtype=np.float32), np.asarray(ys, dtype=np.int32),
@@ -137,7 +149,8 @@ def train(make: Callable[[], hk.RNNCore], inputs, ys, *, loss: str, strength: fl
         scores = None if held_back is None else trial_log_likelihoods(apply, params, *held_back)
         logged = np.asarray(losses.get('training_loss', []), dtype=float)
         state = TrainState(params, opt_state, i + 1, state.held_back + [scores],
-                           state.train_loss + [float(logged[-1]) if logged.size else float('nan')])
+                           state.train_loss + [float(logged[-1]) if logged.size else float('nan')],
+                           state.snapshots + [params] if keep_params else state.snapshots)
         if on_checkpoint is not None:
             on_checkpoint(state)
     return state
@@ -165,6 +178,32 @@ def params_from_arrays(arrays) -> dict:
     return dict(params)
 
 
+def stack_params(snapshots: list) -> dict:
+    """Several checkpoints' parameters as flat arrays, the checkpoints on a leading axis:
+    ``step_params/<module>/<name>``, for ``np.savez``; ``params_at`` reads one back. Empty for none."""
+    if not snapshots:
+        return {}
+    return {f'step_params/{module}/{name}': np.stack([np.asarray(s[module][name]) for s in snapshots])
+            for module, values in snapshots[0].items() for name in values}
+
+
+def params_at(arrays, index: int) -> dict:
+    """The parameters of checkpoint ``index`` from ``stack_params``' arrays (a mapping such as an open ``np.load``
+    file).
+
+    Raises:
+        KeyError: ``arrays`` holds no checkpoint parameters.
+    """
+    params = defaultdict(dict)
+    for key in arrays:
+        if key.startswith('step_params/'):
+            module, _, name = key[len('step_params/'):].rpartition('/')
+            params[module][name] = np.asarray(arrays[key][index])
+    if not params:
+        raise KeyError('no checkpoint parameters (step_params/...) in these arrays')
+    return dict(params)
+
+
 def save_npz(path: Path, arrays: dict) -> Path:
     """``np.savez`` through a temporary file and a rename, so a stopped job never leaves half a file."""
     path = Path(path)
@@ -184,6 +223,7 @@ def save_state(path: Path, state: TrainState) -> Path:
     for i, scores in enumerate(state.held_back):
         if scores is not None:
             arrays[f'held_back/{i}'] = scores
+    arrays.update(stack_params(state.snapshots))
     return save_npz(path, arrays)
 
 
@@ -197,4 +237,6 @@ def load_state(path: Path, schedule: Schedule) -> TrainState:
         done = int(f['done'])
         held_back = [f[f'held_back/{i}'] if f'held_back/{i}' in f.files else None for i in range(done)]
         train_loss = [float(v) for v in f['train_loss']]
-    return TrainState(params, opt_state, done, held_back, train_loss)
+        kept = any(k.startswith('step_params/') for k in f.files)
+        snapshots = [params_at(f, i) for i in range(done)] if kept else []
+    return TrainState(params, opt_state, done, held_back, train_loss, snapshots)

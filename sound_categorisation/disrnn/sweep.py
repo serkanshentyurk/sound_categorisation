@@ -9,7 +9,7 @@ scores into ``chosen.csv``. Round ``score``: each chosen setting, trained on all
 
     <results root>/disrnn/<cohort>/<run_id>/<split>/
         plan.json             the settings both rounds use, fixed by round 1's first call
-        choose/<i>.npz        round 1, task i: the held-back trials' log-likelihoods at each step
+        choose/<i>.npz        round 1, task i: the held-back trials' log-likelihoods and the parameters at each step
         chosen.csv            sc-disrnn-choose
         score/<i>.npz         round 2, task i: the trained network's parameters
         state/<round>_<i>.npz a running task's last checkpoint, removed when the task ends
@@ -198,11 +198,12 @@ def run_choose_task(task_id: int, task: dict, fit: Sequences, held_back: Sequenc
     schedule = plan.schedule()
     scored = held_ys[..., 0] != training.NO_TARGET
     state = _train(task, inputs, ys, schedule, directory, 'choose', task_id, n_subjects,
-                   held_back=(held_inputs, held_ys))
+                   held_back=(held_inputs, held_ys), keep_params=True)
     animals = np.broadcast_to(np.asarray(held_animals)[None, :], scored.shape)[scored]
     training.save_npz(out, dict(
         _labels(task, kind, value), steps=np.asarray(schedule.steps), train_loss=np.asarray(state.train_loss),
-        held_back=np.stack([s[scored] for s in state.held_back]), trial_animal=animals.astype(str)))
+        held_back=np.stack([s[scored] for s in state.held_back]), trial_animal=animals.astype(str),
+        **training.stack_params(state.snapshots)))
     state_path(directory, 'choose', task_id).unlink(missing_ok=True)
     return out
 
@@ -232,7 +233,8 @@ def _labels(task: dict, kind: str, value) -> dict:
             'seed': np.array(seed(task['copy']))}
 
 
-def _train(task, inputs, ys, schedule, directory, round_name, task_id, n_subjects, held_back=None):
+def _train(task, inputs, ys, schedule, directory, round_name, task_id, n_subjects, held_back=None,
+           keep_params=False):
     from sound_categorisation.disrnn import training
     kind, value = task['setting']
     make, quiet, loss, strength = constructors(kind, value, n_subjects)
@@ -240,7 +242,25 @@ def _train(task, inputs, ys, schedule, directory, round_name, task_id, n_subject
     state = training.load_state(saved, schedule) if saved.exists() else None
     return training.train(make, inputs, ys, loss=loss, strength=strength, schedule=schedule, seed=seed(task['copy']),
                           make_quiet=quiet, held_back=held_back, state=state,
-                          on_checkpoint=lambda s: training.save_state(saved, s))
+                          on_checkpoint=lambda s: training.save_state(saved, s), keep_params=keep_params)
+
+
+def load_choose(directory: Path, task_id: int, step: int):
+    """A round-1 network after ``step`` steps (one of the plan's): ``(params, labels)``, the labels being its fold,
+    network, kind, value, step, copy and seed.
+
+    Raises:
+        KeyError: ``step`` is not one of the task's steps, or the task file has no parameters (round 1 kept them
+            from 3 December 2026).
+    """
+    from sound_categorisation.disrnn.training import params_at
+    with np.load(task_path(directory, 'choose', task_id)) as f:
+        steps = [int(s) for s in f['steps']]
+        if int(step) not in steps:
+            raise KeyError(f'step {step} is not one of round-1 task {task_id}\'s steps {steps}')
+        labels = {k: f[k].item() for k in ('fold', 'network', 'kind', 'value', 'copy', 'seed')}
+        labels['step'] = int(step)
+        return params_at(f, steps.index(int(step))), labels
 
 
 def load_scored(directory: Path, task_id: int):

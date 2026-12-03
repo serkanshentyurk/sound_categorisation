@@ -1,6 +1,7 @@
 """The disRNN and GRU sweep end to end on a tiny synthetic cohort, through the commands: round 1 in parallel, the
-array range and the missing tasks, ``chosen.csv``, round 2, a trained network that loads and scores its test
-sessions, and the scoring command. Minutes: the fast settings, two mice, the last session held out.
+array range and the missing tasks, each step's parameters, ``chosen.csv`` and the curves, round 2, a trained network
+that loads and scores its test sessions, the scoring command with its matrices, and the latents. Minutes: the fast
+settings, two mice, the last session held out.
 
 Needs the ``[disrnn]`` extra; skips itself where JAX, Haiku or disentangled-rnns is missing.
 """
@@ -17,10 +18,11 @@ pytest.importorskip('jax')
 pytest.importorskip('haiku')
 pytest.importorskip('disentangled_rnns')
 
-from sound_categorisation.cli import disrnn_choose, disrnn_score, disrnn_train  # noqa: E402
+from sound_categorisation.cli import disrnn_choose, disrnn_latents, disrnn_score, disrnn_train  # noqa: E402
 from sound_categorisation.cli.make_synthetic_cohort import make_cohort  # noqa: E402
-from sound_categorisation.disrnn import choose, score, sweep, training  # noqa: E402
+from sound_categorisation.disrnn import choose, latents, score, sweep, training  # noqa: E402
 from sound_categorisation.disrnn.data import load_folds  # noqa: E402
+from sound_categorisation.settings import DISRNN_RULE_POINTS  # noqa: E402
 
 COHORT, RUN = 'synthetic_sweep', 'r1'
 ARGS = ['--cohort', COHORT, '--split', 'last', '--run-id', RUN]
@@ -45,6 +47,16 @@ def test_sweep_end_to_end(cohort, capsys):
     assert len(list((cohort / 'choose').glob('*.npz'))) == n_tasks and not list((cohort / 'state').glob('*'))
     with np.load(sweep.task_path(cohort, 'choose', 0)) as f:
         assert f['held_back'].shape[0] == len(plan.steps) and (f['held_back'] <= 0).all()
+        held_back = f['held_back']
+    for i, step in enumerate(plan.steps):                    # each step's parameters give that step's scores
+        params, labels = sweep.load_choose(cohort, 0, step)
+        _, quiet, _, _ = sweep.constructors(labels['kind'], labels['value'], None)
+        held = load_folds(COHORT, 'last')[labels['fold']].held_back
+        inputs, ys, _ = sweep.network_data(held, labels['network'])
+        scores = training.trial_log_likelihoods(training.forward(quiet), params, inputs, ys)
+        np.testing.assert_allclose(scores[ys[..., 0] != training.NO_TARGET], held_back[i], rtol=1e-5)
+    with pytest.raises(KeyError, match='not one of'):
+        sweep.load_choose(cohort, 0, plan.steps[-1] + 1)
 
     sweep.task_path(cohort, 'choose', 4).unlink()
     capsys.readouterr()
@@ -93,3 +105,32 @@ def test_sweep_end_to_end(cohort, capsys):
     assert ((likelihood > 0) & (likelihood < 1)).all()
     assert json.loads((cohort / 'meta_score.json').read_text())['script'] == 'disrnn_train'
     assert json.loads((cohort / 'meta_summary.json').read_text())['script'] == 'disrnn_score'
+
+    curves = pd.read_csv(cohort / 'curves.csv')                     # sc-disrnn-choose, for the sweep figure
+    assert list(curves.columns) == list(choose.CURVE_COLUMNS) and len(curves) == n_tasks * len(plan.steps)
+    matrices = pd.read_csv(cohort / 'matrices.csv')
+    assert list(matrices.columns) == list(score.MATRIX_COLUMNS)
+    assert set(matrices['model']) == set(summary['model']) - {'no history'} | {score.MOUSE}
+    assert score.matrix(matrices, 'BE00', 'disrnn all').shape == score.matrix(matrices, 'BE00', score.MOUSE).shape
+
+    disrnn_latents.main(ARGS)
+    out = cohort / 'latents'
+    table = pd.read_csv(out / 'latents.csv')
+    n_choose = 1 * 3 * len(plan.strengths) * plan.copies                 # disRNN round-1 tasks
+    assert (table['round'] == 'choose').sum() == 5 * n_choose
+    scored = table[table['round'] == 'score']
+    assert set(scored['network']) == {'BE00', 'SC00', sweep.ALL} and scored['counted'].sum() <= scored['open'].sum()
+    readouts = pd.read_csv(out / 'readouts.csv')
+    assert set(readouts.loc[readouts['network'] == sweep.ALL, 'animal']) == {'BE00', 'SC00'}
+    assert len(readouts) == scored['open'].sum() + scored.loc[scored['network'] == sweep.ALL, 'open'].sum()
+    rules = pd.read_csv(out / 'rules.csv')
+    assert len(rules) == len(readouts) * len(latents.previous_trials()) * DISRNN_RULE_POINTS
+    edges = pd.read_csv(out / 'edges.csv')
+    assert set(edges['task']) == set(scored['task']) and ('stimulus', 'choice') in set(zip(edges.source, edges.target))
+    assert set(pd.read_csv(out / 'held.csv')['network']) == {'BE00', 'SC00', sweep.ALL}
+
+    with np.load(sweep.task_path(cohort, 'choose', 0)) as f:          # a round 1 from before 3 December 2026
+        kept = {k: f[k] for k in f.files if not k.startswith('step_params/')}
+    training.save_npz(sweep.task_path(cohort, 'choose', 0), kept)
+    with pytest.raises(SystemExit, match='kept no parameters'):
+        disrnn_latents.main(ARGS)

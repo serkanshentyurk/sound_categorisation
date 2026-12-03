@@ -218,8 +218,8 @@ of sessions and valid trials as inputs; pooled votes with grid search, single is
 aborted trials on 30 November and 1 December), the opto battery and the analyses above are done; the thesis plan,
 kept outside the repository, holds the run behind each figure. Primary consensus rule: more significant votes
 (≥ 1), contested calls flagged; the two-vote rule alongside. Still to do: disRNN (JAX in its own environment; the
-networks train and are scored beside BE and SC, `sc-disrnn-*` in `docs/runs.md`; their latents, figures and full
-runs are left), the figures and the writing. Dropped on 29 November:
+networks train, are scored beside BE and SC and have their latents read, `sc-disrnn-*` in `docs/runs.md`, notebook
+14; the synthetic check and the full runs are left), the figures and the writing. Dropped on 29 November:
 the direct model classifier, whose message the noise floor, the range check's separability and the confusion matrix
 already carry. The thesis claims follow what this cohort shows; the PhD proposal's predictions are background and
 future work, not its frame.

@@ -13,6 +13,8 @@ held-back trials), the strongest bottleneck, or the smallest GRU. Two rules:
 ``chosen.csv``, one row per fold, network, kind and rule: the value and step chosen, the mean held-back
 log-likelihood per trial there (``held_back``), the best setting's value and mean (``best_value``,
 ``best_held_back``), the standard error used (``se``) and the number of held-back trials (``n_trials``).
+``curves.csv`` (``curve_table``), for the figures: every round-1 task's mean held-back log-likelihood per trial at
+each step.
 """
 
 from __future__ import annotations
@@ -26,6 +28,7 @@ import pandas as pd
 from sound_categorisation.disrnn.sweep import ALL, Plan, choose_grid, missing, task_path
 
 RULES = ('own', 'common')
+CURVE_COLUMNS = ('fold', 'network', 'kind', 'value', 'copy', 'step', 'held_back', 'n_trials')
 CHOSEN_COLUMNS = ('fold', 'network', 'kind', 'rule', 'value', 'step', 'held_back', 'best_value', 'best_held_back',
                   'se', 'n_trials')
 
@@ -56,6 +59,20 @@ def read_round(directory: Path, animal_ids, n_folds: int, plan: Plan) -> dict:
             raise ValueError(f'{key}: the copies were scored on different held-back trials')
         curves[key] = np.mean(arrays, axis=0)
     return curves
+
+
+def curve_table(directory: Path, animal_ids, n_folds: int, plan: Plan) -> pd.DataFrame:
+    """Every round-1 task at each step (``CURVE_COLUMNS``): the mean held-back log-likelihood per trial and the
+    number of held-back trials. ``read_round`` checks the tasks first."""
+    rows = []
+    for i, task in choose_grid(animal_ids, n_folds, plan).all():
+        with np.load(task_path(directory, 'choose', i)) as f:
+            held_back = np.asarray(f['held_back'], dtype=float)
+        kind, value = task['setting']
+        rows += [{'fold': int(task['fold']), 'network': task['network'], 'kind': kind, 'value': float(value),
+                  'copy': int(task['copy']), 'step': int(step), 'held_back': float(held_back[k].mean()),
+                  'n_trials': int(held_back.shape[1])} for k, step in enumerate(plan.steps)]
+    return pd.DataFrame(rows, columns=list(CURVE_COLUMNS))
 
 
 def best_step(curve: np.ndarray) -> int:

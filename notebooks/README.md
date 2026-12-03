@@ -17,6 +17,7 @@ on the Hard phases.
 | `11_model_identification` | BE or SC per animal (descriptive): the all-mice run, synthetic recovery as the check; each model's held-out error over the noise floor, beside a no-history reference (absolute fit); which fitted model predicts the Hard sessions (blocks and the daily alternation) | `model_identification/<cohort>/latest`, `noise_floor/<cohort>/latest`, `hard_predictions/<cohort>/latest` for both cohorts |
 | `12_switch_adaptation` | the criterion after a distribution switch (blocks): shift, convergence (Fig. 5C), overnight, did it follow the distribution | `switch_adaptation/<cohort>/latest` |
 | `13_adaptation_speed` | whether and how fast the criterion follows the distribution in both designs (chapter 3, Fig 3.6): the steadied Fig. 5C curve for days, one number per mouse (days: trials 100–300; blocks: the whole block's share of the normative shift, by direction), the blocks switch by switch, overnight | `switch_adaptation/<cohort>/latest` for both cohorts |
+| `14_disrnn` | what the mice carry from trial to trial (analysis 5): the disRNN and GRU sweep and the strengths chosen; their scores beside BE and SC (error over the noise floor, held-out likelihood); the latents that hold across copies and strengths, with their update and choice rules, timescales and choice weights; the update matrices side by side | `disrnn/<cohort>/latest/session/` (`curves.csv`, `chosen.csv`, `summary.csv`, `matrices.csv`, `latents/`) |
 | `20_opto_expert` | PPC inactivation in experts, the light itself (light-artefact report), ALM specificity, WT vs HET, equivalence; whether a silenced trial is remembered on the next one (each animal's fitted models with learning blocked on laser trials, against the observed post-laser effect) | `opto_contrasts/…/latest`, `light_artefact/…/latest`, `blocked_update/…/latest` |
 | `21_opto_hard` | opto on the Hard phases and the per-session trajectory (partial adaptation at most to disrupt) | `opto_contrasts/<cohort>/latest` |
 | `90_sbi_feature_selection` | appendix: choosing the SBI summary-statistic vector (simulates; slow; cached) | nothing |
@@ -51,8 +52,11 @@ SC_NB_SYNTHETIC=1 SC_RESULTS_ROOT=/tmp/sc_results SC_DATA_ROOT=/tmp/sc_data jupy
 To execute them all, as CI does:
 
 ```bash
-SC_NB_SYNTHETIC=1 SC_RESULTS_ROOT=/tmp/sc_results SC_DATA_ROOT=/tmp/sc_data pytest --nbmake notebooks/[0-2]*.ipynb -q
+SC_NB_SYNTHETIC=1 SC_RESULTS_ROOT=/tmp/sc_results SC_DATA_ROOT=/tmp/sc_data pytest --nbmake notebooks/00_*.ipynb notebooks/1[0-3]_*.ipynb notebooks/2*.ipynb -q
 ```
+
+`14_disrnn` needs a disRNN run, which the synthetic runs do not include (training needs JAX, in `sound_cat_disrnn`);
+like `91`, it is not run by CI. It runs on any disRNN run's tables, a fast one included (`docs/runs.md`).
 
 `SC_NB_RUN=<run_id>` pins a run instead of `latest`. Outputs are not committed (strip before commit:
 `jupyter nbconvert --clear-output --inplace notebooks/*.ipynb`, or `nbstripout`).

@@ -344,8 +344,9 @@ manuscript; ask Serkan or Athena Akrami for the current draft.
 - Hard sessions predicted from the Uniform fits (notebook 11 §6): both models under-predict the Hard-phase
   criterion; SC is closer on the Hard-A − Hard-B shift, clearly in two of the five block mice. Whether a silenced
   trial is remembered (notebook 20 §7): no reading is consistent with blocking, and most are too weak to test.
-- Not done: the learning phase (state-space models), imaging. disRNN (analysis 5) is under way: the networks train
-  and are scored beside BE and SC; their latents and figures are next. Networks for the Hard distributions are not
+- Not done: the learning phase (state-space models), imaging. disRNN (analysis 5) is under way: the networks train,
+  are scored beside BE and SC and have their latents read (notebook 14); the synthetic check and the full runs are
+  next. Networks for the Hard distributions are not
   planned: the Hard sessions are to be predicted from the Uniform fits instead. The single-session network is
   trained beside the pooled one but does not vote, since a single-session voter cannot reach p < 0.05 with ≤ 5
   sessions; its per-session fits are exploratory.

@@ -67,6 +67,8 @@ def open_run(report: str, cohort: str, run: str = RUN) -> Path:
                 'noise_floor': f'sc-noise-floor --cohort {cohort}',
                 'blocked_update': f'sc-blocked-update --cohort {cohort} --fits all-mice/<model-identification run id>',
                 'hard_predictions': f'sc-hard-predictions --cohort {cohort} --fits all-mice/<model-identification run id>',
+                'disrnn': f'sc-disrnn-train, sc-disrnn-choose, sc-disrnn-score, sc-disrnn-latents --cohort {cohort} '
+                          f'(docs/runs.md, "disRNN and the GRU")',
                 }.get(report, 'see docs/runs.md')
         raise FileNotFoundError(f'{e}\nNo {report} run for cohort {cohort!r}. Create one with:\n    {hint}'
                                 + ('\n(or set SC_NB_SYNTHETIC=1 after sc-make-synthetic-run)' if not SYNTHETIC else ''))

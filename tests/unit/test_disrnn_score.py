@@ -75,3 +75,43 @@ def test_summary():
     scores.loc[scores['fold'] == 1, 'um_error'] = np.nan             # a fold too short for a matrix: NaN, as a fit's
     out = score.summary(scores, chosen, references).set_index(['model', 'stat'])['value']
     assert np.isnan(out[('disrnn own', 'um_error')]) and np.isfinite(out[('disrnn own', 'likelihood')])
+
+
+def test_matrices_kept_for_the_figures(records):
+    record = records[0]
+    train, test = fold_sessions(record.sessions, 2)[0]
+    pooled = pool_arrays(test)
+    held_out = empirical_target(pooled, score.FIT_TARGET, GS_N_BINS)
+    draws = [simulate_choices('be', {'sigma_percep': 0.15, 'A_repulsion': 0.1, 'eta_learning': 0.3, 'eta_relax': 0.1},
+                              pooled['stimuli'], pooled['categories'], burn_in=SBI_BURN_IN, seed=s) for s in (0, 1)]
+    played = score.play_matrices(draws, pooled)
+    assert score.um_errors(draws, pooled, held_out) == [pytest.approx(e) for e in
+                                                        [score.matrix_error(held_out, m) for m in played]]
+    mean = score.mean_matrix(played)
+    np.testing.assert_allclose(mean, np.nanmean(played, axis=0), equal_nan=True)
+    assert np.isnan(score.mean_matrix([np.full((2, 2), np.nan), np.full((2, 2), np.nan)])).all()
+
+    chosen = pd.DataFrame([{'fold': 0, 'network': n, 'kind': 'disrnn', 'rule': r, 'value': 1e-3, 'step': 10}
+                           for n, r in ((record.animal_id, 'own'), (record.animal_id, 'common'), ('all', 'own'))])
+    scores = pd.DataFrame([{'task': t, 'fold': 0, 'network': n, 'kind': 'disrnn', 'value': 1e-3, 'step': 10,
+                            'copy': c, 'animal': record.animal_id}
+                           for t, (n, c) in enumerate(((record.animal_id, 0), (record.animal_id, 1), ('all', 0)))])
+    matrices = {0: {record.animal_id: played[0]}, 1: {record.animal_id: played[1]}, 2: {record.animal_id: mean}}
+    parts = {0: {'sequences': None, 'animals': {record.animal_id: (pooled, held_out, pool_arrays(train))}}}
+    fits = {(0, record.animal_id, 'BE'): played[0]}
+    table = score.matrix_table(matrices, scores, chosen, parts, fits)
+    assert list(table.columns) == list(score.MATRIX_COLUMNS)
+    assert set(table['model']) == {score.MOUSE, 'disrnn own', 'disrnn common', 'disrnn all', 'BE (SBI pooled)'}
+    np.testing.assert_allclose(score.matrix(table, record.animal_id, score.MOUSE), held_out, equal_nan=True)
+    np.testing.assert_allclose(score.matrix(table, record.animal_id, 'disrnn own'), mean, equal_nan=True)
+    with pytest.raises(KeyError, match='no'):
+        score.matrix(table, record.animal_id, 'gru own')
+
+
+def test_floor_view():
+    rows = [('M1', 'floor', 'um_error', 0.02), ('M1', 'no history', 'over_floor', 1.5),
+            ('M1', 'BE (SBI pooled)', 'over_floor', 1.1), ('M1', 'disrnn own', 'over_floor', 1.05),
+            ('M2', 'floor', 'um_error', 0.01), ('M2', 'no history', 'over_floor', 1.2)]
+    view = score.floor_view(pd.DataFrame(rows, columns=list(score.SUMMARY_COLUMNS))).set_index('animal')
+    assert view.loc['M1', 'floor'] == 0.02 and view.loc['M1', 'no_history'] == 1.5
+    assert view.loc['M1', 'BE'] == 1.1 and view.loc['M1', 'disrnn own'] == 1.05 and np.isnan(view.loc['M2', 'BE'])

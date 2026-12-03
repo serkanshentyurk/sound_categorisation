@@ -8,7 +8,9 @@ sc-disrnn-score: the trained disRNNs and GRUs (round 2 of the sweep) scored on t
 split, so only with ``--split session``). ``--fits-run``: a model-identification run of the cohort, its grid search
 gathered and its SBI conditioned, for BE and SC. Both optional: without them the summary has the networks and no
 history's likelihood. Writes ``<split>/scores.csv`` (every network, copy, fold and mouse), ``<split>/summary.csv``
-(one row per mouse, model and stat: ``um_error``, ``over_floor``, ``likelihood``) and ``<split>/meta_summary.json``.
+(one row per mouse, model and stat: ``um_error``, ``over_floor``, ``likelihood``), ``<split>/matrices.csv`` (the
+update matrices for the figures: the mouse's held-out one, the networks', and with ``--fits-run`` BE's and SC's) and
+``<split>/meta_summary.json``.
 ``--preset`` must be the one the networks were trained with (the default for all three disRNN commands). Laptop, in
 the sound_cat_disrnn environment; ``--jobs`` networks at a time, one thread each.
 """
@@ -91,12 +93,17 @@ def run(a):
         params, labels = sweep.load_scored(directory, task_id)
         jobs.append((task_id, params, labels, {labels['fold']: parts[labels['fold']]}, a.plays))
     if a.jobs == 1:
-        rows = [score.score_network(*job) for job in jobs]
+        results = [score.score_network(*job) for job in jobs]
     else:
         from joblib import Parallel, delayed
-        rows = Parallel(n_jobs=a.jobs)(delayed(score.score_network)(*job) for job in jobs)
-    scores = pd.DataFrame([r for part in rows for r in part], columns=list(score.SCORE_COLUMNS))
+        results = Parallel(n_jobs=a.jobs)(delayed(score.score_network)(*job) for job in jobs)
+    scores = pd.DataFrame([r for rows, _ in results for r in rows], columns=list(score.SCORE_COLUMNS))
     scores.to_csv(directory / 'scores.csv', index=False)
+    fits_matrices = (score.fit_matrices(parts, fits, distribution=a.distribution, n_sims=a.plays)
+                     if a.fits_run else None)
+    matrices = score.matrix_table({task_id: m for task_id, (_, m) in enumerate(results)}, scores, chosen, parts,
+                                  fits_matrices)
+    matrices.to_csv(directory / 'matrices.csv', index=False)
 
     table = score.summary(scores, chosen, score.no_history(parts), floor, errors)
     table.to_csv(directory / 'summary.csv', index=False)

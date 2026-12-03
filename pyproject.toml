@@ -44,6 +44,7 @@ sc-daily-tracker   = "sound_categorisation.cli.daily_tracker:main"
 sc-disrnn-train    = "sound_categorisation.cli.disrnn_train:main"
 sc-disrnn-choose   = "sound_categorisation.cli.disrnn_choose:main"
 sc-disrnn-score    = "sound_categorisation.cli.disrnn_score:main"
+sc-disrnn-latents  = "sound_categorisation.cli.disrnn_latents:main"
 
 [tool.setuptools.packages.find]
 include = ["sound_categorisation*"]

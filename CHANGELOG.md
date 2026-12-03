@@ -3,6 +3,20 @@
 
 ## Unreleased
 
+- **disRNN latents and figures (analysis 5, step 6; 3 December 2026).** Round 1 keeps each step's parameters in its
+  task file (`sweep.load_choose`; runs from before have none, and `sc-disrnn-latents` says so). `sc-disrnn-choose`
+  also writes `curves.csv` (every round-1 task's held-back likelihood at each step), and `sc-disrnn-score` also
+  writes `matrices.csv` (per mouse, fold and model: the mouse's held-out update matrix, each network's mean over its
+  plays and copies, and with `--fits-run` BE's and SC's at their all-session posterior median, not held out).
+  New `sc-disrnn-latents` (`disrnn/latents.py`) writes `<split>/latents/`: every bottleneck's sigma; each latent open
+  or not (sigma < 0.3, `settings.DISRNN_OPEN_SIGMA`) and its signature; which signatures hold in every copy at the
+  chosen strength and the strengths next to it, and which scored latents count; each scored network's bottleneck
+  graph; and for its open latents, mouse by mouse, the update rule, timescale, choice rule and choice weight. The
+  rules run the trained network itself (one step; the choice network on its own), checked against the whole
+  network in `tests/disrnn/test_latents.py`; the graph is the library's with the sound's direct path added.
+  `plotting/disrnn.py` draws one panel each; `plot_noise_floor` takes `models=` and has styles for the networks.
+  Notebook 14 reads the tables; like 91 it is not run by CI (the notebook job has no JAX). `docs/runs.md`: scoring
+  takes about 20 s per network on the cluster (upper estimate 30 s), not the Mac's 2 s.
 - **BE and SC results read without torch (2 December 2026).** `sc-disrnn-score --fits-run` stopped on the cluster
   with `No module named 'torch'`: every result's metadata stores the package versions, and `torch.__version__` is
   a str subclass defined in torch, which the disRNN environment does not have. `load_cv_results` now reads each

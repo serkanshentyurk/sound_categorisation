@@ -158,6 +158,10 @@ DISRNN_WARMUP_STEPS = 1_000   # the library notebook's warm-up: no bottleneck no
                             # rate ramped up from 0
 DISRNN_LEARNING_RATE = 5e-3   # Adam, as in the paper
 DISRNN_PLAYS = 16           # plays of the test sessions per scored network (as the noise floor's simulations)
+DISRNN_OPEN_SIGMA = 0.3     # a bottleneck is open below this sigma (the paper's Appendix B; the library's default 0.1)
+DISRNN_RULE_STIMULI = (-0.75, -0.25, 0.25, 0.75)   # the previous trial's sounds the update rules are drawn at
+DISRNN_RULE_SOUNDS = (-0.5, 0.0, 0.5)              # the current sounds the choice rules are drawn at
+DISRNN_RULE_POINTS = 25     # values of a latent a rule is evaluated at, over its 5-95 % range on the mouse's trials
 FAST_DISRNN_STRENGTHS = (1e-3, 1e-2)
 FAST_DISRNN_GRU_SIZES = (4,)
 FAST_DISRNN_COPIES = 1
