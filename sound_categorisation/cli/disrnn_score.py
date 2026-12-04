@@ -4,15 +4,17 @@ sc-disrnn-score: the trained disRNNs and GRUs (round 2 of the sweep) scored on t
 
     sc-disrnn-score --cohort all-mice --split session --run-id ID --floor-run ID --fits-run ID --jobs 8
 
-``--floor-run``: a noise-floor run of the cohort, for the floor and no history's update-matrix error (its session
-split, so only with ``--split session``). ``--fits-run``: a model-identification run of the cohort, its grid search
-gathered and its SBI conditioned, for BE and SC. Both optional: without them the summary has the networks and no
-history's likelihood. Writes ``<split>/scores.csv`` (every network, copy, fold and mouse), ``<split>/summary.csv``
+``--floor-run``: a noise-floor run of the cohort, for the floor and no history's update-matrix error, and on a
+synthetic cohort the true model's (its session split, so only with ``--split session``). ``--fits-run``: a
+model-identification run, its grid search gathered and its SBI conditioned, for BE and SC: a run id of the cohort,
+or ``<cohort>/<run id>`` of another cohort holding these animals (a synthetic subset's source, e.g.
+``synthetic_uniform_learning_k100/2026-11-17_2358_195866b``). Both optional: without them the summary has the
+networks and no history's likelihood. Writes ``<split>/scores.csv`` (every network, copy, fold and mouse), ``<split>/summary.csv``
 (one row per mouse, model and stat: ``um_error``, ``over_floor``, ``likelihood``), ``<split>/matrices.csv`` (the
 update matrices for the figures: the mouse's held-out one, the networks', and with ``--fits-run`` BE's and SC's) and
 ``<split>/meta_summary.json``.
 ``--preset`` must be the one the networks were trained with (the default for all three disRNN commands). Laptop, in
-the sound_cat_disrnn environment; ``--jobs`` networks at a time, one thread each.
+the sound_cat_disrnn environment; ``--jobs`` networks (then BE/SC fits) at a time, one thread each.
 """
 
 from __future__ import annotations
@@ -32,7 +34,9 @@ def main(argv=None):
     p.add_argument('--split', required=True, choices=list(SPLITS))
     p.add_argument('--run-id', required=True, help='the disrnn run')
     p.add_argument('--floor-run', default=None, help='a noise_floor run id of the cohort')
-    p.add_argument('--fits-run', default=None, help='a model_identification run id of the cohort')
+    p.add_argument('--fits-run', default=None,
+                   help='a model_identification run: its id (of this cohort), or <cohort>/<run id> for another '
+                        "cohort's whose animals include these (a synthetic subset's source)")
     p.add_argument('--distribution', default='uniform', help="the BE/SC fits' distribution (with --fits-run)")
     p.add_argument('--preset', default='model_id_uniform', help="sessions, as the BE/SC fits' and the training's")
     p.add_argument('--plays', type=int, default=DISRNN_PLAYS, help='plays of the test sessions per network')
@@ -73,16 +77,19 @@ def run(a):
             used['floor_run_id'] = floor_path.name
             print(f'floor: noise_floor/{a.cohort}/{floor_path.name}')
     if a.fits_run:
-        fits = resolve_run('model_identification', a.cohort, a.fits_run)
+        fits_cohort, fits_id = a.fits_run.split('/', 1) if '/' in a.fits_run else (a.cohort, a.fits_run)
+        fits = resolve_run('model_identification', fits_cohort, fits_id)
         for name, folder in (('grid search', model_id_dir(fits, 'grid_search', 'update_matrix', a.distribution)),
                              ('SBI pooled', model_id_dir(fits, 'sbi', 'update_matrix', a.distribution, 'pooled'))):
             comparison = load_cv_results(folder).comparison
             if not len(comparison):
                 raise SystemExit(f'no BE and SC results in {folder}: grid search gathered, SBI conditioned?')
             errors[name] = model_errors(comparison)
-        used['fits_run_id'] = fits.name
-        print(f'BE and SC: model_identification/{a.cohort}/{fits.name}')
+        used['fits_run_id'] = f'{fits_cohort}/{fits.name}'
+        print(f'BE and SC: model_identification/{fits_cohort}/{fits.name}')
     records, _ = select_animals(a.cohort, preset=a.preset)
+    ids = {r.animal_id for r in records}
+    errors = {name: e[e['animal'].isin(ids)] for name, e in errors.items()}       # another cohort's fits: these mice
     folds = cohort_folds(records, a.split)
     parts = score.test_parts(records, folds, a.split)
     print(f'disrnn/{a.cohort}/{run_path.name}/{a.split}: scoring {grid.n} networks, {a.plays} plays each, '
@@ -99,7 +106,7 @@ def run(a):
         results = Parallel(n_jobs=a.jobs)(delayed(score.score_network)(*job) for job in jobs)
     scores = pd.DataFrame([r for rows, _ in results for r in rows], columns=list(score.SCORE_COLUMNS))
     scores.to_csv(directory / 'scores.csv', index=False)
-    fits_matrices = (score.fit_matrices(parts, fits, distribution=a.distribution, n_sims=a.plays)
+    fits_matrices = (score.fit_matrices(parts, fits, distribution=a.distribution, n_sims=a.plays, jobs=a.jobs)
                      if a.fits_run else None)
     matrices = score.matrix_table({task_id: m for task_id, (_, m) in enumerate(results)}, scores, chosen, parts,
                                   fits_matrices)

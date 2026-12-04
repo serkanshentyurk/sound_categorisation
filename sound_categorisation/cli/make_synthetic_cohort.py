@@ -27,6 +27,11 @@ default name is ``synthetic_<distribution>``:
     sc-make-synthetic-cohort --distribution uniform --n-per-model 50 --name synthetic_uniform_k50 \\
         --shape-from all-mice/<run id> --accuracy-rule
 
+A cohort's first animals of each model, ids, sessions and truths unchanged, as a cohort of their own (the
+draws are random, so the first are an unbiased sample; default name ``<source>_first<n>``):
+
+    sc-make-synthetic-cohort --subset-of synthetic_uniform_learning_k100 --n-per-model 20
+
 Then (GS is torch-free, so it runs anywhere; SBI needs torch + trained nets):
 
     sc-grid-search  --cohort synthetic_uniform --distribution uniform \\
@@ -64,6 +69,31 @@ def shapes_from_run(run, distribution: str = 'uniform'):
     table = table[table['kept'].astype(bool) & (table['n_valid'].fillna(0) > 0)]
     return {aid: [int(v) for v in g.sort_values('session_idx')['n_valid']]
             for aid, g in table.groupby('animal_id')}
+
+
+def subset_cohort(source: str, n_per_model: int, name: str | None = None):
+    """The first ``n_per_model`` animals of each model (BE, SC) of the synthetic cohort ``source``, in its order,
+    written as a cohort of their own (``name``, default ``<source>_first<n>``): ids, sessions and truths unchanged,
+    so a validation run of ``source`` (its BE/SC fits) covers them. ``generation`` is the source's, with
+    ``subset_of`` and ``n_per_model``. Returns the path.
+
+    Raises:
+        ValueError: ``source`` has fewer than ``n_per_model`` animals of a model.
+    """
+    with open(cohort_path(source), 'rb') as f:
+        data = pickle.load(f)
+    animals = []
+    for model in ('BE', 'SC'):
+        of_model = [a for a in data['animals'] if a['true_model'] == model]
+        if len(of_model) < n_per_model:
+            raise ValueError(f'{source} has {len(of_model)} {model} animals; {n_per_model} asked for')
+        animals += of_model[:n_per_model]
+    generation = {**data['generation'], 'subset_of': source, 'n_per_model': int(n_per_model)}
+    path = cohort_path(name or f'{source}_first{n_per_model}')
+    with open(path, 'wb') as f:
+        pickle.dump({'animals': animals, 'generation': generation}, f)
+    path.with_suffix('.json').write_text(json.dumps(generation, indent=2, default=str))
+    return path
 
 
 def _session_accuracy(session) -> float:
@@ -163,7 +193,15 @@ def main(argv=None):
     p.add_argument('--prior', default=None, choices=PRIOR_VARIANTS,
                    help='prior variant the truths are drawn from (default: the one in use)')
     p.add_argument('--seed', type=int, default=COHORT_SEED)
+    p.add_argument('--subset-of', default=None,
+                   help='a synthetic cohort: write its first --n-per-model animals of each model as a cohort '
+                        '(no simulation; the other options are not used)')
     args = p.parse_args(argv)
+    if args.subset_of:
+        path = subset_cohort(args.subset_of, args.n_per_model, args.name)
+        print(f'[cohort] wrote the first {args.n_per_model} BE and {args.n_per_model} SC animals of '
+              f'{args.subset_of} -> {path}')
+        return
     if args.trials is None:
         trials = SBI_TRAIN_T
     elif len(args.trials) == 1:

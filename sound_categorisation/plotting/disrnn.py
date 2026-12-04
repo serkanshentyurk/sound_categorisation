@@ -1,14 +1,16 @@
 """
 disRNN and the GRU (thesis analysis 5): the sweep, the bottlenecks and graph of a network, and its latents' update
-and choice rules. Draw-only, one panel each, from the run's tables (no JAX):
+and choice rules; for the synthetic check, the same by true model and the latents against the true model. Draw-only,
+one panel each, from the run's tables (no JAX):
 
-    <split>/curves.csv       sc-disrnn-choose      plot_sweep
-    <split>/chosen.csv       sc-disrnn-choose      plot_sweep, plot_open_latents
+    <split>/curves.csv       sc-disrnn-choose      plot_sweep; plot_by_strength on disrnn.synthetic.fit_gaps
+    <split>/chosen.csv       sc-disrnn-choose      plot_sweep, plot_open_counts
     <split>/summary.csv      sc-disrnn-score       plot_likelihoods (the error over the floor: noise_floor's
                                                    plot_noise_floor on disrnn.score.floor_view)
     <split>/matrices.csv     sc-disrnn-score       cv.plot_update_matrix on disrnn.score.matrix
-    <split>/latents/*.csv    sc-disrnn-latents     plot_open_latents, plot_bottlenecks, plot_graph,
-                                                   plot_update_rule, plot_choice_rule
+    <split>/latents/*.csv    sc-disrnn-latents     plot_open_counts and plot_by_strength on latents.open_counts,
+                                                   plot_bottlenecks, plot_graph, plot_update_rule, plot_choice_rule
+    disrnn.synthetic         notebook 15           plot_tracking (session_trace), plot_by_model (tracking_table)
 
     plot_sweep(curves, chosen, 'SS02')
     plot_update_rule(rules[rules['task'] == 7], latent=2, animal='SS02')
@@ -22,29 +24,28 @@ import pandas as pd
 from matplotlib import cm
 from matplotlib.colors import Normalize
 
+from sound_categorisation.disrnn.choose import likelihood_at_best
 from sound_categorisation.plotting.noise_floor import STYLE
 from sound_categorisation.settings import DISRNN_OPEN_SIGMA as OPEN_SIGMA
 
-__all__ = ['plot_sweep', 'plot_open_latents', 'plot_bottlenecks', 'plot_graph', 'plot_update_rule',
-           'plot_choice_rule', 'plot_likelihoods']
+__all__ = ['plot_sweep', 'plot_open_counts', 'plot_bottlenecks', 'plot_graph', 'plot_update_rule',
+           'plot_choice_rule', 'plot_likelihoods', 'plot_by_strength', 'plot_by_model', 'plot_tracking']
 
 DISRNN_COLOUR, GRU_COLOUR = STYLE['disrnn own']['color'], STYLE['gru own']['color']
 NODE_NAMES = {'stimulus': 'sound', 'prev_stimulus': 'prev. sound', 'prev_choice': 'prev. choice',
               'prev_outcome': 'prev. outcome', 'subject': 'mouse', 'choice': 'choice'}
 INPUT_ORDER = ('stimulus', 'prev_stimulus', 'prev_choice', 'prev_outcome', 'subject')
 SOUNDS = cm.coolwarm
+COUNT_LABELS = {'latents': f'open latents (sigma < {OPEN_SIGMA})',
+                'updates': f'open update bottlenecks (sigma < {OPEN_SIGMA})',
+                'gap': 'likelihood per trial, disRNN - best GRU'}
 
 
-def _likelihood_at_best(curves: pd.DataFrame) -> pd.DataFrame:
-    """Per kind and value: each copy's likelihood per trial (exp of the mean log-likelihood) at the step where the
-    copies' mean is highest, as ``disrnn.choose`` takes it."""
-    rows = []
-    for (kind, value), d in curves.groupby(['kind', 'value']):
-        best = d.groupby('step')['held_back'].mean().idxmax()
-        at = d[d['step'] == best]
-        rows += [{'kind': kind, 'value': value, 'copy': c, 'step': best, 'likelihood': float(np.exp(h))}
-                 for c, h in zip(at['copy'], at['held_back'])]
-    return pd.DataFrame(rows, columns=['kind', 'value', 'copy', 'step', 'likelihood'])
+def _strength_margins(ax, values):
+    """Room on the log axis beyond the grid's ends, so a mark at the first or last strength is not on the frame."""
+    values = np.asarray([v for v in values if v > 0], dtype=float)
+    if values.size:
+        ax.set_xlim(values.min() / 2, values.max() * 2)
 
 
 def plot_sweep(curves: pd.DataFrame, chosen: pd.DataFrame, network: str, *, fold: int = 0, ax=None):
@@ -55,13 +56,14 @@ def plot_sweep(curves: pd.DataFrame, chosen: pd.DataFrame, network: str, *, fold
     d = curves[(curves['network'] == network) & (curves['fold'] == fold)]
     if d.empty:
         raise ValueError(f'no round-1 curves for {network}, fold {fold}')
-    best = _likelihood_at_best(d)
+    best = likelihood_at_best(d)
     dis = best[best['kind'] == 'disrnn']
     if not dis.empty:
         mean = dis.groupby('value')['likelihood'].mean()
         ax.plot(mean.index, mean.values, '-', color=DISRNN_COLOUR, lw=1.2, label='disRNN')
         ax.plot(dis['value'], dis['likelihood'], 'o', color=DISRNN_COLOUR, ms=3, alpha=0.6)
         ax.set_xscale('log')
+        _strength_margins(ax, dis['value'])
     gru = best[best['kind'] == 'gru'].groupby('value')['likelihood'].mean()
     for k, (size, value) in enumerate(gru.items()):
         ax.axhline(value, color=GRU_COLOUR, ls='--', lw=0.8, alpha=0.4 + 0.6 * (k + 1) / len(gru),
@@ -78,20 +80,22 @@ def plot_sweep(curves: pd.DataFrame, chosen: pd.DataFrame, network: str, *, fold
     return ax
 
 
-def plot_open_latents(latents: pd.DataFrame, network: str, *, fold: int = 0, chosen: pd.DataFrame | None = None,
-                      ax=None):
-    """Round 1 for one network and fold (each strength at its best step): the number of open latents against the
-    bottleneck strength, each copy a point (spread a little), their mean a line; the chosen strengths marked when
-    ``chosen`` is given. ``latents``: ``latents.csv``. Returns the axes."""
+def plot_open_counts(counts: pd.DataFrame, network: str, *, what: str = 'latents', fold: int = 0,
+                     chosen: pd.DataFrame | None = None, ax=None):
+    """Round 1 for one network and fold (each strength at its best step): the number of open latents (``what`` =
+    'latents') or open update bottlenecks ('updates') against the bottleneck strength, each copy a point (spread a
+    little), their mean a line; the chosen strengths marked when ``chosen`` is given. ``counts``:
+    ``latents.open_counts`` of ``bottlenecks.csv``. Returns the axes."""
+    if what not in ('latents', 'updates'):
+        raise ValueError(f"what is 'latents' or 'updates', not {what!r}")
     ax = ax if ax is not None else plt.gca()
-    d = latents[(latents['round'] == 'choose') & (latents['network'] == network) & (latents['fold'] == fold)]
+    d = counts[(counts['round'] == 'choose') & (counts['network'] == network) & (counts['fold'] == fold)]
     if d.empty:
-        raise ValueError(f'no round-1 latents for {network}, fold {fold}')
-    n_open = d.groupby(['value', 'copy'])['open'].sum().reset_index()
-    copies = sorted(n_open['copy'].unique())
+        raise ValueError(f'no round-1 counts for {network}, fold {fold}')
+    copies = sorted(d['copy'].unique())
     spread = {c: 1.0 + 0.06 * (i - (len(copies) - 1) / 2) for i, c in enumerate(copies)}
-    ax.plot(n_open['value'] * n_open['copy'].map(spread), n_open['open'], 'o', color=DISRNN_COLOUR, ms=3, alpha=0.6)
-    mean = n_open.groupby('value')['open'].mean()
+    ax.plot(d['value'] * d['copy'].map(spread), d[what], 'o', color=DISRNN_COLOUR, ms=3, alpha=0.6)
+    mean = d.groupby('value')[what].mean()
     ax.plot(mean.index, mean.values, '-', color=DISRNN_COLOUR, lw=1.2)
     if chosen is not None:
         picks = chosen[(chosen['network'] == network) & (chosen['fold'] == fold) & (chosen['kind'] == 'disrnn')]
@@ -101,8 +105,9 @@ def plot_open_latents(latents: pd.DataFrame, network: str, *, fold: int = 0, cho
         if not picks.empty:
             ax.legend(frameon=False, fontsize=7)
     ax.set_xscale('log')
+    _strength_margins(ax, d['value'])
     ax.set_xlabel('bottleneck strength')
-    ax.set_ylabel(f'open latents (sigma < {OPEN_SIGMA})')
+    ax.set_ylabel(COUNT_LABELS[what])
     ax.set_title(f'{network}, fold {fold}', fontsize=9)
     ax.spines[['top', 'right']].set_visible(False)
     return ax
@@ -254,5 +259,84 @@ def plot_likelihoods(summary: pd.DataFrame, *, models=LIKELIHOOD_MODELS, ax=None
     ax.set_xlim(-0.6, len(d) - 0.4)
     ax.set_ylabel('held-out likelihood per trial')
     ax.spines[['top', 'right']].set_visible(False)
-    ax.legend(frameon=False, fontsize=7, ncol=4, loc='upper left')
+    ax.legend(frameon=False, fontsize=7, loc='upper left', bbox_to_anchor=(1.0, 1.0))    # clear of the mice
+    return ax
+
+
+def _model_colour(model: str):
+    return STYLE[model]['color'] if model in STYLE else '0.4'
+
+
+def plot_by_strength(table: pd.DataFrame, truth: pd.Series, column: str, *, fold: int = 0, ax=None):
+    """Round 1's one-mouse networks against the bottleneck strength, by true model (a synthetic cohort): each
+    mouse's ``column`` (its mean over the copies) a thin line in its model's colour, each model's mean over its mice
+    a thick one. ``table``: rows with ``network``, ``fold``, ``value`` and ``column``, e.g. ``latents.open_counts``
+    ('latents', 'updates'; round 1 only is taken) or ``disrnn.synthetic.fit_gaps`` ('gap'). ``truth``: each mouse's
+    true model (BE, SC), indexed by mouse; networks it does not name (the all-mice one) are left out. Returns the
+    axes."""
+    ax = ax if ax is not None else plt.gca()
+    d = table[(table['fold'] == fold) & table['network'].isin(truth.index)]
+    if 'round' in d:
+        d = d[d['round'] == 'choose']
+    if d.empty:
+        raise ValueError(f'no one-mouse networks of fold {fold} in the table')
+    per_mouse = d.groupby(['network', 'value'])[column].mean().reset_index()
+    for mouse, m in per_mouse.groupby('network'):
+        ax.plot(m['value'], m[column], '-', color=_model_colour(truth[mouse]), lw=0.6, alpha=0.35)
+    for model, m in per_mouse.assign(model=per_mouse['network'].map(truth)).groupby('model'):
+        mean = m.groupby('value')[column].mean()
+        ax.plot(mean.index, mean.values, '-o', color=_model_colour(model), lw=2, ms=3,
+                label=f"{model} (n={m['network'].nunique()})")
+    if column == 'gap':
+        ax.axhline(0, color='k', lw=0.8)
+    ax.set_xscale('log')
+    _strength_margins(ax, per_mouse['value'])
+    ax.set_xlabel('bottleneck strength')
+    ax.set_ylabel(COUNT_LABELS.get(column, column))
+    ax.set_title(f'one-mouse networks, fold {fold}', fontsize=9)
+    ax.spines[['top', 'right']].set_visible(False)
+    ax.legend(frameon=False, fontsize=7)
+    return ax
+
+
+def plot_by_model(values: pd.Series, truth: pd.Series, *, label: str = '', ax=None):
+    """One number per mouse (``values``, indexed by mouse) by true model: the mice as points, spread a little, and
+    each model's median a bar. ``truth``: each mouse's true model, indexed by mouse. Returns the axes."""
+    ax = ax if ax is not None else plt.gca()
+    d = pd.DataFrame({'value': values, 'model': truth.reindex(values.index)}).dropna()
+    if d.empty:
+        raise ValueError('no mouse has both a value and a true model')
+    models = sorted(d['model'].unique())
+    rng = np.random.default_rng(0)
+    for k, model in enumerate(models):
+        v = d.loc[d['model'] == model, 'value']
+        ax.plot(k + rng.uniform(-0.15, 0.15, len(v)), v, 'o', color=_model_colour(model), ms=4, alpha=0.7)
+        ax.plot([k - 0.25, k + 0.25], [v.median()] * 2, '-', color='k', lw=1.5)
+    ax.set_xticks(range(len(models)))
+    ax.set_xticklabels([f'{m}\n(n={(d["model"] == m).sum()})' for m in models])
+    ax.set_xlim(-0.6, len(models) - 0.4)
+    ax.set_ylabel(label)
+    ax.spines[['top', 'right']].set_visible(False)
+    return ax
+
+
+def plot_tracking(trace: pd.DataFrame, *, ax=None):
+    """One session, trial by trial (``disrnn.synthetic.session_trace``): the true model's log-odds of B at the
+    category boundary (black) and each open latent of the network, all z-scored, each latent's sign turned to agree
+    with the model (marked '-' when turned). Returns the axes."""
+    ax = ax if ax is not None else plt.gca()
+    latent_columns = [c for c in trace.columns if c.startswith('latent ')]
+    if 'true' not in trace or not latent_columns:
+        raise ValueError("the trace needs a 'true' column and at least one 'latent ...' column")
+    z = lambda v: (v - v.mean()) / v.std() if v.std() > 0 else v * 0                  # noqa: E731
+    ax.plot(trace['trial'], z(trace['true']), '-', color='k', lw=1.6, label='true model')
+    for k, column in enumerate(latent_columns):
+        r = np.corrcoef(trace[column], trace['true'])[0, 1] if trace[column].std() > 0 else 0.0
+        sign = -1.0 if r < 0 else 1.0
+        ax.plot(trace['trial'], sign * z(trace[column]), '-', lw=1, color=cm.tab10(k % 10),
+                label=f"{column}{' (-)' if sign < 0 else ''}, r = {abs(r):.2f}")
+    ax.set_xlabel('trial')
+    ax.set_ylabel('z-scored')
+    ax.spines[['top', 'right']].set_visible(False)
+    ax.legend(frameon=False, fontsize=7, loc='upper left', bbox_to_anchor=(1.0, 1.0))
     return ax

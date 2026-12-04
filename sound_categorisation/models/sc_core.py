@@ -481,6 +481,7 @@ class SCModel:
         not_blockstart: np.ndarray | None = None,
         return_history: bool = False,
         update_mask: np.ndarray | None = None,
+        forced_choices: np.ndarray | None = None,
     ) -> Tuple[np.ndarray, np.ndarray, SCState, Optional['ModelTrace']]:  # noqa: F821
         """
         Simulate choices for a full session.
@@ -500,6 +501,9 @@ class SCModel:
                          False = skip belief update for this trial).
                          Simulates opto inactivation during the update window.
                          If None, all trials update normally.
+            forced_choices: Optional choices (0/1) the model makes instead of its own: it still
+                         draws its choice (the random stream is unchanged), then takes this one, and
+                         updates the density of the category it took.
 
         Returns:
             choices: Simulated choices (0=A, 1=B, NaN=no response)
@@ -557,6 +561,8 @@ class SCModel:
 
             # Make choice
             choice = rng.binomial(1, p_B_t)
+            if forced_choices is not None:
+                choice = int(forced_choices[t])
             choices[t] = choice
 
             # Update beliefs in-place (skip if opto inactivation)

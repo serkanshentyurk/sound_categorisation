@@ -199,6 +199,10 @@ def summary(scores: pd.DataFrame, chosen: pd.DataFrame, references: pd.DataFrame
         for r in session.itertuples(index=False):
             rows.append({'animal': r.animal, 'model': 'floor', 'stat': 'um_error', 'value': float(r.floor)})
             rows.append({'animal': r.animal, 'model': 'no history', 'stat': 'um_error', 'value': float(r.no_history)})
+            true_model = getattr(r, 'true_model', np.nan)                  # a synthetic cohort's
+            if np.isfinite(true_model):
+                rows.append({'animal': r.animal, 'model': 'true model', 'stat': 'um_error',
+                             'value': float(true_model)})
     for name, table in (errors or {}).items():
         for r in table.itertuples(index=False):
             rows.append({'animal': r.animal, 'model': f'{r.model} ({name})', 'stat': 'um_error',
@@ -214,16 +218,14 @@ def summary(scores: pd.DataFrame, chosen: pd.DataFrame, references: pd.DataFrame
 
 
 def fit_matrices(parts: dict, fits_run, *, distribution: str = 'uniform', n_sims: int = DISRNN_PLAYS,
-                 seed: int = BASE_SEED) -> dict:
+                 seed: int = BASE_SEED, jobs: int = 1) -> dict:
     """``{(fold, mouse, model): matrix}`` for BE and SC on each fold's test sessions: the pooled network's
     all-session posterior median (``sc-sbi-condition``'s saved fit) simulated ``n_sims`` times, the matrices
-    averaged. A mouse or model without a saved fit is left out."""
+    averaged; ``jobs`` mice and models at a time. A mouse or model without a saved fit is left out."""
     from sound_categorisation.inference.blocked_update import posterior_path
     from sound_categorisation.inference.cv_utils import read_cv_result
-    from sound_categorisation.inference.selection import simulated_target
-    from sound_categorisation.settings import SBI_BURN_IN
 
-    out = {}
+    work = []
     animals = sorted({a for p in parts.values() for a in p['animals']})
     for animal in animals:
         for model in FITS:
@@ -234,13 +236,23 @@ def fit_matrices(parts: dict, fits_run, *, distribution: str = 'uniform', n_sims
             if not theta:
                 continue
             for fold, p in parts.items():
-                if animal not in p['animals']:
-                    continue
-                pooled = p['animals'][animal][0]
-                sims = [np.asarray(simulated_target(model.lower(), dict(theta), pooled, FIT_TARGET, GS_N_BINS, SBI_BURN_IN,
-                                                    seed + 1000 * fold + k), dtype=float) for k in range(n_sims)]
-                out[(fold, animal, model)] = mean_matrix(sims)
-    return out
+                if animal in p['animals']:
+                    work.append(((fold, animal, model), (model, dict(theta), p['animals'][animal][0], n_sims,
+                                                         seed + 1000 * fold)))
+    if jobs == 1:
+        matrices = [_fit_matrix(*args) for _, args in work]
+    else:
+        from joblib import Parallel, delayed
+        matrices = Parallel(n_jobs=jobs)(delayed(_fit_matrix)(*args) for _, args in work)
+    return {key: m for (key, _), m in zip(work, matrices)}
+
+
+def _fit_matrix(model: str, theta: dict, pooled, n_sims: int, seed: int) -> np.ndarray:
+    from sound_categorisation.inference.selection import simulated_target
+    from sound_categorisation.settings import SBI_BURN_IN
+    sims = [np.asarray(simulated_target(model.lower(), theta, pooled, FIT_TARGET, GS_N_BINS, SBI_BURN_IN, seed + k),
+                       dtype=float) for k in range(n_sims)]
+    return mean_matrix(sims)
 
 
 def _matrix_rows(matrix, animal: str, fold: int, model: str) -> list:
@@ -299,13 +311,15 @@ def matrix(table: pd.DataFrame, animal: str, model: str, fold: int | None = None
 
 def floor_view(summary_table: pd.DataFrame) -> pd.DataFrame:
     """The summary's errors over the floor in the shape of ``noise_floor.floor_ratios``, for ``plot_noise_floor``:
-    one row per mouse with its ``floor`` (the update-matrix error) and one column per model (``no_history``; BE and
-    SC from pooled SBI as ``BE``, ``SC``; the others under their summary names)."""
+    one row per mouse with its ``floor`` (the update-matrix error) and one column per model (``no_history``; on a
+    synthetic cohort ``true_model``; BE and SC from pooled SBI as ``BE``, ``SC``; the others under their summary
+    names)."""
     t = summary_table
     floors = t[(t['model'] == 'floor') & (t['stat'] == 'um_error')].set_index('animal')['value']
     ratios = t[t['stat'] == 'over_floor'].pivot_table(index='animal', columns='model', values='value',
                                                       aggfunc='first')
-    ratios = ratios.rename(columns={'no history': 'no_history', 'BE (SBI pooled)': 'BE', 'SC (SBI pooled)': 'SC'})
+    ratios = ratios.rename(columns={'no history': 'no_history', 'true model': 'true_model', 'BE (SBI pooled)': 'BE',
+                                    'SC (SBI pooled)': 'SC'})
     out = ratios.reset_index()
     out.insert(1, 'floor', out['animal'].map(floors))
     out.columns.name = None

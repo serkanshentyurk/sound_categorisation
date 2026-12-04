@@ -457,6 +457,7 @@ class BEModel:
         not_blockstart: np.ndarray | None = None,
         return_history: bool = False,
         update_mask: np.ndarray | None = None,
+        forced_choices: np.ndarray | None = None,
     ) -> Tuple[np.ndarray, np.ndarray, BEState, Optional['ModelTrace']]:
         """
         Simulate choices for a full session.
@@ -475,6 +476,9 @@ class BEModel:
                          False = skip belief update for this trial).
                          Simulates opto inactivation during the update window.
                          If None, all trials update normally.
+            forced_choices: Optional choices (0/1) the model makes instead of its own: it still
+                         draws its choice (the random stream is unchanged), then takes this one.
+                         BE's update does not read the choice, so only the returned choices change.
 
         Returns:
             choices: Simulated choices (0 = A, 1 = B, NaN = no response)
@@ -526,6 +530,8 @@ class BEModel:
 
             # Make choice
             choices[t] = rng.binomial(1, p_B[t])
+            if forced_choices is not None:
+                choices[t] = forced_choices[t]
 
             # Update belief in-place (skip if opto inactivation)
             if update_mask is None or update_mask[t]:

@@ -73,5 +73,5 @@ def plot_noise_floor(ratios: pd.DataFrame, *, models=None, band: tuple | None = 
     ax.set_xlim(-0.6, len(d) - 0.4)
     ax.set_ylabel('held-out error / noise floor')
     ax.spines[['top', 'right']].set_visible(False)
-    ax.legend(frameon=False, fontsize=7, ncol=5, loc='upper left')
+    ax.legend(frameon=False, fontsize=7, loc='upper left', bbox_to_anchor=(1.0, 1.0))    # clear of the mice
     return ax

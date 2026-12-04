@@ -11,6 +11,9 @@ selection and the feature diagnostics all draw their simulations through it.
 parameter dict. A run draws one integer seed from ``rng`` and is then ``simulate_choices`` with that seed,
 so a model and the function give the same choices.
 
+``boundary_log_odds`` runs a model the same way on a session whose choices are known (a synthetic mouse's), taking
+those choices, and returns, before each trial, the log-odds of B its state gives a sound at the category boundary.
+
 The model identifier is duck-typed: a ``ModelType`` (its ``.value`` is used) or 'be' / 'sc'. This module
 therefore does not import ``inference`` (which imports models).
 """
@@ -27,9 +30,8 @@ def _model_key(model) -> str:
     return str(key).lower()
 
 
-def _run(key: str, params, stimuli: np.ndarray, categories: np.ndarray, burn_in: int, seed: int,
-         no_response: np.ndarray | None = None, update_mask: np.ndarray | None = None) -> np.ndarray:
-    """One run of BE or SC: the burn-in state and the run's own draws are both seeded by ``seed``."""
+def _core(key: str, params):
+    """``(core, params)``: the model's class (``BEModel`` or ``SCModel``) and ``params`` as its parameter type."""
     if key == 'be':
         from sound_categorisation.models.be_core import BEModel as core
         from sound_categorisation.models.be_core import BEParams as params_type
@@ -38,7 +40,13 @@ def _run(key: str, params, stimuli: np.ndarray, categories: np.ndarray, burn_in:
         from sound_categorisation.models.sc_core import SCParams as params_type
     else:
         raise ValueError(f"Unknown model: {key!r} (expected ModelType or 'be'/'sc')")
-    p = params if isinstance(params, params_type) else params_type(**params)
+    return core, params if isinstance(params, params_type) else params_type(**params)
+
+
+def _run(key: str, params, stimuli: np.ndarray, categories: np.ndarray, burn_in: int, seed: int,
+         no_response: np.ndarray | None = None, update_mask: np.ndarray | None = None) -> np.ndarray:
+    """One run of BE or SC: the burn-in state and the run's own draws are both seeded by ``seed``."""
+    core, p = _core(key, params)
     rng = np.random.default_rng(seed)
     state = core.create_initial_state(burn_in=burn_in, params=p, seed=seed)
     choices, _, _, _ = core.simulate_session(p, state, stimuli, categories, rng, no_response=no_response,
@@ -128,3 +136,50 @@ def make_model(model, params, burn_in: int = 1000, laser_blocks_update: bool = F
     if key not in classes:
         raise ValueError(f"Unknown model: {model!r} (expected ModelType or 'be'/'sc')")
     return classes[key](params, burn_in=burn_in, laser_blocks_update=laser_blocks_update)
+
+
+def boundary_log_odds(model, params: dict, stimuli: np.ndarray, categories: np.ndarray, choices: np.ndarray,
+                      burn_in: int = 1000, seed: int = 42) -> np.ndarray:
+    """A model's state before each trial of a session whose choices are known, as one number: the log-odds of B it
+    gives a sound at the category boundary (0), averaged over its percept noise (the repulsion from the previous
+    percept left out). It moves as the boundary does: BE's belief or SC's densities shifting towards A make B more
+    likely there. It is defined whatever the state's shape, where a crossing of SC's densities need not be (narrow
+    updates make them spiky). The model runs from a fresh burn-in as ``simulate_choices`` (same seed, same draws)
+    but makes ``choices`` (NaN = no response: skipped, as the model skips one), so it updates as the mouse did; only
+    the percept noise is its own, drawn without regard to the choices.
+
+    Args:
+        model: ModelType or 'be'/'sc'.
+        params: The model's parameters.
+        stimuli, categories: The session's sounds and true categories (0 = A, 1 = B), shape (T,).
+        choices: The choices made, 0/1, NaN for none, shape (T,).
+        burn_in: Burn-in trials before the session.
+        seed: RNG seed.
+
+    Returns:
+        (T,): the log-odds of B.
+    """
+    key = _model_key(model)
+    core, p = _core(key, params)
+    choices, categories = np.asarray(choices, dtype=float), np.asarray(categories, dtype=float)
+    if not np.isfinite(categories).all():
+        raise ValueError('every trial needs its category (0 or 1)')
+    no_response = np.isnan(choices)
+    rng = np.random.default_rng(seed)
+    state = core.create_initial_state(burn_in=burn_in, params=p, seed=seed)
+    _, _, _, trace = core.simulate_session(p, state, np.asarray(stimuli, dtype=float), categories.astype(int), rng,
+                                           no_response=no_response, return_history=True,
+                                           forced_choices=np.where(no_response, 0, choices).astype(int))
+    x = trace.x
+    if key == 'be':                                    # P(B) at a percept: the belief's integral below it
+        from scipy.integrate import cumulative_trapezoid
+        p_b = cumulative_trapezoid(trace.beliefs, x, axis=1, initial=0.0)
+        p_b /= p_b[:, -1:]
+    else:                                              # B / (A + B), 0.5 where both are empty (as SCModel)
+        a, b = trace.beliefs_A, trace.beliefs_B
+        total = a + b
+        p_b = np.divide(b, total, out=np.full_like(total, 0.5), where=total > 0)
+    weights = np.exp(-0.5 * (x / p.sigma_percep) ** 2)
+    weights /= weights.sum()
+    at_boundary = np.clip(p_b @ weights, 1e-6, 1 - 1e-6)
+    return np.log(at_boundary / (1 - at_boundary))

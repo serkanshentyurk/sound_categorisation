@@ -72,6 +72,10 @@ def test_summary():
     assert out[('BE (grid search)', 'over_floor')] == pytest.approx(1.25)
     assert out[('disrnn own', 'over_floor')] == pytest.approx(0.026 / 0.02)
     assert ('floor', 'over_floor') not in out.index
+    assert ('true model', 'um_error') not in out.index                     # a real cohort's floor has none
+    synthetic = floor.assign(true_model=[0.021, 0.55])
+    out = score.summary(scores, chosen, references, synthetic).set_index(['model', 'stat'])['value']
+    assert out[('true model', 'over_floor')] == pytest.approx(1.05)        # the session split's
     scores.loc[scores['fold'] == 1, 'um_error'] = np.nan             # a fold too short for a matrix: NaN, as a fit's
     out = score.summary(scores, chosen, references).set_index(['model', 'stat'])['value']
     assert np.isnan(out[('disrnn own', 'um_error')]) and np.isfinite(out[('disrnn own', 'likelihood')])
@@ -111,7 +115,9 @@ def test_matrices_kept_for_the_figures(records):
 def test_floor_view():
     rows = [('M1', 'floor', 'um_error', 0.02), ('M1', 'no history', 'over_floor', 1.5),
             ('M1', 'BE (SBI pooled)', 'over_floor', 1.1), ('M1', 'disrnn own', 'over_floor', 1.05),
+            ('M1', 'true model', 'over_floor', 0.98),
             ('M2', 'floor', 'um_error', 0.01), ('M2', 'no history', 'over_floor', 1.2)]
     view = score.floor_view(pd.DataFrame(rows, columns=list(score.SUMMARY_COLUMNS))).set_index('animal')
     assert view.loc['M1', 'floor'] == 0.02 and view.loc['M1', 'no_history'] == 1.5
     assert view.loc['M1', 'BE'] == 1.1 and view.loc['M1', 'disrnn own'] == 1.05 and np.isnan(view.loc['M2', 'BE'])
+    assert view.loc['M1', 'true_model'] == 0.98

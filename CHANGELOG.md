@@ -3,6 +3,25 @@
 
 ## Unreleased
 
+- **disRNN synthetic check (analysis 5, step 7; 4 December 2026).** Read as Miller et al. (2023) read their
+  synthetic agents: fit and open bottlenecks against the strength (their Fig. A3) and the latents beside the
+  generating model (their Figs 3-4), with no likelihood bound or decoding measure of our own.
+  `sc-make-synthetic-cohort --subset-of C --n-per-model K` writes C's first K animals of each model as a cohort
+  (ids, sessions, truths unchanged), so C's validation run covers them; `sc-disrnn-score --fits-run` takes
+  `COHORT/ID` for another cohort's fits (its errors kept to the cohort's mice), and with `--floor-run` the summary
+  has the true model's error on a synthetic cohort (`floor_view`: `true_model`). BE's and SC's matrices run
+  `--jobs` at a time (16 min one at a time on the cluster for 19 mice). `BEModel`/`SCModel.simulate_session` take
+  `forced_choices` (the model still draws, so the random stream is unchanged, then takes the given choice; SC
+  updates the density of the category taken, BE's update does not read the choice); `models.simulate.
+  boundary_log_odds` replays a model on a session with known choices and returns, before each trial, the log-odds
+  of B at the category boundary, the percept noise averaged: defined whatever the state's shape, where a crossing
+  of SC's densities need not be (narrow updates make them spiky). New `disrnn/synthetic.py`: `fit_gaps` (each
+  strength against the best GRU), `true_log_odds` (that replay on a mouse's sessions, 16 plays), `tracking_table`
+  (each open latent of each scored disRNN against it, Pearson r) and `session_trace`; `latents.open_counts` (open
+  latents and open update bottlenecks per network); `plot_open_counts` replaces `plot_open_latents`, and
+  `plot_by_strength`, `plot_by_model`, `plot_tracking` are new. `choose.likelihood_at_best` (moved from the plots).
+  The chosen-strength line no longer sits on the frame at the grid's ends, and the noise-floor and likelihood
+  legends are outside the axes. Notebook 15 reads the check (sound_cat_disrnn environment; not run by CI).
 - **disRNN latents and figures (analysis 5, step 6; 3 December 2026).** Round 1 keeps each step's parameters in its
   task file (`sweep.load_choose`; runs from before have none, and `sc-disrnn-latents` says so). `sc-disrnn-choose`
   also writes `curves.csv` (every round-1 task's held-back likelihood at each step), and `sc-disrnn-score` also

@@ -75,6 +75,18 @@ def curve_table(directory: Path, animal_ids, n_folds: int, plan: Plan) -> pd.Dat
     return pd.DataFrame(rows, columns=list(CURVE_COLUMNS))
 
 
+def likelihood_at_best(curves: pd.DataFrame) -> pd.DataFrame:
+    """Per kind and value of ``curves.csv`` rows (one network and fold): each copy's likelihood per trial (exp of
+    its mean held-back log-likelihood) at the step where the copies' mean is highest, as ``choose`` takes it."""
+    rows = []
+    for (kind, value), d in curves.groupby(['kind', 'value']):
+        best = d.groupby('step')['held_back'].mean().idxmax()
+        at = d[d['step'] == best]
+        rows += [{'kind': kind, 'value': value, 'copy': c, 'step': best, 'likelihood': float(np.exp(h))}
+                 for c, h in zip(at['copy'], at['held_back'])]
+    return pd.DataFrame(rows, columns=['kind', 'value', 'copy', 'step', 'likelihood'])
+
+
 def best_step(curve: np.ndarray) -> int:
     """The index of the step with the highest mean held-back log-likelihood (the first of ties)."""
     return int(np.argmax(curve.mean(axis=1)))

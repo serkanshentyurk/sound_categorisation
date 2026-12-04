@@ -144,17 +144,28 @@ def _curves():
     return pd.DataFrame(rows)
 
 
-def test_sweep_and_open_latents(_close):
+def test_sweep_and_open_counts(_close):
     chosen = pd.DataFrame([{'fold': 0, 'network': 'M1', 'kind': 'disrnn', 'rule': r, 'value': v}
                            for r, v in (('own', 1e-2), ('common', 1e-1))])
     ax = plots.plot_sweep(_curves(), chosen, 'M1', ax=_ax())
     assert ax.get_xscale() == 'log' and len(ax.lines) >= 2 + 2 + 2               # mean, copies, GRU sizes, chosen
+    assert ax.get_xlim()[1] > 1e-1                                               # room beyond the last strength
     with pytest.raises(ValueError, match='no round-1 curves'):
         plots.plot_sweep(_curves(), chosen, 'M2', ax=_ax())
-    table = pd.concat([latents.latent_table(latents.bottleneck_table(_params(*_three()))).assign(
-        round='choose', fold=0, network='M1', value=v, copy=c) for v in (1e-3, 1e-2) for c in (0, 1)])
-    ax = plots.plot_open_latents(table, 'M1', chosen=chosen, ax=_ax())
+    b = latents.bottleneck_table(_params(*_three()))
+    table = pd.concat([b.assign(round='choose', fold=0, network='M1', value=v, copy=c)
+                       for v in (1e-3, 1e-2) for c in (0, 1)], ignore_index=True)
+    counts = latents.open_counts(table)
+    assert list(counts.columns) == ['round', 'fold', 'network', 'value', 'copy', 'latents', 'updates']
+    assert (counts['latents'] == 2).all() and (counts['updates'] == 4).all()     # L0: choice, outcome; L1: sound, L0
+    ax = plots.plot_open_counts(counts, 'M1', chosen=chosen, ax=_ax())
     np.testing.assert_allclose(ax.lines[1].get_ydata(), [2, 2])                  # the mean: two open latents
+    ax = plots.plot_open_counts(counts, 'M1', what='updates', ax=_ax())
+    np.testing.assert_allclose(ax.lines[1].get_ydata(), [4, 4])
+    with pytest.raises(ValueError, match="'latents' or 'updates'"):
+        plots.plot_open_counts(counts, 'M1', what='sigma', ax=_ax())
+    one = latents.open_counts(b)                                                 # no id columns: one network
+    assert one[['latents', 'updates']].values.tolist() == [[2, 4]]
 
 
 def test_one_network(_close):

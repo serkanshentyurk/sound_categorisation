@@ -1,7 +1,7 @@
 """The disRNN and GRU sweep end to end on a tiny synthetic cohort, through the commands: round 1 in parallel, the
 array range and the missing tasks, each step's parameters, ``chosen.csv`` and the curves, round 2, a trained network
-that loads and scores its test sessions, the scoring command with its matrices, and the latents. Minutes: the fast
-settings, two mice, the last session held out.
+that loads and scores its test sessions, the scoring command with its matrices, the latents, and the synthetic
+check's latents against the true model. Minutes: the fast settings, two mice, the last session held out.
 
 Needs the ``[disrnn]`` extra; skips itself where JAX, Haiku or disentangled-rnns is missing.
 """
@@ -20,7 +20,8 @@ pytest.importorskip('disentangled_rnns')
 
 from sound_categorisation.cli import disrnn_choose, disrnn_latents, disrnn_score, disrnn_train  # noqa: E402
 from sound_categorisation.cli.make_synthetic_cohort import make_cohort  # noqa: E402
-from sound_categorisation.disrnn import choose, latents, score, sweep, training  # noqa: E402
+from sound_categorisation.data.cohort import select_animals  # noqa: E402
+from sound_categorisation.disrnn import choose, latents, score, sweep, synthetic, training  # noqa: E402
 from sound_categorisation.disrnn.data import load_folds  # noqa: E402
 from sound_categorisation.settings import DISRNN_RULE_POINTS  # noqa: E402
 
@@ -128,6 +129,25 @@ def test_sweep_end_to_end(cohort, capsys):
     edges = pd.read_csv(out / 'edges.csv')
     assert set(edges['task']) == set(scored['task']) and ('stimulus', 'choice') in set(zip(edges.source, edges.target))
     assert set(pd.read_csv(out / 'held.csv')['network']) == {'BE00', 'SC00', sweep.ALL}
+
+    records, _ = select_animals(COHORT)                                # the synthetic check: latents against truth
+    folds = load_folds(COHORT, 'last')
+    tracking = synthetic.tracking_table(cohort, folds, records, plays=2, burn_in=20, jobs=2)
+    assert list(tracking.columns) == list(synthetic.TRACKING_COLUMNS)
+    open_scored = scored[scored['open']]
+    expected = sum(2 if n == sweep.ALL else 1 for n in open_scored['network'])    # all-mice: a row per mouse
+    assert len(tracking) == expected and tracking['r'].between(-1, 1).all()
+    assert set(zip(tracking['animal'], tracking['true_model'])) <= {('BE00', 'BE'), ('SC00', 'SC')}
+    task = int(open_scored['task'].iloc[0])
+    params, labels = sweep.load_scored(cohort, task)
+    odds = synthetic.true_log_odds(records, folds[labels['fold']].test, plays=2, burn_in=20)
+    animal = 'BE00' if labels['network'] == sweep.ALL else labels['network']
+    trace = synthetic.session_trace(params, labels['network'], folds[labels['fold']].test, odds, animal)
+    assert list(trace.columns[:2]) == ['trial', 'true'] and len(trace) == 60
+    assert len(trace.columns) - 2 == open_scored[open_scored['task'] == task].shape[0]
+    row = tracking[(tracking['task'] == task) & (tracking['animal'] == animal)].iloc[0]
+    column = f"latent {row['latent']}"
+    assert row['r'] == pytest.approx(np.corrcoef(trace[column], trace['true'])[0, 1])   # one test session here
 
     with np.load(sweep.task_path(cohort, 'choose', 0)) as f:          # a round 1 from before 3 December 2026
         kept = {k: f[k] for k in f.files if not k.startswith('step_params/')}

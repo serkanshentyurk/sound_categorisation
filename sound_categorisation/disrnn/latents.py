@@ -11,6 +11,7 @@ Tables from the parameters (numpy and pandas, no JAX):
     latent_table(bottlenecks)       one row per latent: its sigma, open or not, and its signature
     graph_edges(bottlenecks)        the bottleneck graph: the library's rule (``bottleneck_graph``) at this threshold,
                                     with the subject and the sound's own path to the choice
+    open_counts(bottlenecks)        per network, its open latents and open update bottlenecks (the paper's Fig. A3)
     held_signatures(latents, ...)   which signatures hold across the copies and the strengths next to the chosen one
     count_latents(latents, held)    which latents of the scored networks count
 
@@ -63,6 +64,7 @@ HELD_COLUMNS = ('fold', 'network', 'value', 'signature', 'lower', 'chosen', 'hig
 READOUT_COLUMNS = ('animal', 'latent', 'p10', 'p50', 'p90', 'retention', 'timescale', 'choice_weight')
 RULE_COLUMNS = ('animal', 'latent', 'prev_stimulus', 'prev_choice', 'prev_outcome', 'state', 'delta')
 CHOICE_RULE_COLUMNS = ('animal', 'latent', 'sound', 'state', 'logit')
+COUNT_COLUMNS = ('latents', 'updates')
 REAL, SUBJECT = 0, 1                     # the networks' input layout (networks.network_inputs): two leading columns
 N_LEADING = 2
 NONE = '-'
@@ -177,6 +179,24 @@ def graph_edges(bottlenecks: pd.DataFrame, threshold: float = DISRNN_OPEN_SIGMA)
         edges.append(('subject', 'choice'))
     edges.append((FEATURES[0], 'choice'))
     return pd.DataFrame(edges, columns=['source', 'target'])
+
+
+def open_counts(bottlenecks: pd.DataFrame, threshold: float = DISRNN_OPEN_SIGMA) -> pd.DataFrame:
+    """Per network: its open latents and its open update bottlenecks (``COUNT_COLUMNS``), as the paper's Fig. A3
+    counts them; the update bottlenecks are the graph's edges into an open latent from an input, the mouse or another
+    open latent (``graph_edges``, its own loop left out). A network is each distinct combination of the columns
+    besides ``BOTTLENECK_COLUMNS`` (in ``bottlenecks.csv``: round, task, fold, network, value, step, copy), which the
+    table keeps."""
+    ids = [c for c in bottlenecks.columns if c not in BOTTLENECK_COLUMNS]
+    groups = bottlenecks.groupby(ids, sort=False) if ids else [((), bottlenecks)]
+    rows = []
+    for key, b in groups:
+        own = b[b['bottleneck'] == 'latent']
+        edges = graph_edges(b, threshold)
+        into = edges[(edges['target'] != 'choice') & (edges['source'] != edges['target'])]
+        key = key if isinstance(key, tuple) else (key,)
+        rows.append({**dict(zip(ids, key)), 'latents': int((own['sigma'] < threshold).sum()), 'updates': len(into)})
+    return pd.DataFrame(rows, columns=ids + list(COUNT_COLUMNS))
 
 
 def held_signatures(latents: pd.DataFrame, chosen: pd.DataFrame, strengths: Sequence[float]) -> pd.DataFrame:

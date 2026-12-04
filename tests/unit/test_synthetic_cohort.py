@@ -1,15 +1,20 @@
-"""sc-make-synthetic-cohort: real session shapes, the preset's accuracy rule, validation seeds."""
+"""sc-make-synthetic-cohort: real session shapes, the preset's accuracy rule, validation seeds, a cohort's subset."""
 
 import pickle
 
+import numpy as np
 import pandas as pd
 import pytest
 from sound_categorisation.cli.make_synthetic_cohort import (
     COHORT_SEED,
+    main,
     make_cohort,
     preset_min_accuracy,
     shapes_from_run,
+    subset_cohort,
 )
+from sound_categorisation.data.cohort import select_animals
+from sound_categorisation.data.paths import cohort_path
 from sound_categorisation.settings import BASE_SEED, SBI_MAX_DRAWS, SBI_REPRESENTATIONS, VALIDATION_SEED
 
 
@@ -75,3 +80,25 @@ def test_impossible_rule_stops(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match='passed the accuracy rule'):
         make_cohort('synthetic_uniform_none', n_per_model=1, n_sessions=2, trials=30, burn_in=20,
                     min_accuracy=1.01, max_candidates_per_animal=3)
+
+
+def test_subset(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv('SC_DATA_ROOT', str(tmp_path))
+    make_cohort('synthetic_uniform_big', n_per_model=3, n_sessions=4, trials=40, burn_in=20, seed=5)
+    main(['--subset-of', 'synthetic_uniform_big', '--n-per-model', '2'])
+    assert 'first 2 BE and 2 SC' in capsys.readouterr().out
+    with open(cohort_path('synthetic_uniform_big'), 'rb') as f:
+        source = pickle.load(f)
+    with open(cohort_path('synthetic_uniform_big_first2'), 'rb') as f:
+        subset = pickle.load(f)
+    assert [a['animal_id'] for a in subset['animals']] == ['BE00', 'BE01', 'SC00', 'SC01']
+    for a in subset['animals']:                                          # sessions and truths unchanged
+        same = next(b for b in source['animals'] if b['animal_id'] == a['animal_id'])
+        assert a['true_params'] == same['true_params'] and a['true_model'] == same['true_model']
+        for s, t in zip(a['sessions'], same['sessions']):
+            np.testing.assert_array_equal(s['choices'], t['choices'])
+    assert subset['generation']['subset_of'] == 'synthetic_uniform_big'
+    assert subset['generation']['seed'] == source['generation']['seed']
+    assert [r.animal_id for r in select_animals('synthetic_uniform_big_first2')[0]] == ['BE00', 'BE01', 'SC00', 'SC01']
+    with pytest.raises(ValueError, match='has 3 BE animals; 4 asked for'):
+        subset_cohort('synthetic_uniform_big', 4)
