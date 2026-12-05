@@ -137,6 +137,8 @@ def test_sweep_end_to_end(cohort, capsys):
     open_scored = scored[scored['open']]
     expected = sum(2 if n == sweep.ALL else 1 for n in open_scored['network'])    # all-mice: a row per mouse
     assert len(tracking) == expected and tracking['r'].between(-1, 1).all()
+    assert tracking['r_last'].between(-1, 1).all()
+    assert (tracking.groupby(['fold', 'animal'])['r_last'].nunique() == 1).all()       # one per mouse and fold
     assert set(zip(tracking['animal'], tracking['true_model'])) <= {('BE00', 'BE'), ('SC00', 'SC')}
     task = int(open_scored['task'].iloc[0])
     params, labels = sweep.load_scored(cohort, task)

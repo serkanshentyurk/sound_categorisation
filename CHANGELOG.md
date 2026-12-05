@@ -3,6 +3,12 @@
 
 ## Unreleased
 
+- **The synthetic check's reference for the latents (5 December 2026).** The Mac's fast run showed 40-step
+  networks reaching a median best |r| of 0.66 with BE's log-odds (SC 0.34): BE's boundary moves a lot on every
+  trial, so much of its log-odds is the previous trial, which any network's latents carry. `synthetic.last_trial_r`
+  gives how far the previous trial alone reaches (the log-odds fitted on the previous sound, choice and outcome and
+  their products); `tracking_table` has it as `r_last`, and notebook 15 plots each mouse's best |r| minus it.
+  Notebooks 14 and 15 now carry cell ids (nbformat warned of their absence).
 - **disRNN synthetic check (analysis 5, step 7; 4 December 2026).** Read as Miller et al. (2023) read their
   synthetic agents: fit and open bottlenecks against the strength (their Fig. A3) and the latents beside the
   generating model (their Figs 3-4), with no likelihood bound or decoding measure of our own.

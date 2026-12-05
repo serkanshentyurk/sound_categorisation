@@ -1,6 +1,6 @@
 """The synthetic check's tables and figures without JAX (``sound_categorisation.disrnn.synthetic``,
 ``plotting.disrnn``): each strength's fit against the best GRU, the true model's log-odds at the boundary on a
-mouse's sessions, and the figures by true model. The networks' side (``tracking_table``, ``session_trace``) runs in
+mouse's sessions, how far the previous trial alone gives it, and the figures by true model. The networks' side (``tracking_table``, ``session_trace``) runs in
 ``tests/disrnn/test_sweep.py``."""
 
 import matplotlib
@@ -14,7 +14,7 @@ import pytest  # noqa: E402
 from sound_categorisation.cli.make_synthetic_cohort import make_cohort  # noqa: E402
 from sound_categorisation.data.cohort import select_animals  # noqa: E402
 from sound_categorisation.disrnn import synthetic  # noqa: E402
-from sound_categorisation.disrnn.data import cohort_folds  # noqa: E402
+from sound_categorisation.disrnn.data import Sequences, cohort_folds  # noqa: E402
 from sound_categorisation.models.simulate import boundary_log_odds  # noqa: E402
 from sound_categorisation.plotting import disrnn as plots  # noqa: E402
 
@@ -81,6 +81,21 @@ def test_true_log_odds(cohort):
     real[0] = type(real[0])(real[0].animal_id, real[0].sessions, None, None)
     with pytest.raises(ValueError, match='no true model'):
         synthetic.true_log_odds(real, test, plays=1)
+
+
+def test_last_trial_r():
+    rng = np.random.default_rng(0)
+    features, odds = [], {}
+    for k in range(3):
+        f = np.column_stack([rng.uniform(-1, 1, 200), rng.uniform(-1, 1, 200), rng.choice([-1.0, 1.0], 200),
+                             rng.choice([-1.0, 1.0], 200)])
+        features.append(f.astype(np.float32))
+        odds[('M1', k)] = 0.5 + 2 * f[:, 1] * f[:, 2] * f[:, 3] - f[:, 3]            # the previous trial alone
+    sessions = Sequences(('M1',) * 3, (0, 1, 2), tuple(features), tuple(np.zeros(200) for _ in range(3)), ('M1',),
+                         ())
+    assert synthetic.last_trial_r(sessions, odds) == pytest.approx(1.0, abs=1e-6)
+    noise = {key: rng.normal(size=200) for key in odds}
+    assert abs(synthetic.last_trial_r(sessions, noise)) < 0.25                  # about sqrt(7 / 600) by chance
 
 
 def test_figures_by_true_model(_close):
