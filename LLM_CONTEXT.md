@@ -219,8 +219,10 @@ aborted trials on 30 November and 1 December), the opto battery and the analyses
 kept outside the repository, holds the run behind each figure. Primary consensus rule: more significant votes
 (≥ 1), contested calls flagged; the two-vote rule alongside. Still to do: disRNN (JAX in its own environment; the
 networks train, are scored beside BE and SC and have their latents read, `sc-disrnn-*` in `docs/runs.md`, notebook
-14; the synthetic check's code is in place, notebook 15 on `synthetic_uniform_learning_k100_first20`; its runs and
-the full runs are left), the figures and the writing. Dropped on 29 November:
+14; the synthetic check, notebook 15 on `synthetic_uniform_learning_k100_first20`, set the rules on 6 December
+2026 from its round 1: disRNNs read at the end of training, a latent counted when open in every copy at the chosen
+strength, the latents read on the all-mice network, the one-mouse disRNNs for fit only; its round 2 and the real
+mice's runs are left), the figures and the writing. Dropped on 29 November:
 the direct model classifier, whose message the noise floor, the range check's separability and the confusion matrix
 already carry. The thesis claims follow what this cohort shows; the PhD proposal's predictions are background and
 future work, not its frame.

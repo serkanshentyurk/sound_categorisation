@@ -12,7 +12,7 @@ Tables from the parameters (numpy and pandas, no JAX):
     graph_edges(bottlenecks)        the bottleneck graph: the library's rule (``bottleneck_graph``) at this threshold,
                                     with the subject and the sound's own path to the choice
     open_counts(bottlenecks)        per network, its open latents and open update bottlenecks (the paper's Fig. A3)
-    held_signatures(latents, ...)   which signatures hold across the copies and the strengths next to the chosen one
+    held_signatures(latents, ...)   which signatures hold across the copies at the chosen strength
     count_latents(latents, held)    which latents of the scored networks count
 
 ``read_network`` runs one network (JAX, imported there; the noiseless network, ``sweep.constructors``'s
@@ -24,10 +24,12 @@ A latent is open when its bottleneck's sigma is below ``settings.DISRNN_OPEN_SIG
 Its signature names what it reads and what reads it: the inputs open into its update network (``subject`` for the
 all-mice network's subject embedding), ``latents`` if another open latent feeds it, and ``choice`` if it reaches the
 choice, e.g. ``prev_choice+prev_outcome|-|choice``. Latents have no order across trainings, so the plan's rule (a
-latent counts if it is open in all three copies at the chosen strength and the strengths next to it) is read by
-signature: a signature holds ``n`` times if every copy at those strengths has at least ``n`` open latents with it
-(round 1's networks, each strength at its best step). A scored network's latents then count up to that number per
-signature, the most open first.
+latent counts if it is open in all three copies at the chosen strength; until 6 December 2026 also at the strengths
+next to it) is read by signature: a signature holds ``n`` times if every copy at that strength has at least ``n``
+open latents with it (round 1's networks, at the end of training). A scored network's latents then count up to that
+number per signature, the most open first. The thesis reads them on the all-mice network, which on the synthetic
+check closed its latents one by one as the strength rose; the one-mouse disRNNs there overfitted at the weak
+strengths and closed every latent from 10^-2, so they are reported for fit only.
 
 The rules are drawn at the mouse's own latent values: each latent over its 5-95 % range on the fold's training
 sessions, the others at their medians. Update rule: for each previous trial (a sound in
@@ -202,11 +204,14 @@ def open_counts(bottlenecks: pd.DataFrame, threshold: float = DISRNN_OPEN_SIGMA)
 def held_signatures(latents: pd.DataFrame, chosen: pd.DataFrame, strengths: Sequence[float]) -> pd.DataFrame:
     """Per fold, network and chosen disRNN strength (``chosen.csv``, either rule): each signature open at any of the
     strengths read, the smallest count over the copies at the strength below the chosen one, the chosen one and the
-    one above (``lower``, ``chosen``, ``higher``; NaN past the grid's ends), and ``held``, the smallest of those.
+    one above (``lower``, ``chosen``, ``higher``; NaN past the grid's ends), and ``held``, the count at the chosen
+    strength: a latent counts when every copy there has it. The neighbours are reported, not required (6 December
+    2026): on the synthetic mice the all-mice network's counts fall by about one latent per strength step, so
+    requiring them would count only what the stronger neighbour keeps.
 
     Args:
         latents: ``latent_table`` rows of round 1 with ``fold``, ``network``, ``value`` and ``copy``: every copy at
-            each strength (at its best step).
+            each strength (at the step ``choose`` takes it).
         chosen: ``chosen.csv``.
         strengths: The plan's strengths.
 
@@ -235,7 +240,7 @@ def held_signatures(latents: pd.DataFrame, chosen: pd.DataFrame, strengths: Sequ
             counts[label] = {s: min(c.get(s, 0) for c in per_copy) for s in set().union(*per_copy)}
         for signature in sorted(set().union(*[set(c) for c in counts.values()])):
             found = {label: (counts[label].get(signature, 0) if label in counts else np.nan) for label in where}
-            held = int(min(v for v in found.values() if not np.isnan(v)))
+            held = int(found['chosen'])
             rows.append({'fold': int(pick.fold), 'network': pick.network, 'value': float(pick.value),
                          'signature': signature, **found, 'held': held})
     return pd.DataFrame(rows, columns=list(HELD_COLUMNS))

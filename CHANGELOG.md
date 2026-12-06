@@ -3,6 +3,18 @@
 
 ## Unreleased
 
+- **disRNNs read at the end of training; latents from the all-mice network (6 December 2026).** The synthetic
+  check's round 1: 873 of 2172 disRNN settings peaked in held-back likelihood at the first checkpoint (1,000 steps)
+  and 93 % before 10⁵, before the penalty had closed their bottlenecks; the paper trains to a fixed length and
+  chooses only the strength. `choose.chosen_step` now takes a disRNN at the end of training and a GRU at its best
+  step (the best a history model fits); `choose`, `likelihood_at_step` (was `likelihood_at_best`),
+  `sc-disrnn-latents`' round-1 reading and the figures follow it. A latent counts when every copy at the chosen
+  strength has it (`held_signatures`: `held` is the `chosen` count; `lower` and `higher` stay, reported): the
+  all-mice network's counts fall by about one latent per strength step, so requiring the neighbours would count only
+  what the stronger one keeps (none at 10⁻³, where the network kept one). The one-mouse disRNNs overfitted at the weak strengths (0.04–0.12 held-back likelihood per trial lost
+  between their peak and 10⁵) and closed every latent from 10⁻², while the all-mice network closed them one by one;
+  notebooks 14 and 15 read the latents on the all-mice network, mouse by mouse, and keep the one-mouse disRNNs for
+  fit, which now includes any loss from training past the peak. Round 2 trains every disRNN the whole 10⁵ steps.
 - **disRNN training survives a diverging stretch (6 December 2026).** In the synthetic check's round 1, 21 of 3198
   tasks stopped with the library's `ValueError: NaN in params`, all disRNNs, across mice, folds and strengths
   (10⁻⁵ to 0.03), after 1 min to 3 h; a task restarted from its checkpoint would replay the same key and fail

@@ -24,7 +24,7 @@ import pandas as pd
 from matplotlib import cm
 from matplotlib.colors import Normalize
 
-from sound_categorisation.disrnn.choose import likelihood_at_best
+from sound_categorisation.disrnn.choose import likelihood_at_step
 from sound_categorisation.plotting.noise_floor import STYLE
 from sound_categorisation.settings import DISRNN_OPEN_SIGMA as OPEN_SIGMA
 
@@ -50,21 +50,22 @@ def _strength_margins(ax, values):
 
 def plot_sweep(curves: pd.DataFrame, chosen: pd.DataFrame, network: str, *, fold: int = 0, ax=None):
     """Round 1 for one network and fold: the held-back likelihood per trial against the bottleneck strength, each
-    copy a point at the strength's best step and their mean a line, the chosen strengths marked (``own``, and for a
-    mouse ``common``); each GRU size a dashed line (its copies' mean at its best step). Returns the axes."""
+    copy a point at the end of training and their mean a line, the chosen strengths marked (``own``, and for a
+    mouse ``common``); each GRU size a dashed line (its copies' mean at its best step), as ``choose`` takes them.
+    Returns the axes."""
     ax = ax if ax is not None else plt.gca()
     d = curves[(curves['network'] == network) & (curves['fold'] == fold)]
     if d.empty:
         raise ValueError(f'no round-1 curves for {network}, fold {fold}')
-    best = likelihood_at_best(d)
-    dis = best[best['kind'] == 'disrnn']
+    taken = likelihood_at_step(d)
+    dis = taken[taken['kind'] == 'disrnn']
     if not dis.empty:
         mean = dis.groupby('value')['likelihood'].mean()
         ax.plot(mean.index, mean.values, '-', color=DISRNN_COLOUR, lw=1.2, label='disRNN')
         ax.plot(dis['value'], dis['likelihood'], 'o', color=DISRNN_COLOUR, ms=3, alpha=0.6)
         ax.set_xscale('log')
         _strength_margins(ax, dis['value'])
-    gru = best[best['kind'] == 'gru'].groupby('value')['likelihood'].mean()
+    gru = taken[taken['kind'] == 'gru'].groupby('value')['likelihood'].mean()
     for k, (size, value) in enumerate(gru.items()):
         ax.axhline(value, color=GRU_COLOUR, ls='--', lw=0.8, alpha=0.4 + 0.6 * (k + 1) / len(gru),
                    label=f'GRU {int(size)}')
@@ -82,8 +83,8 @@ def plot_sweep(curves: pd.DataFrame, chosen: pd.DataFrame, network: str, *, fold
 
 def plot_open_counts(counts: pd.DataFrame, network: str, *, what: str = 'latents', fold: int = 0,
                      chosen: pd.DataFrame | None = None, ax=None):
-    """Round 1 for one network and fold (each strength at its best step): the number of open latents (``what`` =
-    'latents') or open update bottlenecks ('updates') against the bottleneck strength, each copy a point (spread a
+    """Round 1 for one network and fold (each strength at the end of training): the number of open latents (``what``
+    = 'latents') or open update bottlenecks ('updates') against the bottleneck strength, each copy a point (spread a
     little), their mean a line; the chosen strengths marked when ``chosen`` is given. ``counts``:
     ``latents.open_counts`` of ``bottlenecks.csv``. Returns the axes."""
     if what not in ('latents', 'updates'):

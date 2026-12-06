@@ -6,7 +6,7 @@ known (a subset of the k100 validation cohort, ``sc-make-synthetic-cohort --subs
 Their Fig. A3: the fit, and the open latent and update bottlenecks, against the bottleneck strength (``fit_gaps``,
 ``latents.open_counts``; ``plotting.disrnn.plot_by_strength`` draws them by true model). They score the counts
 against the agent's true counts; BE and SC have none (their state is a distribution over the sound axis), so the
-counts are compared between BE and SC mice, and across copies and neighbouring strengths.
+counts are compared between BE and SC mice, and across copies.
 
 Their Figs 3-4: the latents beside the generating model's variables. Here one variable, defined for both models
 whatever their state's shape: the true model's log-odds of B at the category boundary before each trial
@@ -27,7 +27,7 @@ from typing import Sequence
 import numpy as np
 import pandas as pd
 
-from sound_categorisation.disrnn.choose import likelihood_at_best
+from sound_categorisation.disrnn.choose import likelihood_at_step
 from sound_categorisation.disrnn.data import FEATURES, NO_TARGET, Sequences
 from sound_categorisation.models.simulate import boundary_log_odds
 from sound_categorisation.settings import BASE_SEED, DISRNN_PLAYS, SBI_BURN_IN
@@ -39,18 +39,18 @@ PREVIOUS = tuple(FEATURES.index(f) for f in ('prev_stimulus', 'prev_choice', 'pr
 
 
 def fit_gaps(curves: pd.DataFrame) -> pd.DataFrame:
-    """Per fold, network and disRNN strength (``curves.csv``): its likelihood per trial at its best step (the
+    """Per fold, network and disRNN strength (``curves.csv``): its likelihood per trial at the end of training (the
     copies' mean) minus the best GRU's (the best size, at its best step), as ``GAP_COLUMNS``. Networks without both
     kinds are left out."""
     rows = []
     for (fold, network), d in curves.groupby(['fold', 'network']):
-        best = likelihood_at_best(d).groupby(['kind', 'value'])['likelihood'].mean()
-        kinds = set(best.index.get_level_values('kind'))
+        taken = likelihood_at_step(d).groupby(['kind', 'value'])['likelihood'].mean()
+        kinds = set(taken.index.get_level_values('kind'))
         if not {'disrnn', 'gru'} <= kinds:
             continue
-        gru = float(best['gru'].max())
+        gru = float(taken['gru'].max())
         rows += [{'fold': int(fold), 'network': network, 'value': float(v), 'gap': float(lik) - gru}
-                 for v, lik in best['disrnn'].items()]
+                 for v, lik in taken['disrnn'].items()]
     return pd.DataFrame(rows, columns=list(GAP_COLUMNS))
 
 

@@ -1,7 +1,9 @@
 """Choosing the disRNN strength and GRU size from round 1 (``sound_categorisation.disrnn.choose``): the
-one-standard-error rule, the best step, the two rules on hand-made curves, and the round's files. No JAX."""
+one-standard-error rule, the step each kind is taken at, the two rules on hand-made curves, and the round's files.
+No JAX."""
 
 import numpy as np
+import pandas as pd
 import pytest
 from sound_categorisation.disrnn import choose, sweep
 
@@ -30,10 +32,20 @@ def test_one_standard_error_takes_the_strongest_within_reach():
     assert value == 1e-4                                                     # 0.025 is beyond one error
 
 
-def test_preference_and_best_step():
+def test_preference_and_steps():
     assert choose.preference('disrnn', [1e-4, 1e-2, 1e-3]) == [1e-2, 1e-3, 1e-4]
     assert choose.preference('gru', [8, 2, 4]) == [2, 4, 8]
     assert choose.best_step(_curve(-0.5, best_index=2)) == 2
+    assert choose.chosen_step('gru', _curve(-0.5, best_index=0)) == 0                # a GRU at its best step
+    assert choose.chosen_step('disrnn', _curve(-0.5, best_index=0)) == 2             # a disRNN at the end
+
+
+def test_likelihood_at_step():
+    rows = [{'kind': kind, 'value': 1.0, 'copy': c, 'step': step, 'held_back': h - 0.01 * c}
+            for kind in ('disrnn', 'gru') for c in (0, 1) for step, h in ((10, -0.5), (20, -0.6))]
+    at = choose.likelihood_at_step(pd.DataFrame(rows)).set_index(['kind', 'copy'])
+    assert at.loc[('disrnn', 0), 'step'] == 20 and at.loc[('gru', 0), 'step'] == 10   # peaks at 10 in both
+    assert at.loc[('disrnn', 1), 'likelihood'] == pytest.approx(np.exp(-0.61))
 
 
 def test_own_and_common_rules():
@@ -47,7 +59,9 @@ def test_own_and_common_rules():
             curves[(0, network, 'gru', size)] = _curve(mean)
     table = choose.choose(curves, PLAN).set_index(['network', 'kind', 'rule'])
     assert table.loc[('M1', 'disrnn', 'own'), 'value'] == 1e-3           # within one error of 1e-4
-    assert table.loc[('M1', 'disrnn', 'own'), 'step'] == 20               # its best step
+    assert table.loc[('M1', 'disrnn', 'own'), 'step'] == 30               # the end of training, past its best (20)
+    assert table.loc[('M1', 'disrnn', 'own'), 'held_back'] == pytest.approx(-0.555)
+    assert table.loc[('M1', 'gru', 'own'), 'step'] == 20                  # a GRU at its best step
     assert table.loc[('M2', 'disrnn', 'own'), 'value'] == 1e-4
     assert table.loc[(sweep.ALL, 'disrnn', 'own'), 'value'] == 1e-2       # all three within reach: the strongest
     assert table.loc[('M1', 'gru', 'own'), 'value'] == 4                  # 0.005 below the best: the smaller

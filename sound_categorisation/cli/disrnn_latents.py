@@ -1,12 +1,12 @@
 """
 sc-disrnn-latents: the latents of the trained disRNNs (thesis analysis 5, step 6; ``disrnn/latents.py`` says how):
-which are open, what feeds them, which hold across copies and strengths, and for the scored networks their update
-rules, timescales, choice rules and choice weights, mouse by mouse.
+which are open, what feeds them, which hold across the copies, and for the scored networks their update rules,
+timescales, choice rules and choice weights, mouse by mouse.
 
     sc-disrnn-latents --cohort all-mice --split session --run-id ID --jobs 4
 
-Reads round 1 (every disRNN at its strength's best step: the parameters round 1 keeps from 3 December 2026) and
-round 2 (the scored networks); the GRUs are not read. Writes ``<split>/latents/``:
+Reads round 1 (every disRNN at the end of training, where ``sc-disrnn-choose`` takes it: the parameters round 1
+keeps from 3 December 2026) and round 2 (the scored networks); the GRUs are not read. Writes ``<split>/latents/``:
 
     bottlenecks.csv     every bottleneck's sigma, each round-1 and round-2 disRNN
     latents.csv         per latent of those networks: sigma, open, signature; ``counted`` for round 2
@@ -91,7 +91,7 @@ def run(a):
         kind, value = task['setting']
         if kind != 'disrnn':
             continue
-        step = plan.steps[choose.best_step(curves[(task['fold'], task['network'], kind, value)])]
+        step = plan.steps[choose.chosen_step(kind, curves[(task['fold'], task['network'], kind, value)])]
         try:
             params, labels = sweep.load_choose(directory, task_id, step)
         except KeyError as e:

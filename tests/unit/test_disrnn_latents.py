@@ -96,9 +96,9 @@ def test_which_latents_hold_and_count():
     held = latents.held_signatures(one, chosen, (1e-3, 1e-2, 1e-1)).set_index('signature')
     assert list(held.columns[:3]) == ['fold', 'network', 'value']
     assert held.loc[a, ['lower', 'chosen', 'higher', 'held']].tolist() == [2, 1, 2, 1]
-    assert held.loc[b, 'held'] == 0                                           # copy 1 at 1e-3 has none
+    assert held.loc[b, ['lower', 'chosen', 'higher', 'held']].tolist() == [0, 1, 1, 1]   # neighbours not required
     edge = latents.held_signatures(one, chosen.assign(value=1e-1), (1e-3, 1e-2, 1e-1)).set_index('signature')
-    assert np.isnan(edge.loc[a, 'higher']) and edge.loc[a, 'held'] == 1
+    assert np.isnan(edge.loc[a, 'higher']) and edge.loc[a, 'held'] == 2
     with pytest.raises(ValueError, match='not one of'):
         latents.held_signatures(one, chosen.assign(value=5e-2), (1e-3, 1e-2, 1e-1))
 
@@ -106,7 +106,7 @@ def test_which_latents_hold_and_count():
                          'open': True, 'signature': sig}
                         for j, (s, sig) in enumerate(((0.2, a), (0.05, a), (0.1, b)))])
     counted = latents.count_latents(two, held.reset_index())
-    assert counted.tolist() == [False, True, False]                           # a once, the most open; b never
+    assert counted.tolist() == [False, True, True]                            # a once, the most open; b once
 
 
 def test_timescale_and_previous_trials():

@@ -1,14 +1,17 @@
-"""Choosing each network's bottleneck strength (disRNN) or size (GRU), and its training length, from round 1 of
-the sweep (thesis analysis 5), by the held-back sessions' log-likelihood. Tables only: numpy and pandas, no JAX.
+"""Choosing each network's bottleneck strength (disRNN) or size (GRU) from round 1 of the sweep (thesis analysis 5),
+by the held-back sessions' log-likelihood. Tables only: numpy and pandas, no JAX.
 
 For each fold, network and setting, the held-back trials' log-likelihoods are averaged over the copies, and the
-setting is taken at its best step (the highest mean per trial). Then the one-standard-error rule: of the settings
-whose mean is within one standard error of the best one's (that error: of the best setting's mean, across its
-held-back trials), the strongest bottleneck, or the smallest GRU. Two rules:
+setting is taken at one step (``chosen_step``): a disRNN at the end of training, where Miller et al. (2023) read
+theirs, after the bottleneck penalty has closed what it can; a GRU at its best step, as the reference for the best
+fit a history model reaches. (Until 6 December 2026 the disRNNs too were taken at their best step; the synthetic
+check found 40 % of them peaking at the first checkpoint, before their bottlenecks had closed.) Then the
+one-standard-error rule: of the settings whose mean is within one standard error of the best one's (that error: of
+the best setting's mean, across its held-back trials), the strongest bottleneck, or the smallest GRU. Two rules:
 
     own      each network on its own held-back trials: each mouse's networks, and the all-mice networks
     common   one strength (one size) for every one-mouse network: the rule on all mice's held-back trials together,
-             each mouse at its own best step for that setting
+             each mouse at its own step for that setting
 
 ``chosen.csv``, one row per fold, network, kind and rule: the value and step chosen, the mean held-back
 log-likelihood per trial there (``held_back``), the best setting's value and mean (``best_value``,
@@ -75,14 +78,15 @@ def curve_table(directory: Path, animal_ids, n_folds: int, plan: Plan) -> pd.Dat
     return pd.DataFrame(rows, columns=list(CURVE_COLUMNS))
 
 
-def likelihood_at_best(curves: pd.DataFrame) -> pd.DataFrame:
+def likelihood_at_step(curves: pd.DataFrame) -> pd.DataFrame:
     """Per kind and value of ``curves.csv`` rows (one network and fold): each copy's likelihood per trial (exp of
-    its mean held-back log-likelihood) at the step where the copies' mean is highest, as ``choose`` takes it."""
+    its mean held-back log-likelihood) at the step ``choose`` takes the setting at (``chosen_step``)."""
     rows = []
     for (kind, value), d in curves.groupby(['kind', 'value']):
-        best = d.groupby('step')['held_back'].mean().idxmax()
-        at = d[d['step'] == best]
-        rows += [{'kind': kind, 'value': value, 'copy': c, 'step': best, 'likelihood': float(np.exp(h))}
+        mean = d.groupby('step')['held_back'].mean()
+        step = int(mean.index.max()) if kind == 'disrnn' else int(mean.idxmax())
+        at = d[d['step'] == step]
+        rows += [{'kind': kind, 'value': value, 'copy': c, 'step': step, 'likelihood': float(np.exp(h))}
                  for c, h in zip(at['copy'], at['held_back'])]
     return pd.DataFrame(rows, columns=['kind', 'value', 'copy', 'step', 'likelihood'])
 
@@ -90,6 +94,11 @@ def likelihood_at_best(curves: pd.DataFrame) -> pd.DataFrame:
 def best_step(curve: np.ndarray) -> int:
     """The index of the step with the highest mean held-back log-likelihood (the first of ties)."""
     return int(np.argmax(curve.mean(axis=1)))
+
+
+def chosen_step(kind: str, curve: np.ndarray) -> int:
+    """The index of the step a setting is taken at: a disRNN's last (the end of training), a GRU's best."""
+    return curve.shape[0] - 1 if kind == 'disrnn' else best_step(curve)
 
 
 def one_standard_error(candidates: list) -> tuple:
@@ -121,7 +130,7 @@ def choose(curves: dict, plan: Plan) -> pd.DataFrame:
         groups[(fold, network, kind)][value] = curve
     for (fold, network, kind), by_value in sorted(groups.items(), key=lambda kv: tuple(map(str, kv[0]))):
         order = preference(kind, by_value)
-        steps = {v: best_step(by_value[v]) for v in order}
+        steps = {v: chosen_step(kind, by_value[v]) for v in order}
         candidates = [(v, by_value[v][steps[v]]) for v in order]
         value, best_value, best_mean, se = one_standard_error(candidates)
         rows.append(_row(fold, network, kind, 'own', value, plan.steps[steps[value]], by_value[value][steps[value]],
@@ -129,7 +138,7 @@ def choose(curves: dict, plan: Plan) -> pd.DataFrame:
     for fold, kind in sorted({(f, k) for f, n, k in groups if n != ALL}):
         mice = sorted(n for f, n, k in groups if f == fold and k == kind and n != ALL)
         values = preference(kind, groups[(fold, mice[0], kind)])
-        steps = {(m, v): best_step(groups[(fold, m, kind)][v]) for m in mice for v in values}
+        steps = {(m, v): chosen_step(kind, groups[(fold, m, kind)][v]) for m in mice for v in values}
         pooled = [(v, np.concatenate([groups[(fold, m, kind)][v][steps[(m, v)]] for m in mice])) for v in values]
         value, best_value, best_mean, se = one_standard_error(pooled)
         for m in mice:
