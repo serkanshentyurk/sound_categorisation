@@ -3,6 +3,16 @@
 
 ## Unreleased
 
+- **disRNN training survives a diverging stretch (6 December 2026).** In the synthetic check's round 1, 21 of 3198
+  tasks stopped with the library's `ValueError: NaN in params`, all disRNNs, across mice, folds and strengths
+  (10⁻⁵ to 0.03), after 1 min to 3 h; a task restarted from its checkpoint would replay the same key and fail
+  again. `training.train` now trains a diverging segment again from the checkpoint before it with a fresh key (the
+  bottleneck noise is the only randomness), up to `RETRIES` (3) times, and records it (`TrainState.retried`, saved
+  with the state and as `retried` in both rounds' task files; `sweep.retried` reads them; `sc-disrnn-choose` and
+  `sc-disrnn-score` print the count). A segment that does not diverge keeps its first key, so every network that
+  finished is unchanged. `sc-disrnn-train --print-missing` no longer creates a run or moves `latest`: it reads an
+  existing run and stops if the id has no round 1 (a check with a stale `RUN` had made an empty run and pointed
+  `latest` at it).
 - **The synthetic check's reference for the latents (5 December 2026).** The Mac's fast run showed 40-step
   networks reaching a median best |r| of 0.66 with BE's log-odds (SC 0.34): BE's boundary moves a lot on every
   trial, so much of its log-odds is the previous trial, which any network's latents carry. `synthetic.last_trial_r`

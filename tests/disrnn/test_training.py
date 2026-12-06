@@ -1,5 +1,6 @@
 """Training one network on plain arrays (``sound_categorisation.disrnn.training``): the held-back scores at each
-checkpoint, log-probabilities that add up, a stopped run that resumes exactly, and no behav_utils or data code.
+checkpoint, log-probabilities that add up, a stopped run that resumes exactly, a diverging segment trained again with
+a fresh key, and no behav_utils or data code.
 
 Needs the ``[disrnn]`` extra; skips itself where JAX, Haiku or disentangled-rnns is missing.
 """
@@ -16,6 +17,7 @@ pytest.importorskip('jax')
 pytest.importorskip('haiku')
 pytest.importorskip('disentangled_rnns')
 
+import jax  # noqa: E402
 from sound_categorisation.disrnn import networks, training  # noqa: E402
 
 N_TRIALS, N_SEQUENCES = 40, 6
@@ -119,6 +121,49 @@ def test_parameters_kept_at_each_checkpoint_and_through_a_stop(tmp_path):
         _train(on_checkpoint=stop_after_two)                     # a state that did not keep them
     with pytest.raises(ValueError, match='must start from one that kept them'):
         _train(keep_params=True, state=training.load_state(path, schedule))
+
+
+def _diverging(monkeypatch, fail):
+    """The library's trainer, raising its NaN error on the calls numbered in ``fail`` (1 = the first) instead."""
+    real, calls = training._library_train, []
+
+    def library_train(make, data, opt, key, *args):
+        calls.append(np.asarray(jax.random.key_data(key) if hasattr(jax.random, 'key_data') else key).tolist())
+        if len(calls) in fail:
+            raise ValueError('NaN in params')
+        return real(make, data, opt, key, *args)
+
+    monkeypatch.setattr(training, '_library_train', library_train)
+    return calls
+
+
+def test_a_diverging_segment_is_trained_again_with_a_fresh_key(monkeypatch, tmp_path, capsys):
+    full = _train()
+    calls = _diverging(monkeypatch, fail={3})                  # warm-up, checkpoint 0, then checkpoint 1 diverges
+    saved = tmp_path / 'state.npz'
+    state = _train(keep_params=True, on_checkpoint=lambda s: training.save_state(saved, s))
+    assert state.retried == [(1, 1)] and 'segment 1: NaN in params' in capsys.readouterr().out
+    assert calls[2] != calls[3] and len(calls) == 5             # the same start, another key, then checkpoint 2
+    np.testing.assert_array_equal(state.held_back[0], full.held_back[0])      # unchanged before it
+    assert not np.allclose(np.nan_to_num(state.held_back[1]), np.nan_to_num(full.held_back[1]))
+    assert training.load_state(saved, training.Schedule((10, 20, 30), warmup=10)).retried == [(1, 1)]
+    np.testing.assert_array_equal(training.retried_array(state.retried), [[1, 1]])
+    np.testing.assert_array_equal(training.retried_array([]), np.zeros((0, 2), dtype=int))
+
+
+def test_divergence_past_the_retries_and_other_errors_stop_the_run(monkeypatch):
+    _diverging(monkeypatch, fail={2, 3, 4})
+    with pytest.raises(ValueError, match='NaN in params'):
+        _train(retries=2)                                   # checkpoint 0 diverges three times: two retries
+    _diverging(monkeypatch, fail={2})
+    assert _train(retries=1).retried == [(0, 1)]
+
+    def broken(*args):
+        raise ValueError('something else')
+
+    monkeypatch.setattr(training, '_library_train', broken)
+    with pytest.raises(ValueError, match='something else'):
+        _train()
 
 
 def test_schedule_and_parameter_files(tmp_path):

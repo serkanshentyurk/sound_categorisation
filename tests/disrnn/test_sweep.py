@@ -63,13 +63,21 @@ def test_sweep_end_to_end(cohort, capsys):
     capsys.readouterr()
     disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--print-missing'])
     assert capsys.readouterr().out.strip().splitlines()[-1] == '4'
+    runs = cohort.parent.parent
+    with pytest.raises(SystemExit, match='no plan'):                     # a check: no run made, latest kept
+        disrnn_train.main(['--cohort', COHORT, '--split', 'last', '--run-id', 'not-a-run', '--round', 'choose',
+                           '--fast', '--print-missing'])
+    assert not (runs / 'not-a-run').exists() and (runs / 'latest.txt').read_text().strip() == RUN
     with pytest.raises(FileNotFoundError, match='1 of'):
         disrnn_choose.main(ARGS)
     disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--task-id', '4'])
     with pytest.raises(ValueError, match='another plan'):
         disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--strengths', '0.5', '--print-array'])
 
+    capsys.readouterr()
     disrnn_choose.main(ARGS)
+    assert f'networks trained again after diverging: 0 of {n_tasks}' in capsys.readouterr().out
+    assert sweep.retried(cohort, 'choose') == {}
     chosen = pd.read_csv(cohort / 'chosen.csv')
     assert list(chosen.columns) == list(choose.CHOSEN_COLUMNS)
     assert set(chosen.network) == {'BE00', 'SC00', sweep.ALL} and set(chosen.step) <= set(plan.steps)

@@ -12,6 +12,7 @@ scores into ``chosen.csv``. Round ``score``: each chosen setting, trained on all
         choose/<i>.npz        round 1, task i: the held-back trials' log-likelihoods and the parameters at each step
         chosen.csv            sc-disrnn-choose
         score/<i>.npz         round 2, task i: the trained network's parameters
+                              (both rounds: ``retried``, the segments trained again after diverging)
         state/<round>_<i>.npz a running task's last checkpoint, removed when the task ends
 
 JAX is imported only by the functions that train, so the task grids are read (``--print-array``) without it.
@@ -157,6 +158,17 @@ def missing(directory: Path, round_name: str, grid: TaskGrid) -> list:
     return [i for i in range(grid.n) if not task_path(directory, round_name, i).exists()]
 
 
+def retried(directory: Path, round_name: str) -> dict:
+    """``{task id: (n, 2) array}`` for the round's finished tasks with a segment trained again after diverging
+    (``training.train``): each row a segment (-1: the warm-up) and how many fresh keys it took."""
+    out = {}
+    for path in sorted((Path(directory) / round_name).glob('*.npz'), key=lambda p: int(p.stem)):
+        with np.load(path) as f:
+            if 'retried' in f.files and f['retried'].size:
+                out[int(path.stem)] = f['retried']
+    return out
+
+
 def network_data(sequences: Sequences, network: str):
     """``(inputs, ys, animals)`` for one network: the mouse's sessions (all of them for ``all``) in the networks'
     layout, the targets, and each sequence's animal."""
@@ -203,7 +215,7 @@ def run_choose_task(task_id: int, task: dict, fit: Sequences, held_back: Sequenc
     training.save_npz(out, dict(
         _labels(task, kind, value), steps=np.asarray(schedule.steps), train_loss=np.asarray(state.train_loss),
         held_back=np.stack([s[scored] for s in state.held_back]), trial_animal=animals.astype(str),
-        **training.stack_params(state.snapshots)))
+        retried=training.retried_array(state.retried), **training.stack_params(state.snapshots)))
     state_path(directory, 'choose', task_id).unlink(missing_ok=True)
     return out
 
@@ -222,7 +234,7 @@ def run_score_task(task_id: int, task: dict, row: pd.Series, fit: Sequences, pla
             'copy': int(task['copy'])}
     state = _train(full, inputs, ys, plan.schedule(int(row['step'])), directory, 'score', task_id, n_subjects)
     training.save_npz(out, dict(_labels(full, row['kind'], row['value']), step=np.array(int(row['step'])),
-                                **training.params_arrays(state.params)))
+                                retried=training.retried_array(state.retried), **training.params_arrays(state.params)))
     state_path(directory, 'score', task_id).unlink(missing_ok=True)
     return out
 

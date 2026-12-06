@@ -38,6 +38,10 @@ def main(argv=None):
     summary = table.groupby(['kind', 'rule']).agg(networks=('network', 'size'), median_value=('value', 'median'),
                                                    median_step=('step', 'median'))
     print(summary.to_string())
+    again = sweep.retried(directory, 'choose')
+    n = sweep.choose_grid(folds[0].train.animal_ids, len(folds), plan).n
+    print(f'networks trained again after diverging: {len(again)} of {n}'
+          + (f' (tasks {", ".join(map(str, again))})' if again else ''))
     print(f'-> {out}')
 
 

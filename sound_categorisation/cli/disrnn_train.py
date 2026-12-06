@@ -8,7 +8,9 @@ round trains; ``sc-disrnn-choose`` comes between them.
 
 On the cluster the tasks are a Slurm array (``bash slurm/submit.sh disrnn-train --cohort ... --run-id ID``), which
 runs ``--task-id i`` per task. ``--print-array`` prints the array's range, ``--print-missing`` the tasks with no
-output yet. A task that stopped part-way continues from its last checkpoint when run again.
+output yet (a check only: it reads an existing run, stops if the id has no round 1, and leaves ``latest`` alone). A
+task that stopped part-way continues from its last checkpoint when run again; a stretch of training that diverges
+(NaN) is trained again from the checkpoint before it with a fresh random key (``disrnn/training.py``).
 
 Round 1 fixes the settings in ``plan.json`` (``--strengths``, ``--gru-sizes``, ``--copies``, ``--steps``, or the
 defaults in ``settings.DISRNN_*``; ``--fast`` the ``FAST_DISRNN_*`` ones and a run id ending in ``_fast``); every
@@ -60,13 +62,18 @@ def main(argv=None):
 def run(a):
     import pandas as pd
 
-    from sound_categorisation.data.paths import build_metadata, start_run
+    from sound_categorisation.data.paths import build_metadata, run_dir, start_run
     from sound_categorisation.disrnn import sweep
     from sound_categorisation.disrnn.data import load_folds
     from sound_categorisation.inference.tasks import slurm_array
 
-    run_path = start_run('disrnn', a.cohort, a.run_id, fast=a.fast)
-    directory = sweep.split_dir(run_path, a.split)
+    if a.print_missing:                              # a check: it creates no run and leaves `latest` alone
+        directory = sweep.split_dir(run_dir('disrnn', a.cohort, a.run_id), a.split)
+        if not (directory / 'plan.json').exists():
+            raise SystemExit(f'no plan in {directory}: no round 1 was submitted there (check --run-id and --split)')
+    else:
+        directory = sweep.split_dir(start_run('disrnn', a.cohort, a.run_id, fast=a.fast), a.split)
+    run_path = directory.parent
     folds = load_folds(a.cohort, a.split, preset=a.preset)
     animal_ids = folds[0].train.animal_ids
     if a.round_name == 'choose':

@@ -16,6 +16,11 @@ or penalty; a GRU is its own); then Adam at ``schedule.learning_rate`` on ``make
 ``schedule.steps`` the held-back sessions are scored on ``make_quiet``, the parameters are kept if asked
 (``keep_params``; ``stack_params`` and ``params_at`` store and read them), and ``on_checkpoint`` gets the state; a run
 stopped there continues from that state (``save_state``, ``load_state``) exactly as if it had not stopped.
+
+A segment between checkpoints that diverges (the library stops on NaN parameters or loss, or a loss above 1e50) is
+trained again from its start with a fresh random key, the bottleneck noise being the only randomness, up to
+``retries`` times; ``state.retried`` records each segment that needed it, so it can be reported. A segment that does
+not diverge keeps its first key, so a run that never diverges is unchanged.
 """
 
 from __future__ import annotations
@@ -35,6 +40,8 @@ from disentangled_rnns.library import rnn_utils
 from sound_categorisation.disrnn.networks import N_CHOICES
 
 NO_TARGET = -1
+RETRIES = 3                                           # fresh keys for a segment that diverges
+DIVERGED = ('NaN in params', 'NaN in loss', 'Loss is too large')   # the library's errors when it does
 
 
 @dataclass(frozen=True)
@@ -60,7 +67,8 @@ class TrainState:
     """A network part-way through ``train``: its parameters, the optimiser's state, how many of the schedule's
     checkpoints are done (0: the warm-up only), and per checkpoint the held-back trials' log-likelihoods (None
     without held-back sessions), the last training loss the library logged and, with ``keep_params``, the
-    parameters (empty otherwise)."""
+    parameters (empty otherwise); ``retried``: ``(segment, attempts)`` for each segment trained again after
+    diverging, segment -1 being the warm-up and i the one ending at checkpoint i."""
 
     params: dict
     opt_state: object
@@ -68,6 +76,7 @@ class TrainState:
     held_back: list = field(default_factory=list)
     train_loss: list = field(default_factory=list)
     snapshots: list = field(default_factory=list)
+    retried: list = field(default_factory=list)
 
 
 def optimiser(schedule: Schedule) -> optax.GradientTransformation:
@@ -109,7 +118,7 @@ def trial_log_likelihoods(apply: Callable, params, inputs, ys) -> np.ndarray:
 def train(make: Callable[[], hk.RNNCore], inputs, ys, *, loss: str, strength: float, schedule: Schedule, seed: int,
           make_quiet: Callable[[], hk.RNNCore] | None = None, held_back: tuple | None = None,
           state: TrainState | None = None, on_checkpoint: Callable[[TrainState], None] | None = None,
-          keep_params: bool = False) -> TrainState:
+          keep_params: bool = False, retries: int = RETRIES) -> TrainState:
     """Train one network through ``schedule``, or the rest of it from ``state``.
 
     Args:
@@ -125,9 +134,11 @@ def train(make: Callable[[], hk.RNNCore], inputs, ys, *, loss: str, strength: fl
         state: A state from an earlier, stopped run of the same arguments, to continue from.
         on_checkpoint: Called with the state after each checkpoint (to save it).
         keep_params: Keep the parameters of every checkpoint in ``state.snapshots``.
+        retries: How many times a diverging segment is trained again with a fresh key.
 
     Raises:
-        ValueError: ``keep_params`` with a ``state`` that did not keep its earlier checkpoints' parameters.
+        ValueError: ``keep_params`` with a ``state`` that did not keep its earlier checkpoints' parameters; a
+            segment still diverging after ``retries`` fresh keys (the library's error).
     """
     if keep_params and state is not None and len(state.snapshots) != state.done:
         raise ValueError(f'the state has the parameters of {len(state.snapshots)} of its {state.done} checkpoints; '
@@ -139,21 +150,38 @@ def train(make: Callable[[], hk.RNNCore], inputs, ys, *, loss: str, strength: fl
     key = jax.random.PRNGKey(seed)
     apply = forward(make_quiet) if held_back is not None else None
     if state is None:
-        params, opt_state, _ = _library_train(make_quiet, data, opt, jax.random.fold_in(key, 0), None, None,
-                                              schedule.warmup, loss, strength)
-        state = TrainState(params, opt_state)
+        params, opt_state, _, attempts = _segment(make_quiet, data, opt, jax.random.fold_in(key, 0), None, None,
+                                                  schedule.warmup, loss, strength, retries, -1)
+        state = TrainState(params, opt_state, retried=[(-1, attempts)] if attempts else [])
     for i in range(state.done, len(schedule.steps)):
         n_steps = schedule.steps[i] - (schedule.steps[i - 1] if i else 0)
-        params, opt_state, losses = _library_train(make, data, opt, jax.random.fold_in(key, i + 1), state.params,
-                                                   state.opt_state, n_steps, loss, strength)
+        params, opt_state, losses, attempts = _segment(make, data, opt, jax.random.fold_in(key, i + 1),
+                                                       state.params, state.opt_state, n_steps, loss, strength,
+                                                       retries, i)
         scores = None if held_back is None else trial_log_likelihoods(apply, params, *held_back)
         logged = np.asarray(losses.get('training_loss', []), dtype=float)
         state = TrainState(params, opt_state, i + 1, state.held_back + [scores],
                            state.train_loss + [float(logged[-1]) if logged.size else float('nan')],
-                           state.snapshots + [params] if keep_params else state.snapshots)
+                           state.snapshots + [params] if keep_params else state.snapshots,
+                           state.retried + ([(i, attempts)] if attempts else []))
         if on_checkpoint is not None:
             on_checkpoint(state)
     return state
+
+
+def _segment(make, data, opt, key, params, opt_state, n_steps, loss, strength, retries, segment):
+    """``(params, opt_state, losses, attempts)``: the library's trainer for one segment, from the same start with
+    a fresh key (``key`` folded with 1, 2, ...) each time it diverges, ``attempts`` being how many times it did."""
+    for attempt in range(retries + 1):
+        try:
+            out = _library_train(make, data, opt, key if attempt == 0 else jax.random.fold_in(key, attempt),
+                                 params, opt_state, n_steps, loss, strength)
+            return (*out, attempt)
+        except ValueError as error:
+            if str(error) not in DIVERGED or attempt == retries:
+                raise
+            print(f'  segment {segment}: {error}; trained again from its start with a fresh key '
+                  f'({attempt + 1} of {retries})', flush=True)
 
 
 def _library_train(make, data, opt, key, params, opt_state, n_steps, loss, strength):
@@ -224,7 +252,13 @@ def save_state(path: Path, state: TrainState) -> Path:
         if scores is not None:
             arrays[f'held_back/{i}'] = scores
     arrays.update(stack_params(state.snapshots))
+    arrays['retried'] = retried_array(state.retried)
     return save_npz(path, arrays)
+
+
+def retried_array(retried: list) -> np.ndarray:
+    """``TrainState.retried`` as an (n, 2) integer array: segment, attempts."""
+    return np.asarray(retried, dtype=int).reshape(-1, 2)
 
 
 def load_state(path: Path, schedule: Schedule) -> TrainState:
@@ -239,4 +273,5 @@ def load_state(path: Path, schedule: Schedule) -> TrainState:
         train_loss = [float(v) for v in f['train_loss']]
         kept = any(k.startswith('step_params/') for k in f.files)
         snapshots = [params_at(f, i) for i in range(done)] if kept else []
-    return TrainState(params, opt_state, done, held_back, train_loss, snapshots)
+        retried = [tuple(int(v) for v in row) for row in f['retried']] if 'retried' in f.files else []
+    return TrainState(params, opt_state, done, held_back, train_loss, snapshots, retried)

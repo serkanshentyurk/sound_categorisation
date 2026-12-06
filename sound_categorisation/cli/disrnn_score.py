@@ -122,6 +122,9 @@ def run(a):
         index='model', columns='stat', values='value', aggfunc='median')
     print('medians over the mice:')
     print(medians.round(3).to_string())
+    again = sweep.retried(directory, 'score')
+    print(f'round-2 networks trained again after diverging: {len(again)}'
+          + (f' (tasks {", ".join(map(str, again))})' if again else ''))
     print(f'done in {time.time() - t0:.0f} s -> {directory / "summary.csv"}')
     return directory
 
