@@ -48,6 +48,10 @@ def test_the_halves_are_the_fits_halves():
     expected = matrix_error(*(empirical_target(pool_arrays([h]), 'update_matrix', 8) for h in (a, b)))
     assert d.loc[d['rep'] == 2, 'floor'].item() == pytest.approx(expected)
     assert row['within']['floor'] == pytest.approx(d['floor'].mean()) and row['within']['n_parts'] == 5
+    (before, last), = fold_sessions(sessions, split='last')                     # split 2: the last session held out
+    assert (row['last']['sessions_a'], row['last']['sessions_b']) == ('0,1,2,3', '4')
+    expected = matrix_error(*(empirical_target(pool_arrays(h), 'update_matrix', 8) for h in (before, last)))
+    assert row['last']['floor'] == pytest.approx(expected)
 
 
 def test_the_no_history_reference_scores_the_floor_without_history_and_misses_it():
@@ -74,12 +78,14 @@ def test_a_correct_model_scores_about_the_floor():
             s = simulate_sessions(model, params, ['uniform'] * 5, 350, 1000, rng, min_accuracy=0.70)
             if s is not None:
                 records.append(AnimalRecord(f'{model}{len(records)}', s, model.upper(), params))
-    table, _ = noise_floor_table(records, splits=('session',), repeats=4)
+    table, _ = noise_floor_table(records, splits=('session', 'last'), repeats=4)
     r = floor_ratios(table, split='session')
     assert 0.7 < r['true_model'].mean() < 1.4
     assert set(table['true_model_name']) == {'BE', 'SC'}
     lo, hi = true_model_band(table, 'session')
     assert lo <= r['true_model'].median() <= hi
+    last = floor_ratios(table, split='last')                                    # one direction, every animal
+    assert len(last) == 6 and np.isfinite(last['true_model']).all()
 
 
 def test_ratios_put_each_model_over_the_floor():
@@ -103,7 +109,7 @@ def test_the_command_writes_its_tables(tmp_path, monkeypatch):
     run = latest_run('noise_floor', 'synthetic_uniform_nf')
     assert run.parent.name == 'synthetic_uniform_nf' and run.parent.parent.name == 'noise_floor'
     table = pd.read_csv(run / 'noise_floor.csv')
-    assert set(table['split']) == {'session', 'within'} and table['animal'].nunique() == 2
+    assert set(table['split']) == {'session', 'last', 'within'} and table['animal'].nunique() == 2
     assert table['true_model'].notna().all()
     assert len(pd.read_csv(run / "noise_floor_sessions.csv")) == 8
     assert (run / 'sessions.csv').exists() and (run / 'meta.json').exists()

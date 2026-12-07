@@ -20,9 +20,10 @@ floor); the likelihood is ``exp`` of the mean log-likelihood per trial over ever
 
 ``matrix_table`` keeps the matrices themselves, per fold and mouse, for the figures: the mouse's held-out matrix,
 each of the six networks' (the mean over the plays and then the copies) and, from a model-identification run, BE's
-and SC's. The fits keep no parameters per fold, so BE and SC are simulated at the all-session posterior median of
-the pooled network (``DISRNN_PLAYS`` simulations): their matrices are not held out, their errors in the summary
-are. ``floor_view`` puts the summary in the shape of ``noise_floor.floor_ratios``, for ``plot_noise_floor``.
+and SC's. The fits keep no parameters per fold, so on the session split BE and SC are simulated at the all-session
+posterior median of the pooled network (``DISRNN_PLAYS`` simulations): their matrices are not held out, their errors
+in the summary are. On the last split the saved posterior is conditioned on the sessions before the last
+(``sc-sbi-condition --split last``), so their matrices are held out too. ``floor_view`` puts the summary in the shape of ``noise_floor.floor_ratios``, for ``plot_noise_floor``.
 """
 
 from __future__ import annotations
@@ -33,8 +34,8 @@ from behav_utils.data import pool_arrays
 from behav_utils.readouts import cumulative_gaussian, fit_psychometric, matrix_error
 
 from sound_categorisation.disrnn import sweep
-from sound_categorisation.disrnn.data import FEATURES, Fold, split_folds
-from sound_categorisation.inference.selection import empirical_target, target_from_choices
+from sound_categorisation.disrnn.data import FEATURES, Fold
+from sound_categorisation.inference.selection import empirical_target, fold_sessions, target_from_choices
 from sound_categorisation.settings import BASE_SEED, DISRNN_PLAYS, GS_N_BINS
 
 FIT_TARGET = 'update_matrix'
@@ -56,7 +57,7 @@ def test_parts(records, folds: list[Fold], split: str) -> dict:
     up."""
     parts = {f: {'sequences': fold.test, 'animals': {}} for f, fold in enumerate(folds)}
     for record in records:
-        for f, (train, test) in enumerate(split_folds(record.sessions, split)):
+        for f, (train, test) in enumerate(fold_sessions(list(record.sessions), split=split)):
             pooled = pool_arrays(test)
             parts[f]['animals'][record.animal_id] = (pooled, empirical_target(pooled, FIT_TARGET, GS_N_BINS),
                                                      pool_arrays(train))
@@ -168,7 +169,7 @@ def network_models(chosen: pd.DataFrame) -> pd.DataFrame:
 
 
 def summary(scores: pd.DataFrame, chosen: pd.DataFrame, references: pd.DataFrame,
-            floor: pd.DataFrame | None = None, errors: dict | None = None) -> pd.DataFrame:
+            floor: pd.DataFrame | None = None, errors: dict | None = None, split: str = 'session') -> pd.DataFrame:
     """One row per mouse, model and stat (``SUMMARY_COLUMNS``): ``um_error``, ``over_floor`` (with ``floor``) and
     ``likelihood``.
 
@@ -176,9 +177,10 @@ def summary(scores: pd.DataFrame, chosen: pd.DataFrame, references: pd.DataFrame
         scores: ``score_network``'s rows for every round-2 network.
         chosen: ``chosen.csv``.
         references: ``no_history``.
-        floor: A noise-floor run's ``noise_floor.csv``, for the floor and no history's update-matrix error (the
-            session split).
+        floor: A noise-floor run's ``noise_floor.csv``, for the floor and no history's update-matrix error (its
+            rows of ``split``).
         errors: ``{model name: noise_floor.model_errors(...)}`` for BE and SC.
+        split: The networks' split, the floor rows read.
     """
     rows = []
     models = network_models(chosen)
@@ -195,8 +197,7 @@ def summary(scores: pd.DataFrame, chosen: pd.DataFrame, references: pd.DataFrame
         rows.append({'animal': animal, 'model': 'no history', 'stat': 'likelihood',
                      'value': _pooled_likelihood(per_animal)})
     if floor is not None:
-        session = floor[floor['split'] == 'session']
-        for r in session.itertuples(index=False):
+        for r in floor[floor['split'] == split].itertuples(index=False):
             rows.append({'animal': r.animal, 'model': 'floor', 'stat': 'um_error', 'value': float(r.floor)})
             rows.append({'animal': r.animal, 'model': 'no history', 'stat': 'um_error', 'value': float(r.no_history)})
             true_model = getattr(r, 'true_model', np.nan)                  # a synthetic cohort's
@@ -220,8 +221,9 @@ def summary(scores: pd.DataFrame, chosen: pd.DataFrame, references: pd.DataFrame
 def fit_matrices(parts: dict, fits_run, *, distribution: str = 'uniform', n_sims: int = DISRNN_PLAYS,
                  seed: int = BASE_SEED, jobs: int = 1) -> dict:
     """``{(fold, mouse, model): matrix}`` for BE and SC on each fold's test sessions: the pooled network's
-    all-session posterior median (``sc-sbi-condition``'s saved fit) simulated ``n_sims`` times, the matrices
-    averaged; ``jobs`` mice and models at a time. A mouse or model without a saved fit is left out."""
+    saved posterior median (``sc-sbi-condition``'s fit: on all sessions, or with ``--split last`` on the sessions
+    before the last) simulated ``n_sims`` times, the matrices averaged; ``jobs`` mice and models at a time. A mouse
+    or model without a saved fit is left out."""
     from sound_categorisation.inference.blocked_update import posterior_path
     from sound_categorisation.inference.cv_utils import read_cv_result
 

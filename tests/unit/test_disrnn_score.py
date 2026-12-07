@@ -76,6 +76,10 @@ def test_summary():
     synthetic = floor.assign(true_model=[0.021, 0.55])
     out = score.summary(scores, chosen, references, synthetic).set_index(['model', 'stat'])['value']
     assert out[('true model', 'over_floor')] == pytest.approx(1.05)        # the session split's
+    last = pd.concat([synthetic, pd.DataFrame({'animal': ['M1'], 'split': ['last'], 'floor': [0.04],
+                                               'no_history': [0.05], 'true_model': [0.05]})])
+    out = score.summary(scores, chosen, references, last, split='last').set_index(['model', 'stat'])['value']
+    assert out[('floor', 'um_error')] == pytest.approx(0.04) and out[('true model', 'over_floor')] == pytest.approx(1.25)
     scores.loc[scores['fold'] == 1, 'um_error'] = np.nan             # a fold too short for a matrix: NaN, as a fit's
     out = score.summary(scores, chosen, references).set_index(['model', 'stat'])['value']
     assert np.isnan(out[('disrnn own', 'um_error')]) and np.isfinite(out[('disrnn own', 'likelihood')])

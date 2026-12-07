@@ -32,6 +32,11 @@ shared by every array task — ``slurm/submit.sh grid-search ...`` does all of t
 Locally: omit --run-id (a new run is created) and --task-id (all seeds run in-process).
 --fast: the tiny grid and FAST_GS_N_SEEDS, run id suffixed _fast. --coarse: the coarse grid.
 Synthetic cohorts: --cohort <name> (name should encode the phase).
+
+--split: how each animal's sessions are split into training and test sessions (``fold_utils.split_masks``):
+'session' (the default: two folds, the first sessions against the last, then the other way round) or 'last'
+(split 2: one fold, fitted on the sessions before the last and scored on the last). A run holds one split, recorded
+in <run>/split.txt (``paths.record_split``); give the same --split to every stage of a run, --gather included.
 """
 
 import argparse
@@ -43,8 +48,15 @@ from pathlib import Path
 import numpy as np
 
 from sound_categorisation.data.cohort import select_animals
-from sound_categorisation.data.paths import build_metadata, model_id_dir, start_run, write_sessions_table
+from sound_categorisation.data.paths import (
+    build_metadata,
+    model_id_dir,
+    record_split,
+    start_run,
+    write_sessions_table,
+)
 from sound_categorisation.inference.cv_utils import save_cv_result
+from sound_categorisation.inference.fold_utils import SPLITS
 from sound_categorisation.inference.grid_search import (
     COARSE_GRID,
     DEFAULT_GRID,
@@ -68,17 +80,18 @@ MODELS = ('BE', 'SC')
 
 
 def _gs_seed(record, model, seed, grid, fit_target,
-             burn_in=GS_BURN_IN, n_folds=GS_N_FOLDS, n_bins=GS_N_BINS):
+             burn_in=GS_BURN_IN, n_folds=GS_N_FOLDS, n_bins=GS_N_BINS, split='session'):
     """Run one (animal, model, seed) GS-CV; return a neutral result dict.
 
     Maps the grid-search compute keys (avg_test_error / best_params_single)
     into the neutral schema (test_error / best_params). ``fold_errors`` keeps the held-out
-    error of each CV half (fold order), so a split call can be traced to the halves.
+    error of each CV half (fold order; one fold with split 'last'), so a split call can be
+    traced to the halves.
     """
     try:
         r = compute_grid_search_cv(
             record.sessions, model, grid=grid, n_folds=n_folds, seed=seed,
-            burn_in=burn_in, n_bins=n_bins, fit_target=fit_target,
+            burn_in=burn_in, n_bins=n_bins, fit_target=fit_target, split=split,
         )
         return {'rep': seed, 'test_error': r['avg_test_error'],
                 'best_params': r['best_params_single'],
@@ -89,33 +102,33 @@ def _gs_seed(record, model, seed, grid, fit_target,
 
 
 def _save(out_path, animal_id, model, results, fit_target, true_model,
-          true_params, distribution):
+          true_params, distribution, split='session'):
     save_cv_result(
         out_path, animal_id, model, results, fit_target,
         true_model=true_model, true_params=true_params,
         metadata=build_metadata(
             'run_gs.py',
             {'model': model, 'distribution': distribution,
-             'n_results': len(results), 'fit_target': fit_target},
+             'n_results': len(results), 'fit_target': fit_target, 'split': split},
         ),
     )
 
 
-def _save_partial(record, model, seed, result, out_dir, fit_target, distribution):
+def _save_partial(record, model, seed, result, out_dir, fit_target, distribution, split='session'):
     out_path = Path(out_dir) / 'partials' / f'{record.animal_id}_{model}_seed{seed}.pkl'
     _save(out_path, record.animal_id, model, [result], fit_target,
-          record.true_model, record.true_params, distribution)
+          record.true_model, record.true_params, distribution, split)
     return out_path
 
 
-def run_gs_partial(record, model, seed, out_dir, grid, fit_target, distribution, **kw):
+def run_gs_partial(record, model, seed, out_dir, grid, fit_target, distribution, split='session', **kw):
     """Cluster array task: one seed -> a partial pickle under partials/."""
-    result = _gs_seed(record, model, seed, grid, fit_target, **kw)
-    return _save_partial(record, model, seed, result, out_dir, fit_target, distribution)
+    result = _gs_seed(record, model, seed, grid, fit_target, split=split, **kw)
+    return _save_partial(record, model, seed, result, out_dir, fit_target, distribution, split)
 
 
 def run_gs_cohort(records, out_dir, n_seeds, fit_target, distribution, coarse=True,
-                  grid=None, models=MODELS, base_seed=BASE_SEED, n_jobs=1, **kw):
+                  grid=None, models=MODELS, base_seed=BASE_SEED, n_jobs=1, split='session', **kw):
     """Local run: every (animal, model, seed) in-process, ``n_jobs`` of them at a time (joblib;
     -1 = all cores; results do not depend on n_jobs). Writes the same per-seed partials the
     cluster array writes (``partials/``) and then the FINAL pickle per (animal, model), so a
@@ -130,14 +143,14 @@ def run_gs_cohort(records, out_dir, n_seeds, fit_target, distribution, coarse=Tr
     jobs = [(record, model, base_seed + s)
             for record in records for model in models for s in range(1, n_seeds + 1)]
     if n_jobs == 1:
-        done = [_gs_seed(r, m, sd, grid_set[m], fit_target, **kw) for r, m, sd in jobs]
+        done = [_gs_seed(r, m, sd, grid_set[m], fit_target, split=split, **kw) for r, m, sd in jobs]
     else:
         from joblib import Parallel, delayed
         done = Parallel(n_jobs=n_jobs)(
-            delayed(_gs_seed)(r, m, sd, grid_set[m], fit_target, **kw) for r, m, sd in jobs)
+            delayed(_gs_seed)(r, m, sd, grid_set[m], fit_target, split=split, **kw) for r, m, sd in jobs)
     by_pair = {}
     for (record, model, sd), result in zip(jobs, done):
-        _save_partial(record, model, sd, result, out_dir, fit_target, distribution)
+        _save_partial(record, model, sd, result, out_dir, fit_target, distribution, split)
         by_pair.setdefault((record.animal_id, model), []).append(result)
     out_paths = []
     for record in records:
@@ -145,7 +158,7 @@ def run_gs_cohort(records, out_dir, n_seeds, fit_target, distribution, coarse=Tr
             results = by_pair[(record.animal_id, model)]
             out_path = Path(out_dir) / f'{record.animal_id}_{model}.pkl'
             _save(out_path, record.animal_id, model, results, fit_target,
-                  record.true_model, record.true_params, distribution)
+                  record.true_model, record.true_params, distribution, split)
             errs = [r['test_error'] for r in results if not np.isnan(r['test_error'])]
             mean = np.mean(errs) if errs else np.nan
             print(f'  {record.animal_id} / {model}: mean_error={mean:.5f} '
@@ -166,7 +179,7 @@ def missing_task_ids(out_dir, records, n_seeds, base_seed=BASE_SEED):
     return missing
 
 
-def gather_results(out_dir, distribution, n_seeds=None):
+def gather_results(out_dir, distribution, n_seeds=None, split='session'):
     """Concatenate partials/ into FINAL {animal}_{model}.pkl per (animal, model). With
     ``n_seeds`` given, every (animal, model) short of it is listed as a warning."""
     out_dir = Path(out_dir)
@@ -193,7 +206,7 @@ def gather_results(out_dir, distribution, n_seeds=None):
         g['results'].sort(key=lambda r: r['rep'])
         out_path = out_dir / f'{aid}_{model}.pkl'
         _save(out_path, aid, model, g['results'], g['fit_target'],
-              g['true_model'], g['true_params'], distribution)
+              g['true_model'], g['true_params'], distribution, split)
         out_paths.append(out_path)
 
     print(f'Gathered {n_partials} partials -> {len(out_paths)} finals in {out_dir}')
@@ -246,6 +259,9 @@ def main(argv=None):
     p.add_argument('--n-seeds', type=int, default=None,
                    help=f'default {GS_N_SEEDS} (real and synthetic cohorts) / '
                         f'{FAST_GS_N_SEEDS} (--fast)')
+    p.add_argument('--split', default='session', choices=list(SPLITS),
+                   help="the sessions' split into training and test: 'session' (two folds) or 'last' (the last "
+                        "session held out); one per run, the same for every stage")
     args = p.parse_args(argv)
 
     if not args.distribution:
@@ -268,8 +284,12 @@ def main(argv=None):
         if not args.run_id:
             p.error('--gather needs --run-id')
         run = start_run('model_identification', label, args.run_id, fast=args.fast)
+        try:
+            record_split(run, args.split)
+        except ValueError as e:
+            p.error(str(e))
         gather_results(model_id_dir(run, 'grid_search', args.fit_target, args.distribution),
-                       args.distribution, n_seeds=n_seeds)
+                       args.distribution, n_seeds=n_seeds, split=args.split)
         return
 
     records, sessions_table = select_animals(args.cohort, config_path=args.config, preset=preset)
@@ -292,6 +312,10 @@ def main(argv=None):
         return
 
     run = start_run('model_identification', label, args.run_id, fast=args.fast)
+    try:
+        record_split(run, args.split)
+    except ValueError as e:
+        p.error(str(e))
     write_sessions_table(run, args.distribution, sessions_table)
     out_dir = model_id_dir(run, 'grid_search', args.fit_target, args.distribution)
     grid_set = (FAST_GRID if args.fast
@@ -301,7 +325,7 @@ def main(argv=None):
           len(grid_set['BE'].model_param1_values) *
           len(grid_set['BE'].model_param2_values))
     print(f'=== GS [{run.name}] {label} phase={args.distribution} preset={preset} '
-          f'/ {args.fit_target} | grid={ng} pts x {n_seeds} seeds ===')
+          f'/ {args.fit_target} | split={args.split} | grid={ng} pts x {n_seeds} seeds ===')
     print(f'  {len(records)} animals x {len(MODELS)} models x {n_seeds} seeds, '
           f'grid={"fast" if args.fast else ("coarse" if coarse else f"full ({args.grid or SBI_PRIOR})")}')
     print(f'  out={out_dir}')
@@ -316,11 +340,11 @@ def main(argv=None):
         record = records[animal_idx]
         seed = BASE_SEED + seed_idx + 1
         path = run_gs_partial(record, model, seed, out_dir, grid_set[model],
-                              args.fit_target, args.distribution)
+                              args.fit_target, args.distribution, split=args.split)
         print(f'  task {args.task_id} -> {record.animal_id}/{model}/seed{seed} -> {path.name}')
     else:
         run_gs_cohort(records, out_dir, n_seeds, args.fit_target,
-                      args.distribution, coarse=coarse, grid=grid_set, n_jobs=args.n_jobs)
+                      args.distribution, coarse=coarse, grid=grid_set, n_jobs=args.n_jobs, split=args.split)
     print(f'  Done in {time.time() - t0:.1f}s')
 
 

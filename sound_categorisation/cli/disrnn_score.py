@@ -5,11 +5,11 @@ sc-disrnn-score: the trained disRNNs and GRUs (round 2 of the sweep) scored on t
     sc-disrnn-score --cohort all-mice --split session --run-id ID --floor-run ID --fits-run ID --jobs 8
 
 ``--floor-run``: a noise-floor run of the cohort, for the floor and no history's update-matrix error, and on a
-synthetic cohort the true model's (its session split, so only with ``--split session``). ``--fits-run``: a
-model-identification run, its grid search gathered and its SBI conditioned, for BE and SC: a run id of the cohort,
-or ``<cohort>/<run id>`` of another cohort holding these animals (a synthetic subset's source, e.g.
-``synthetic_uniform_learning_k100/2026-11-17_2358_195866b``). Both optional: without them the summary has the
-networks and no history's likelihood. Writes ``<split>/scores.csv`` (every network, copy, fold and mouse), ``<split>/summary.csv``
+synthetic cohort the true model's, all on the networks' split (its rows of ``--split``). ``--fits-run``: a
+model-identification run, its grid search gathered and its SBI conditioned on the networks' split (``--split last``
+needs one made with ``--split last``), for BE and SC: a run id of the cohort, or ``<cohort>/<run id>`` of another
+cohort holding these animals (a synthetic subset's source, e.g. ``synthetic_uniform_learning_k100/2026-11-17_2358_
+195866b``). Both optional: without them the summary has the networks and no history's likelihood. Writes ``<split>/scores.csv`` (every network, copy, fold and mouse), ``<split>/summary.csv``
 (one row per mouse, model and stat: ``um_error``, ``over_floor``, ``likelihood``), ``<split>/matrices.csv`` (the
 update matrices for the figures: the mouse's held-out one, the networks', and with ``--fits-run`` BE's and SC's) and
 ``<split>/meta_summary.json``.
@@ -52,7 +52,7 @@ def run(a):
     import pandas as pd
 
     from sound_categorisation.data.cohort import select_animals
-    from sound_categorisation.data.paths import build_metadata, model_id_dir, resolve_run
+    from sound_categorisation.data.paths import build_metadata, model_id_dir, read_split, resolve_run
     from sound_categorisation.disrnn import score, sweep
     from sound_categorisation.disrnn.data import cohort_folds
     from sound_categorisation.inference.cv_utils import load_cv_results
@@ -69,16 +69,19 @@ def run(a):
                          f'train them first (sc-disrnn-train --round score)')
     floor, errors, used = None, {}, {'floor_run_id': None, 'fits_run_id': None}       # read first: a bad id fails now
     if a.floor_run:
-        if a.split != 'session':
-            print('the noise floor has the session split only: no floor for this split')
-        else:
-            floor_path = resolve_run('noise_floor', a.cohort, a.floor_run)
-            floor = pd.read_csv(floor_path / 'noise_floor.csv')
-            used['floor_run_id'] = floor_path.name
-            print(f'floor: noise_floor/{a.cohort}/{floor_path.name}')
+        floor_path = resolve_run('noise_floor', a.cohort, a.floor_run)
+        floor = pd.read_csv(floor_path / 'noise_floor.csv')
+        if not (floor['split'] == a.split).any():
+            raise SystemExit(f'noise_floor/{a.cohort}/{floor_path.name} has no {a.split!r} split: make one with '
+                             f'sc-noise-floor --splits {a.split}')
+        used['floor_run_id'] = floor_path.name
+        print(f'floor: noise_floor/{a.cohort}/{floor_path.name}, split {a.split}')
     if a.fits_run:
         fits_cohort, fits_id = a.fits_run.split('/', 1) if '/' in a.fits_run else (a.cohort, a.fits_run)
         fits = resolve_run('model_identification', fits_cohort, fits_id)
+        if read_split(fits) != a.split:
+            raise SystemExit(f'model_identification/{fits_cohort}/{fits.name} holds the {read_split(fits)!r} '
+                             f'split; scoring split {a.split!r} needs BE and SC fitted on it (--split {a.split})')
         for name, folder in (('grid search', model_id_dir(fits, 'grid_search', 'update_matrix', a.distribution)),
                              ('SBI pooled', model_id_dir(fits, 'sbi', 'update_matrix', a.distribution, 'pooled'))):
             comparison = load_cv_results(folder).comparison
@@ -112,7 +115,7 @@ def run(a):
                                   fits_matrices)
     matrices.to_csv(directory / 'matrices.csv', index=False)
 
-    table = score.summary(scores, chosen, score.no_history(parts), floor, errors)
+    table = score.summary(scores, chosen, score.no_history(parts), floor, errors, split=a.split)
     table.to_csv(directory / 'summary.csv', index=False)
     meta = build_metadata('disrnn_score', {**vars(a), **used}, run_id=run_path.name)
     (directory / 'meta_summary.json').write_text(json.dumps(meta, indent=2, default=str))   # meta_score.json: round 2

@@ -7,8 +7,9 @@ The noise floor of the held-out update-matrix error, and a no-history reference,
 Takes each animal's sessions exactly as the fits do (``cohort.select_animals``, preset ``model_id_<distribution>``)
 and writes ``noise_floor/<cohort>/<run_id>/``:
 
-    noise_floor.csv           one row per animal and split: floor, no_history, true_model (synthetic cohorts),
-                              trials per half, and for the session split the sessions in each half
+    noise_floor.csv           one row per animal and split (session, last, within): floor, no_history,
+                              true_model (synthetic cohorts), trials per part, and for the session and last splits
+                              the sessions in each part (last: the held-out last session is part b)
     noise_floor_sessions.csv  the within-session split, one row per session (rep = the session's position, as
                               the single-session conditioning numbers its reps)
     sessions.csv              which sessions each animal has (compare with the fit run's sessions/<distribution>.csv)

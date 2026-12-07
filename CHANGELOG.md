@@ -3,6 +3,19 @@
 
 ## Unreleased
 
+- **Split 2: each animal's last session held out (7 December 2026).** One definition of the splits,
+  `fold_utils.split_masks` (`SPLITS`: `session`, `last`), behind `selection.fold_sessions(..., split=)`, the grid
+  search (`compute_grid_search_cv(..., split=)`) and the networks (`disrnn.data`'s own `split_folds` is gone).
+  `sc-grid-search` and `sc-sbi-condition` take `--split session|last`; a run holds one split, recorded in
+  `<run>/split.txt` (`paths.record_split`, `read_split`; runs before it read as `session`), and each result stamps
+  it. With `last` the pooled network's saved posterior is conditioned on the sessions before the last, so BE's and
+  SC's matrices in `sc-disrnn-score` are held out, and the single-session network is not run. `sc-noise-floor` has
+  `last` as a third split, scored one way (four sessions against one is not symmetric: the synthetic true model shows
+  where a correct model lands). `sc-disrnn-score --split last` reads the floor's `last` rows and stops on a fits run
+  of another split. `sc-disrnn-train --all-mice-only` trains the all-mice network alone (`Plan.all_mice_only`, in
+  `plan.json`), for split 2. `sc-smoke` runs conditioning and the tiny grid again with `--split last`, in a second
+  run (`check_split_two`). The cluster pull waits until no disRNN array runs: `inference/selection.py` and
+  `inference/grid_search.py` are imported by every disRNN training task.
 - **`sc-disrnn-choose --skip` (7 December 2026).** Three of the synthetic check's 2172 round-1 disRNNs could not be
   trained to the end: tasks 2190 and 2539 (one-mouse networks at 10⁻⁴ and 3 × 10⁻⁵) diverged with their first key and
   all three fresh ones, and task 3161 (the all-mice network at 10⁻⁵, fold 1) was unfinished after two 12 h limits, its

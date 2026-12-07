@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 from behav_utils.data import session_from_arrays
 from sound_categorisation.data.stimuli import sample_distribution
-from sound_categorisation.inference.selection import condition_sbi
+from sound_categorisation.inference.selection import condition_sbi, fold_sessions
 from sound_categorisation.inference.types import ModelType, get_default_param_configs
 from sound_categorisation.models.simulate import simulate_choices
 
@@ -99,6 +99,22 @@ class TestConditionMulti:
                             ModelType.BE, n_repeats=4, n_posterior_samples=10)
         assert res == []                                        # every rep skipped
 
+    def test_split_last_conditions_on_the_sessions_before_the_last(self):
+        sessions, be = _be_sessions(n=5)
+        seen = []
+
+        class Recording(_StubNet):
+            def condition(self, sessions, n_samples=50):
+                seen.append(tuple(s.session_idx for s in sessions))
+                return super().condition(sessions, n_samples)
+
+        res = condition_sbi(sessions, Recording(be, N=15), ModelType.BE, n_repeats=2, n_posterior_samples=10,
+                            seed=0, best_params=be, split='last')
+        assert len(res) == 2 and all(len(r['fold_errors']) == 1 for r in res)      # one fold
+        assert set(seen) == {(0, 1, 2, 3)}                                          # never the last session
+        (train, test), = fold_sessions(sessions, split='last')
+        assert [s.session_idx for s in train] == [0, 1, 2, 3] and [s.session_idx for s in test] == [4]
+
 
 # ── single-session path (net.N == 1) ─────────────────────────────────────────
 
@@ -152,3 +168,8 @@ class TestConditionGuards:
         with pytest.raises(ValueError):
             condition_sbi(sessions, _StubNet(be, N=15), ModelType.BE,
                           fit_target='bogus')
+
+    def test_single_session_network_has_no_split_2(self):
+        sessions, be = _be_sessions()
+        with pytest.raises(ValueError, match='no split'):
+            condition_sbi(sessions, _StubNet(be, N=1), ModelType.BE, split='last')

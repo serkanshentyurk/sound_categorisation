@@ -326,6 +326,45 @@ def model_id_dir(run: Path, method: str, fit_target: str, distribution: str, rep
     return d / rep if rep else d
 
 
+SPLIT_FILE = 'split.txt'
+
+
+def read_split(run: Path) -> str | None:
+    """The split of the sessions a model-identification run's fits use (``fold_utils.SPLITS``), from
+    ``<run>/split.txt``: 'session' for a run with grid search or SBI results and no record (all runs before
+    7 December 2026), None for a run with neither."""
+    path = Path(run) / SPLIT_FILE
+    if path.exists():
+        return path.read_text().strip()
+    if any((Path(run) / method).exists() for method in ('grid_search', 'sbi')):
+        return 'session'
+    return None
+
+
+def record_split(run: Path, split: str) -> None:
+    """Record ``split`` for a model-identification run before its first fit, or check it against the one the run
+    holds: a run holds one split. The record is linked into place whole, so an array's tasks starting together
+    read either none or all of it.
+
+    Raises:
+        ValueError: the run holds another split.
+    """
+    held = read_split(run)
+    if held is None:
+        path = Path(run) / SPLIT_FILE
+        tmp = path.with_name(f'{SPLIT_FILE}.{os.getpid()}.tmp')
+        tmp.write_text(split + '\n')
+        try:
+            os.link(tmp, path)
+            held = split
+        except FileExistsError:
+            held = read_split(run)
+        finally:
+            tmp.unlink()
+    if held != split:
+        raise ValueError(f'run {Path(run).name} holds the {held!r} split; give --split {held}, or use a new run')
+
+
 # =============================================================================
 # METADATA HELPERS
 # =============================================================================

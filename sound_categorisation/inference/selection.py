@@ -13,8 +13,9 @@ with grid_search); the cross-method consensus is ``analysis.consensus``.
 Two rep paths, chosen by the net's session count:
 
   multi-session (``net.N > 1``; the pooled / moments reps):
-      Block-level CV over sessions (first vs second half, the same split
-      grid_search uses). Condition on the train fold, simulate on the test fold,
+      Block-level CV over sessions (``fold_sessions``, the split grid_search uses:
+      ``session``, first vs second half, or ``last``, the last session against the
+      ones before it). Condition on the train fold, simulate on the test fold,
       score the held-out update-matrix (or conditional-psychometric) MSE.
       rep-axis = repeats (posterior resampling + simulation seed -> the spread
       the Wilcoxon consumes). ``best_params`` is the median of the one
@@ -32,7 +33,7 @@ Two rep paths, chosen by the net's session count:
       this rep leans on aggregation across sessions, by design.
 
 Reuses (no metric reimplemented):
-    utils.fold_utils.split_folds_by_block            block-level CV folds
+    inference.fold_utils.split_masks                 block-level CV folds of either split
     behav_utils.data.pool_arrays                     block-aware pooling
     behav_utils.data.session_from_arrays             half-session construction
     behav_utils.readouts.fit_update_matrix, matrix_error
@@ -45,7 +46,7 @@ import numpy as np
 from behav_utils.data import pool_arrays, session_from_arrays
 from behav_utils.readouts import fit_update_matrix, matrix_error
 
-from sound_categorisation.inference.fold_utils import split_folds_by_block
+from sound_categorisation.inference.fold_utils import split_masks
 from sound_categorisation.inference.grid_search import score_choices
 from sound_categorisation.inference.types import ModelType
 from sound_categorisation.models.simulate import simulate_choices
@@ -65,14 +66,15 @@ def _block_ids(sessions: List) -> np.ndarray:
     return np.repeat(np.arange(len(sizes)), sizes)
 
 
-def fold_sessions(sessions: List, n_folds: int = 2) -> List[Tuple[List, List]]:
+def fold_sessions(sessions: List, n_folds: int = 2, split: str = 'session') -> List[Tuple[List, List]]:
     """The block-level CV folds over ``sessions`` as ``(train, test)`` session lists: the split the
-    multi-session conditioning and the grid search score on (``split_folds_by_block``, one block per
-    session; with two folds, the first sessions against the last: 5 sessions -> first 3, last 2)."""
+    multi-session conditioning and the grid search score on (``fold_utils.split_masks``, one block per
+    session). ``'session'``: ``n_folds`` folds; with two, the first sessions against the last (5 sessions ->
+    first 3, last 2), then the other way round. ``'last'``: one fold, the sessions before the last against it."""
     block_ids = _block_ids(sessions)
     return [([sessions[int(b)] for b in np.unique(block_ids[train])],
              [sessions[int(b)] for b in np.unique(block_ids[test])])
-            for train, test in split_folds_by_block(block_ids, n_folds)]
+            for train, test in split_masks(block_ids, split, n_folds)]
 
 
 def session_halves(session, session_idx: int):
@@ -180,13 +182,13 @@ def condition_posterior(sessions: List, net, n_samples: int = 1000) -> Dict[str,
 # ── multi-session path (pooled / moments) ────────────────────────────────────
 
 def _condition_multi(sessions, net, model, fit_target, n_folds,
-                     n_repeats, n_posterior_samples, n_bins, seed, best=None):
+                     n_repeats, n_posterior_samples, n_bins, seed, best=None, split='session'):
     if len(sessions) < 2:
         raise ValueError(f'Need >= 2 sessions for CV, got {len(sessions)}')
 
     burn_in = getattr(net, 'burn_in', 1000)
     fold_data = []
-    for train_sessions, test_sessions in fold_sessions(sessions, n_folds):
+    for train_sessions, test_sessions in fold_sessions(sessions, n_folds, split):
         test_pooled = pool_arrays(test_sessions)
         emp = empirical_target(test_pooled, fit_target, n_bins)
         fold_data.append((train_sessions, test_pooled, emp))
@@ -214,7 +216,7 @@ def _condition_multi(sessions, net, model, fit_target, n_folds,
         if not np.isfinite(err):
             continue
         # fold_errors[k]: held-out error with the k-th contiguous group of sessions as the
-        # test half (split_folds_by_block order: 5 sessions -> first 3, then last 2)
+        # test half (split_folds_by_block order: 5 sessions -> first 3, then last 2; one fold for 'last')
         results.append({'rep': rep, 'test_error': err, 'best_params': best,
                         'fold_errors': fold_errs})
     return results
@@ -278,6 +280,7 @@ def condition_sbi(
     n_bins: int = 8,
     seed: int = 42,
     best_params: Dict[str, float] | None = None,
+    split: str = 'session',
 ) -> List[Dict[str, Any]]:
     """Produce one model's held-out MSE results for the BE-vs-SC comparison.
 
@@ -297,18 +300,26 @@ def condition_sbi(
             the caller passes ``condition_posterior(...)['point_estimate']`` so
             the saved posterior and the recovery value agree. Default: one
             extra all-session conditioning at ``n_posterior_samples``.
+        split: ``fold_sessions``' split of the sessions (multi-session path):
+            ``'session'`` or ``'last'``. The single-session path splits each
+            session in half and has no other split.
 
     Returns:
         List of ``{rep, test_error, best_params[, fold_errors | n_valid]}`` -- the ``results``
         argument for ``save_cv_result``. rep is the repeat index (multi) or the
         session index (single).
+
+    Raises:
+        ValueError: the single-session network with ``split`` other than ``'session'``.
     """
     if fit_target not in ('update_matrix', 'conditional_psych'):
         raise ValueError(f"Unknown fit_target {fit_target!r}")
     model = _as_model(model)
 
     if getattr(net, 'N', None) == 1:
+        if split != 'session':
+            raise ValueError(f'the single-session network splits each session in half: no split {split!r}')
         return _condition_single(sessions, net, model, fit_target,
                                  n_posterior_samples, n_bins, seed)
     return _condition_multi(sessions, net, model, fit_target, n_folds,
-                            n_repeats, n_posterior_samples, n_bins, seed, best=best_params)
+                            n_repeats, n_posterior_samples, n_bins, seed, best=best_params, split=split)

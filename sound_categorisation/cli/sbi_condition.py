@@ -39,6 +39,13 @@ Cluster (SLURM array, one (rep, model) per task; one phase per submit; the run i
     bash slurm/submit.sh sbi-condition --cohort opto1-cohort --distribution hard_a  --run-id $RUN
 
 --fast: FAST_N_REPEATS repeats to check the pipeline; run id suffixed _fast.
+
+--split: how each animal's sessions are split into training and test sessions for the pooled network
+(``selection.fold_sessions``): 'session' (the default, two folds) or 'last' (split 2: conditioned on the sessions
+before the last, scored on the last). With 'last' the saved posterior is conditioned on those training sessions, not
+on all of them, so a fit simulated on the last session (``sc-disrnn-score``) is held out; the single-session network
+splits each session in half and is not run. A run holds one split (<run>/split.txt, ``paths.record_split``), as
+the grid search's.
 """
 
 from __future__ import annotations
@@ -50,13 +57,15 @@ from sound_categorisation.data.cohort import select_animals
 from sound_categorisation.data.paths import (
     build_metadata,
     model_id_dir,
+    record_split,
     snpe_net_path,
     start_run,
     write_sessions_table,
 )
 from sound_categorisation.inference.amortised import AmortisedSBI
 from sound_categorisation.inference.cv_utils import save_cv_result
-from sound_categorisation.inference.selection import condition_posterior, condition_sbi
+from sound_categorisation.inference.fold_utils import SPLITS
+from sound_categorisation.inference.selection import condition_posterior, condition_sbi, fold_sessions
 from sound_categorisation.inference.tasks import CONDITION_GRID
 from sound_categorisation.settings import (
     BASE_SEED,
@@ -89,14 +98,16 @@ def condition_cohort(records, rep, model, distribution, out_dir, fit_target,
                      n_posterior_samples=SBI_N_POSTERIOR_SAMPLES,
                      n_posterior_samples_saved=SBI_N_POSTERIOR_SAMPLES_SAVED,
                      n_folds=GS_N_FOLDS, n_bins=GS_N_BINS, seed=BASE_SEED,
-                     metadata=None):
+                     metadata=None, split='session'):
     """Load the (rep, model, distribution) net and condition every animal; one pkl each.
 
     The network is the phase-matched specialist ``snpe_{rep}_{model}_{distribution}.pkl``.
     A per-animal failure (e.g. fewer than 2 sessions for the multi path) is
     warned and skipped, so one bad animal does not abort the cohort. An animal
     that yields no usable reps (all skipped) still writes an empty result, which
-    load_cv_results drops cleanly.
+    load_cv_results drops cleanly. With ``split`` 'last' the saved posterior is
+    conditioned on the training sessions only, and a single-session network is
+    skipped (it has no split 2).
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     net_path = snpe_net_path(rep, model, distribution)
@@ -104,12 +115,16 @@ def condition_cohort(records, rep, model, distribution, out_dir, fit_target,
         raise FileNotFoundError(
             f'No trained net at {net_path}; run train_sbi.py first.')
     net = AmortisedSBI.load(net_path)
+    if net.N == 1 and split != 'session':
+        print(f'[sbi] {rep}/{model}/{distribution}: the single-session network splits each session in half, '
+              f'so it has no split {split!r}: skipped')
+        return
 
     # Per-result metadata: stamp exactly which network produced each file, so a
     # result is self-identifying (rep + model + phase + the net's own stat vector).
     net_meta = dict(metadata or {})
     net_meta.update(
-        rep=rep, model=model, distribution=distribution,
+        rep=rep, model=model, distribution=distribution, split=split,
         network_file=net_path.name,
         network_stat_names=list(net.stat_names),
         network_mode=net.mode, network_N=net.N, network_T=net.T,
@@ -120,15 +135,16 @@ def condition_cohort(records, rep, model, distribution, out_dir, fit_target,
         # A single-session network is trained on one session: all of an animal's sessions pooled are
         # outside what it has seen, so it saves no all-session posterior. Its per-session estimates
         # are the best_params of its results.
-        posterior = (None if net.N == 1 else
-                     condition_posterior(record.sessions, net, n_samples=n_posterior_samples_saved))
-        best = posterior['point_estimate'] if posterior else None
         try:
+            fitted = record.sessions if split == 'session' else fold_sessions(record.sessions, split=split)[0][0]
+            posterior = (None if net.N == 1 else
+                         condition_posterior(fitted, net, n_samples=n_posterior_samples_saved))
+            best = posterior['point_estimate'] if posterior else None
             results = condition_sbi(
                 record.sessions, net, model, fit_target=fit_target,
                 n_folds=n_folds, n_repeats=n_repeats,
                 n_posterior_samples=n_posterior_samples,
-                n_bins=n_bins, seed=seed, best_params=best)
+                n_bins=n_bins, seed=seed, best_params=best, split=split)
         except ValueError as e:
             print(f'[sbi] {rep}/{model}/{distribution}: SKIP {record.animal_id} ({e})')
             continue
@@ -168,6 +184,9 @@ def main(argv=None):
     p.add_argument('--n-repeats', type=int, default=None,
                    help='Override repeats (multi-session path).')
     p.add_argument('--seed', type=int, default=BASE_SEED)
+    p.add_argument('--split', default='session', choices=list(SPLITS),
+                   help="the sessions' split into training and test (pooled network): 'session' (two folds) or "
+                        "'last' (the last session held out); one per run, as the grid search's")
     p.add_argument('--fast', action='store_true',
                    help=f'Use {FAST_N_REPEATS} repeats to check the pipeline; run id gets _fast.')
     p.add_argument('--count', action='store_true',
@@ -209,6 +228,10 @@ def main(argv=None):
           f'| jobs={jobs} | n_repeats={n_repeats}')
 
     run = start_run('model_identification', cohort_label, args.run_id, fast=args.fast)
+    try:
+        record_split(run, args.split)
+    except ValueError as e:
+        p.error(str(e))
     write_sessions_table(run, args.distribution, sessions_table)
     meta = build_metadata('run_sbi', vars(args), run_id=run.name)
     t0 = time.time()
@@ -216,7 +239,7 @@ def main(argv=None):
         out_dir = model_id_dir(run, 'sbi', args.fit_target, args.distribution, rep)
         condition_cohort(records, rep, model, args.distribution, out_dir,
                          args.fit_target, n_repeats=n_repeats, seed=args.seed,
-                         metadata=meta)
+                         metadata=meta, split=args.split)
     print(f'[sbi] done in {(time.time() - t0) / 60:.1f} min')
 
 

@@ -13,6 +13,8 @@ from sound_categorisation.data.paths import (
     mark_latest,
     model_id_dir,
     new_run_id,
+    read_split,
+    record_split,
     resolve_run,
     results_root,
     run_dir,
@@ -167,3 +169,19 @@ def test_normalise_site_reads_old_and_new_tables():
     mid = pd.DataFrame({'site': [np.nan, '', 'alm_bi', 'ppc']})
     assert normalise_site(mid)['site'].tolist() == ['ppc', 'ppc', 'alm_bi', 'ppc']
     assert normalise_site(pd.DataFrame({'x': [1]}))['site'].tolist() == ['ppc']
+
+
+def test_a_run_holds_one_split(tmp_path):
+    run = tmp_path / 'run'
+    run.mkdir()
+    assert read_split(run) is None
+    record_split(run, 'last')
+    record_split(run, 'last')                                                   # every stage gives the same
+    assert read_split(run) == 'last' and not list(run.glob('*.tmp'))
+    with pytest.raises(ValueError, match="holds the 'last' split"):
+        record_split(run, 'session')
+    old = tmp_path / 'old'
+    (old / 'grid_search').mkdir(parents=True)                                   # a run from before the record
+    assert read_split(old) == 'session'
+    with pytest.raises(ValueError, match="holds the 'session' split"):
+        record_split(old, 'last')

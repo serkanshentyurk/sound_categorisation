@@ -18,6 +18,11 @@ The splits are the ones the fits are scored on:
     session  the two-fold session split (``selection.fold_sessions``: the first three of five sessions against the
              last two), the pooled network's and the grid search's. Their error is the mean over the two folds;
              so is a score here.
+    last     split 2 (from 7 December 2026): the sessions before the last against the last, the pooled network's
+             and the grid search's with ``--split last``. One direction only, as the fits are scored: no history and
+             the true model are fitted on the sessions before the last and scored on the last. Four sessions
+             against one is not symmetric, so a correct model does not land at 1 times the floor here; where it
+             lands is the synthetic cohort's true model (``true_model_band(table, 'last')``).
     within   each session's first half of trials against its second half (``selection.session_halves``), the
              single-session network's; per session, then the mean over sessions, as its errors are averaged.
 
@@ -47,7 +52,7 @@ __all__ = ['animal_noise_floor', 'noise_floor_table', 'model_errors', 'floor_rat
            'SPLITS', 'FLOOR_COLUMNS', 'SESSION_COLUMNS']
 
 REPEATS = 16                 # simulations averaged per held-out half for no_history and true_model
-SPLITS = ('session', 'within')
+SPLITS = ('session', 'last', 'within')
 FLOOR_COLUMNS = ['animal', 'split', 'floor', 'no_history', 'true_model', 'true_model_name', 'n_parts',
                  'n_trials_a', 'n_trials_b', 'sessions_a', 'sessions_b']
 SESSION_COLUMNS = ['animal', 'rep', 'session_idx', 'n_trials_a', 'n_trials_b', 'floor', 'no_history', 'true_model']
@@ -78,13 +83,15 @@ def _no_history_prob(train, stimuli: np.ndarray) -> np.ndarray | None:
     return cumulative_gaussian(np.asarray(stimuli, float), p['mu'], p['sigma'], p['lapse_low'], p['lapse_high'])
 
 
-def _scores(a, b, *, fit_target: str, n_bins: int, repeats: int, seed: int, truth) -> Dict[str, float]:
+def _scores(a, b, *, fit_target: str, n_bins: int, repeats: int, seed: int, truth,
+            both: bool = True) -> Dict[str, float]:
     """``a``, ``b`` = (pooled, matrix) of the two halves. The floor, and the mean over both directions (fit on one
-    half, scored on the other) of the no-history reference and, with ``truth`` = (model, params), the true model,
-    each the mean error of ``repeats`` single simulations."""
+    half, scored on the other; with ``both`` False, fit on ``a`` and scored on ``b`` only) of the no-history
+    reference and, with ``truth`` = (model, params), the true model, each the mean error of ``repeats`` single
+    simulations."""
     out = {'floor': float(matrix_error(a[1], b[1])), 'no_history': np.nan, 'true_model': np.nan}
     nl, tm = [], []
-    for k, ((train, _), (test, held_out)) in enumerate(((a, b), (b, a))):
+    for k, ((train, _), (test, held_out)) in enumerate(((a, b), (b, a)) if both else ((a, b),)):
         rng = np.random.default_rng(seed + k)
         prob = _no_history_prob(train, test['stimuli'])
         errs = [] if prob is None else [
@@ -110,8 +117,9 @@ def animal_noise_floor(sessions: Sequence, *, animal: str = '', truth=None, spli
     ``truth`` = (model, params) adds the true model's score (synthetic animals).
 
     Returns ``(rows, session_rows)``: one row per split (``FLOOR_COLUMNS``; the within split is the mean over the
-    sessions whose halves give a floor, ``n_parts`` of them) and one per session for the within split (``SESSION_COLUMNS``, ``rep`` = the session's position, as
-    the single-session conditioning numbers its reps)."""
+    sessions whose halves give a floor, ``n_parts`` of them; on the session and last splits ``_a`` is the first part
+    and ``_b`` the second, the held-out last session on the last split) and one per session for the within split
+    (``SESSION_COLUMNS``, ``rep`` = the session's position, as the single-session conditioning numbers its reps)."""
     sessions = list(sessions)
     name = '' if truth is None else str(getattr(truth[0], 'value', truth[0])).upper()
     rows, session_rows = [], []
@@ -124,6 +132,14 @@ def animal_noise_floor(sessions: Sequence, *, animal: str = '', truth=None, spli
                      'n_trials_b': _n_responded(b[0]),
                      'sessions_a': ','.join(str(s.session_idx) for s in halves[0]),
                      'sessions_b': ','.join(str(s.session_idx) for s in halves[1])})
+    if 'last' in splits and len(sessions) >= 2:
+        (before, last), = fold_sessions(sessions, split='last')
+        a, b = _part(before, fit_target, n_bins), _part(last, fit_target, n_bins)
+        rows.append({'animal': animal, 'split': 'last', **_scores(a, b, seed=seed, both=False, **kw),
+                     'true_model_name': name, 'n_parts': 2, 'n_trials_a': _n_responded(a[0]),
+                     'n_trials_b': _n_responded(b[0]),
+                     'sessions_a': ','.join(str(s.session_idx) for s in before),
+                     'sessions_b': ','.join(str(s.session_idx) for s in last)})
     if 'within' in splits:
         for si, s in enumerate(sessions):
             halves = session_halves(s, si)

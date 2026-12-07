@@ -13,8 +13,11 @@ task that stopped part-way continues from its last checkpoint when run again; a 
 (NaN) is trained again from the checkpoint before it with a fresh random key (``disrnn/training.py``).
 
 Round 1 fixes the settings in ``plan.json`` (``--strengths``, ``--gru-sizes``, ``--copies``, ``--steps``, or the
-defaults in ``settings.DISRNN_*``; ``--fast`` the ``FAST_DISRNN_*`` ones and a run id ending in ``_fast``); every
-later call of the run must give the same, and round 2 reads them from there.
+defaults in ``settings.DISRNN_*``; ``--fast`` the ``FAST_DISRNN_*`` ones and a run id ending in ``_fast``;
+``--all-mice-only`` the all-mice network without the one-mouse ones, as on split 2); every later call of the run
+must give the same, and round 2 reads them from there.
+
+    sc-disrnn-train --cohort all-mice --split last --round choose --all-mice-only --jobs 8
 
 Needs the [disrnn] extra (the sound_cat_disrnn environment) to train; ``--print-array`` and ``--print-missing``
 do not import JAX. Each task runs on one CPU thread, so ``--jobs`` tasks fit ``--jobs`` cores.
@@ -50,6 +53,8 @@ def main(argv=None):
     p.add_argument('--gru-sizes', type=int, nargs='+', default=None, help='GRU hidden units')
     p.add_argument('--copies', type=int, default=None, help='trainings of each setting')
     p.add_argument('--steps', type=int, nargs='+', default=None, help='checkpoint steps, after the warm-up')
+    p.add_argument('--all-mice-only', action='store_true',
+                   help='round 1: train the all-mice network alone, not the one-mouse ones (kept in plan.json)')
     p.add_argument('--preset', default='model_id_uniform', help="sessions, as the BE/SC fits'")
     a = p.parse_args(argv)
     if (a.task_id is not None or a.print_array or a.print_missing) and not a.run_id:
@@ -77,7 +82,8 @@ def run(a):
     folds = load_folds(a.cohort, a.split, preset=a.preset)
     animal_ids = folds[0].train.animal_ids
     if a.round_name == 'choose':
-        plan = sweep.fix_plan(directory, sweep.make_plan(a.fast, a.strengths, a.gru_sizes, a.copies, a.steps))
+        plan = sweep.fix_plan(directory, sweep.make_plan(a.fast, a.strengths, a.gru_sizes, a.copies, a.steps,
+                                                         a.all_mice_only))
         grid = sweep.choose_grid(animal_ids, len(folds), plan)
         rows = None
     else:

@@ -10,7 +10,6 @@ from sound_categorisation.disrnn.data import (
     NO_TARGET,
     cohort_folds,
     session_arrays,
-    split_folds,
     trial_features,
 )
 from sound_categorisation.inference.selection import fold_sessions
@@ -93,12 +92,10 @@ def test_a_session_that_filtering_would_drop_raises():
 def test_splits_are_the_fits_splits():
     rng = np.random.default_rng(1)
     sessions = [_random_session(i, rng) for i in range(5)]
-    assert [[[sessions.index(s) for s in part] for part in fold] for fold in split_folds(sessions, 'session')] == \
-           [[[sessions.index(s) for s in part] for part in fold] for fold in fold_sessions(sessions)]
-    (train, test), = split_folds(sessions, 'last')
+    (train, test), = fold_sessions(sessions, split='last')                       # the one definition, in selection
     assert train == sessions[:4] and test == sessions[4:]
     with pytest.raises(ValueError, match='splits'):
-        split_folds(sessions, 'even_odd')
+        fold_sessions(sessions, split='even_odd')
 
 
 def _pairs(sequences):

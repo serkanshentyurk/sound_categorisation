@@ -36,10 +36,10 @@ import numpy as np
 from behav_utils.data import TrialArrays, filter_trials
 
 from sound_categorisation.data.cohort import select_animals
+from sound_categorisation.inference.fold_utils import SPLITS
 from sound_categorisation.inference.selection import fold_sessions
 
 FEATURES = ('stimulus', 'prev_stimulus', 'prev_choice', 'prev_outcome')
-SPLITS = ('session', 'last')
 NO_TARGET = -1
 SETS = ('choose', 'held_back', 'train', 'test')
 
@@ -159,20 +159,9 @@ class Fold:
     test: Sequences
 
 
-def split_folds(sessions: Sequence, split: str) -> List[Tuple[list, list]]:
-    """``(train, test)`` session lists for one animal's sessions. ``'session'`` is the two-fold split of the BE/SC
-    fits (``selection.fold_sessions``: the first sessions against the last, then the other way round); ``'last'``
-    holds out the last session."""
-    sessions = list(sessions)
-    if split == 'session':
-        return fold_sessions(sessions)
-    if split == 'last':
-        return [(sessions[:-1], sessions[-1:])]
-    raise ValueError(f'unknown split {split!r}; splits: {list(SPLITS)}')
-
-
 def cohort_folds(records: Sequence, split: str) -> List[Fold]:
-    """Every fold of ``split`` for ``records`` (``AnimalRecord``s, as ``select_animals`` returns them), each with
+    """Every fold of ``split`` (``fold_utils.SPLITS``, as the BE/SC fits split each animal's sessions:
+    ``selection.fold_sessions``) for ``records`` (``AnimalRecord``s, as ``select_animals`` returns them), each with
     every animal in its four sets.
 
     Raises:
@@ -184,7 +173,7 @@ def cohort_folds(records: Sequence, split: str) -> List[Fold]:
         arrays = session_arrays(record.sessions)
         features = {id(s): (i, trial_features(a), np.asarray(a.category, dtype=float))
                     for i, (s, a) in enumerate(zip(record.sessions, arrays))}
-        for f, (train, test) in enumerate(split_folds(record.sessions, split)):
+        for f, (train, test) in enumerate(fold_sessions(list(record.sessions), split=split)):
             if len(train) < 2:
                 raise ValueError(f'{record.animal_id}: fold {f} of split {split!r} has {len(train)} training '
                                  f'session(s); holding one back needs at least two')

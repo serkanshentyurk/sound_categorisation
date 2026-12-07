@@ -1,15 +1,20 @@
 """
 Block-Level CV Fold Splitting
 
-Shared by analysis/grid_search.py and inference/comparison.py.
-Splits trial-level data into folds by session (block), preserving
-sequential structure within each fold.
+Splits one animal's trials into training and test trials by session (block), preserving the sequential
+structure within each fold. ``split_masks`` is the one definition of the thesis's two splits (``SPLITS``), used by
+the grid search, the SBI conditioning (``selection.fold_sessions``), the noise floor and the networks
+(``disrnn.data``):
+
+    session  the two-fold session split (``split_folds_by_block``): the first sessions against the last, then the
+             other way round
+    last     every session but the last against the last (split 2, from 7 December 2026: the fits on the sessions
+             before it, the last held out)
 
 Usage:
-    from sound_categorisation.inference.fold_utils import split_folds_by_block
+    from sound_categorisation.inference.fold_utils import split_masks
 
-    folds = split_folds_by_block(block_ids, n_folds=2)
-    for train_mask, test_mask in folds:
+    for train_mask, test_mask in split_masks(block_ids, 'session'):
         train_stim = stimuli[train_mask]
         test_stim = stimuli[test_mask]
 """
@@ -17,6 +22,8 @@ Usage:
 from typing import List, Tuple
 
 import numpy as np
+
+SPLITS = ('session', 'last')
 
 
 def merge_smallest_adjacent(
@@ -105,3 +112,24 @@ def split_folds_by_block(
         folds.append((train_mask, test_mask))
 
     return folds
+
+
+def split_masks(block_ids: np.ndarray, split: str = 'session',
+                n_folds: int = 2) -> List[Tuple[np.ndarray, np.ndarray]]:
+    """``(train_mask, test_mask)`` per fold of ``split`` (``SPLITS``): 'session', ``split_folds_by_block``'s
+    ``n_folds`` folds; 'last', one fold, the last block (the highest id, as ``split_folds_by_block`` orders them)
+    against the others.
+
+    Raises:
+        ValueError: an unknown split, or fewer than 2 blocks.
+    """
+    if split == 'session':
+        return split_folds_by_block(block_ids, n_folds)
+    if split != 'last':
+        raise ValueError(f'unknown split {split!r}; splits: {list(SPLITS)}')
+    blocks = np.asarray(block_ids)
+    unique_blocks = np.unique(blocks)
+    if len(unique_blocks) < 2:
+        raise ValueError(f"Need at least 2 blocks for CV, got {len(unique_blocks)}")
+    test_mask = blocks == unique_blocks[-1]
+    return [(~test_mask, test_mask)]

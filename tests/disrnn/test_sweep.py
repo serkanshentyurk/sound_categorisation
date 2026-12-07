@@ -37,6 +37,26 @@ def cohort(tmp_path, monkeypatch):
     return tmp_path / 'results' / 'disrnn' / COHORT / RUN / 'last'
 
 
+
+def test_all_mice_only(cohort, capsys):
+    """Split 2's sweep: the all-mice network alone, through both rounds, the scoring and the latents."""
+    plan = sweep.make_plan(fast=True, all_mice_only=True)
+    disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--all-mice-only', '--print-array'])
+    n_tasks = 1 * 1 * len(plan.settings) * plan.copies                  # one fold x all x settings x copies
+    assert capsys.readouterr().out.strip().splitlines()[-1] == f'0-{n_tasks - 1}'
+    disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--all-mice-only', '--jobs', '3'])
+    assert sweep.read_plan(cohort) == plan
+    with pytest.raises(ValueError, match='another plan'):                # the one-mouse networks too: another plan
+        disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--print-array'])
+    disrnn_choose.main(ARGS)
+    chosen = pd.read_csv(cohort / 'chosen.csv')
+    assert set(chosen['network']) == {sweep.ALL} and set(chosen['rule']) == {'own'}
+    disrnn_train.main(ARGS + ['--round', 'score', '--jobs', '2'])
+    disrnn_score.main(ARGS + ['--plays', '2'])
+    assert set(pd.read_csv(cohort / 'summary.csv')['model']) == {'disrnn all', 'gru all', 'no history'}
+    disrnn_latents.main(ARGS)
+    assert set(pd.read_csv(cohort / 'latents' / 'latents.csv')['network']) == {sweep.ALL}
+
 def test_sweep_end_to_end(cohort, capsys):
     plan = sweep.make_plan(fast=True)
     disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--print-array'])

@@ -15,6 +15,7 @@ run uses:
     sc-sbi-check            the networks against the current settings and code
     sc-consensus            the votes, and the reported single-session errors
     sc-validation-tables
+    split 2                 sc-sbi-condition and sc-grid-search with --split last, in a second run
 
 After each stage it checks what the stage wrote: that the networks carry the prior in use, their
 session and trial ranges and their accuracy rule, and have their training sets beside them; that posteriors are in the parameters' own units
@@ -234,6 +235,27 @@ def check_tables(check, run: Path, n_animals: int) -> None:
     check(set(recovery['rep']) == {'pooled', 'single'}, f'recovery.csv reps: {set(recovery["rep"])}')
 
 
+def check_split_two(check, run: Path, n_animals: int) -> None:
+    """Split 2 (``--split last``): the run records it; every pooled result and grid-search result scores one fold
+    and stamps the split; the single-session network wrote nothing."""
+    from sound_categorisation.data.paths import model_id_dir, read_split
+    from sound_categorisation.settings import MODEL_TYPES
+
+    check(read_split(run) == 'last', f'split 2: the run records {read_split(run)!r}')
+    for method, rep in (('sbi', 'pooled'), ('grid_search', None)):
+        files = sorted(model_id_dir(run, method, 'update_matrix', DISTRIBUTION, rep).glob('*.pkl'))
+        check(len(files) == n_animals * len(MODEL_TYPES), f'split 2, {method}: {len(files)} result files')
+        for path in files:
+            with open(path, 'rb') as f:
+                result = pickle.load(f)
+            meta = result['metadata']
+            check(meta.get('split', meta.get('args', {}).get('split')) == 'last', f'{path.name}: split not stamped')
+            folds = [len(r.get('fold_errors') or []) for r in result['results']]
+            check(len(folds) > 0 and set(folds) == {1}, f'{method}/{path.name}: folds per result {folds}')
+    single = model_id_dir(run, 'sbi', 'update_matrix', DISTRIBUTION, 'single')
+    check(not list(single.glob('*.pkl')), 'split 2: the single-session network wrote results')
+
+
 def run(directory, n_simulations: int = 500, n_per_model: int = 2, sbc_draws: int = 4,
         fingerprint_draws: int = 200) -> Path:
     """The smoke run under ``directory``; returns the run directory. Raises ``SmokeFailure`` at the
@@ -298,6 +320,14 @@ def run(directory, n_simulations: int = 500, n_per_model: int = 2, sbc_draws: in
         consensus.main(['--cohort', COHORT, '--distribution', DISTRIBUTION, '--run-id', run_dir.name])
         validation_tables.main(['--cohort', COHORT, '--distribution', DISTRIBUTION, '--run-id', run_dir.name])
         check_tables(check, run_dir, n_animals)
+        _done(t0)
+
+        t0 = _stage('split 2: sc-sbi-condition and sc-grid-search --fast --split last, in a second run')
+        two = start_run('model_identification', COHORT, fast=True, label='split2')
+        last = ['--cohort', COHORT, '--distribution', DISTRIBUTION, '--run-id', two.name, '--split', 'last']
+        sbi_condition.main([*last, '--fast'])
+        grid_search.main([*last, '--fit-target', 'update_matrix', '--fast', '--n-jobs', '-1'])
+        check_split_two(check, two, n_animals)
         _done(t0)
     finally:
         for key, value in before.items():

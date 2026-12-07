@@ -43,7 +43,7 @@ from behav_utils.readouts import fit_update_matrix, matrix_error
 from behav_utils.tasks import Outcome, TwoAFC
 from joblib import Parallel, delayed
 
-from sound_categorisation.inference.fold_utils import split_folds_by_block
+from sound_categorisation.inference.fold_utils import split_masks
 from sound_categorisation.settings import SBI_PRIOR
 
 if TYPE_CHECKING:
@@ -417,12 +417,13 @@ def compute_grid_search_cv(
     n_bins: int = 8,
     n_jobs: int = -1,
     fit_target: str = 'update_matrix',
+    split: str = 'session',
 ) -> Dict[str, Any]:
     """
     Full grid-search cross-validation for one model, one seed.
 
     Protocol:
-        1. Pool sessions, split into k folds by block
+        1. Pool sessions, split into folds by block (``fold_utils.split_masks``)
         2. For each fold: grid search on train → evaluate on test
         3. Return avg test error and best params
 
@@ -438,6 +439,8 @@ def compute_grid_search_cv(
         fit_target: 'update_matrix' or 'conditional_psych'.
                     Determines which matrix is used as the fitting target
                     and the test-fold error metric.
+        split: 'session' (``n_folds`` folds of contiguous sessions) or 'last'
+               (one fold: the last session held out, the fit on the ones before it).
 
     Returns:
         {
@@ -448,6 +451,7 @@ def compute_grid_search_cv(
             'model': model_type,
             'seed': seed,
             'fit_target': str,
+            'split': str,
         }
     """
 
@@ -470,7 +474,7 @@ def compute_grid_search_cv(
     correct = data['correct']
     task = data.get('task')
 
-    folds = split_folds_by_block(blocks, n_folds)
+    folds = split_masks(blocks, split, n_folds)
 
     test_errors = []
     fold_params = []
@@ -531,4 +535,5 @@ def compute_grid_search_cv(
         'model': model_type,
         'seed': seed,
         'fit_target': fit_target,
+        'split': split,
     }

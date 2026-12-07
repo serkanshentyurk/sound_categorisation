@@ -98,3 +98,13 @@ class TestComputeGridSearchCV:
         assert isinstance(result, dict)
         assert {'best_params', 'avg_test_error', 'test_errors', 'model'} <= set(result)
         assert len(result['test_errors']) == 2
+
+    def test_split_last_fits_once(self, synthetic_animal):
+        """Split 2: one fold, fitted on the sessions before the last and scored on the last."""
+        from sound_categorisation.inference.grid_search import FAST_GRID, compute_grid_search_cv
+
+        clean = [s for s in synthetic_animal.sessions if s.session_type != 'masking'][:4]
+        result = compute_grid_search_cv(clean, model_type='BE', grid=FAST_GRID['BE'], fit_target='update_matrix',
+                                        split='last')
+        assert len(result['test_errors']) == 1 and result['split'] == 'last'
+        assert result['avg_test_error'] == result['test_errors'][0]

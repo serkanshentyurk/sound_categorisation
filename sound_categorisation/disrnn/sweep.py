@@ -1,8 +1,8 @@
 """The disRNN and GRU sweep of thesis analysis 5: which networks are trained, on which sessions, and where the
 results go. It joins the data (``data``, from behav_utils) to the networks and the training (plain arrays).
 
-Round ``choose``: for each fold, network (each mouse, or ``all`` mice), setting (each bottleneck strength, each GRU
-size) and copy, one network is trained on the training sessions without each mouse's latest one (``Fold.choose``)
+Round ``choose``: for each fold, network (each mouse, and ``all`` mice; ``all`` alone with ``Plan.all_mice_only``),
+setting (each bottleneck strength, each GRU size) and copy, one network is trained on the training sessions without each mouse's latest one (``Fold.choose``)
 and scored on that held-back session (``Fold.held_back``) at each step of the schedule. ``choose.choose`` reads the
 scores into ``chosen.csv``. Round ``score``: each chosen setting, trained on all the training sessions
 (``Fold.train``) up to its chosen step, in every copy. The test sessions are touched by neither round.
@@ -56,7 +56,9 @@ SCORE_COLUMNS = ('fold', 'network', 'kind', 'value', 'step')
 
 @dataclass(frozen=True)
 class Plan:
-    """The settings of a sweep: the disRNN strengths, the GRU sizes, the copies of each, and the schedule."""
+    """The settings of a sweep: the disRNN strengths, the GRU sizes, the copies of each, the schedule, and whether
+    only the all-mice network is trained (``all_mice_only``: on split 2, from 7 December 2026, since the one-mouse
+    networks overfit on split 1)."""
 
     strengths: tuple
     gru_sizes: tuple
@@ -64,6 +66,7 @@ class Plan:
     steps: tuple
     warmup: int
     learning_rate: float
+    all_mice_only: bool = False
 
     @property
     def settings(self) -> tuple:
@@ -80,7 +83,8 @@ class Plan:
         return Schedule(steps, self.warmup, self.learning_rate)
 
 
-def make_plan(fast: bool = False, strengths=None, gru_sizes=None, copies=None, steps=None) -> Plan:
+def make_plan(fast: bool = False, strengths=None, gru_sizes=None, copies=None, steps=None,
+              all_mice_only: bool = False) -> Plan:
     """The settings' defaults (``settings.DISRNN_*``, or ``FAST_DISRNN_*``), with any given value instead."""
     return Plan(
         strengths=tuple(float(s) for s in (strengths or (FAST_DISRNN_STRENGTHS if fast else DISRNN_STRENGTHS))),
@@ -88,7 +92,7 @@ def make_plan(fast: bool = False, strengths=None, gru_sizes=None, copies=None, s
         copies=int(copies or (FAST_DISRNN_COPIES if fast else DISRNN_COPIES)),
         steps=tuple(int(s) for s in (steps or (FAST_DISRNN_STEPS if fast else DISRNN_STEPS))),
         warmup=FAST_DISRNN_WARMUP_STEPS if fast else DISRNN_WARMUP_STEPS,
-        learning_rate=DISRNN_LEARNING_RATE)
+        learning_rate=DISRNN_LEARNING_RATE, all_mice_only=bool(all_mice_only))
 
 
 def split_dir(run: Path, split: str) -> Path:
@@ -118,12 +122,15 @@ def read_plan(directory: Path) -> Plan:
         raise FileNotFoundError(f'no {path}: round 1 (sc-disrnn-train --round choose) fixes the plan')
     raw = json.loads(path.read_text())
     return Plan(strengths=tuple(raw['strengths']), gru_sizes=tuple(raw['gru_sizes']), copies=int(raw['copies']),
-                steps=tuple(raw['steps']), warmup=int(raw['warmup']), learning_rate=float(raw['learning_rate']))
+                steps=tuple(raw['steps']), warmup=int(raw['warmup']), learning_rate=float(raw['learning_rate']),
+                all_mice_only=bool(raw.get('all_mice_only', False)))    # plans before 7 December 2026: every mouse
 
 
 def choose_grid(animal_ids, n_folds: int, plan: Plan) -> TaskGrid:
-    """Round 1: fold x network (each mouse, then ``all``) x setting x copy, the last fastest."""
-    return TaskGrid.of(fold=tuple(range(n_folds)), network=tuple(animal_ids) + (ALL,), setting=plan.settings,
+    """Round 1: fold x network (each mouse, then ``all``; ``all`` alone with ``plan.all_mice_only``) x setting x
+    copy, the last fastest."""
+    networks = (ALL,) if plan.all_mice_only else tuple(animal_ids) + (ALL,)
+    return TaskGrid.of(fold=tuple(range(n_folds)), network=networks, setting=plan.settings,
                        copy=tuple(range(plan.copies)))
 
 
