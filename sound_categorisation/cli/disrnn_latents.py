@@ -6,7 +6,8 @@ timescales, choice rules and choice weights, mouse by mouse.
     sc-disrnn-latents --cohort all-mice --split session --run-id ID --jobs 4
 
 Reads round 1 (every disRNN at the end of training, where ``sc-disrnn-choose`` takes it: the parameters round 1
-keeps from 3 December 2026) and round 2 (the scored networks); the GRUs are not read. Writes ``<split>/latents/``:
+keeps from 3 December 2026; without the tasks ``sc-disrnn-choose --skip`` left out) and round 2 (the scored
+networks); the GRUs are not read. Writes ``<split>/latents/``:
 
     bottlenecks.csv     every bottleneck's sigma, each round-1 and round-2 disRNN
     latents.csv         per latent of those networks: sigma, open, signature; ``counted`` for round 2
@@ -78,7 +79,8 @@ def run(a):
     chosen = pd.read_csv(directory / 'chosen.csv')
     folds = load_folds(a.cohort, a.split, preset=a.preset)
     animal_ids = folds[0].train.animal_ids
-    curves = choose.read_round(directory, animal_ids, len(folds), plan)
+    skip = set(choose.read_skipped(directory))
+    curves = choose.read_round(directory, animal_ids, len(folds), plan, skip=skip)
     grid = sweep.score_grid(sweep.score_rows(chosen), plan)
     absent = sweep.missing(directory, 'score', grid)
     if absent:
@@ -89,7 +91,7 @@ def run(a):
     bottlenecks, tables = [], []
     for task_id, task in sweep.choose_grid(animal_ids, len(folds), plan).all():
         kind, value = task['setting']
-        if kind != 'disrnn':
+        if kind != 'disrnn' or task_id in skip:
             continue
         step = plan.steps[choose.chosen_step(kind, curves[(task['fold'], task['network'], kind, value)])]
         try:
@@ -119,8 +121,9 @@ def run(a):
         jobs.append((task_id, params, labels, inputs, list(animals), table))
     second = pd.concat(scored, ignore_index=True)
     second['counted'] = latents.count_latents(second, held)
+    left_out = f' ({len(skip)} round-1 tasks left out, as sc-disrnn-choose did: {sorted(skip)})' if skip else ''
     print(f'disrnn/{a.cohort}/{run_path.name}/{a.split}: {len(first)} round-1 and {len(second)} round-2 latents '
-          f'read; the open latents of {len(jobs)} scored networks run, {a.jobs} at a time')
+          f'read{left_out}; the open latents of {len(jobs)} scored networks run, {a.jobs} at a time')
     if a.jobs == 1:
         results = [_read(*job) for job in jobs]
     else:

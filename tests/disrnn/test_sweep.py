@@ -70,13 +70,21 @@ def test_sweep_end_to_end(cohort, capsys):
     assert not (runs / 'not-a-run').exists() and (runs / 'latest.txt').read_text().strip() == RUN
     with pytest.raises(FileNotFoundError, match='1 of'):
         disrnn_choose.main(ARGS)
+    with pytest.raises(ValueError, match='every copy'):                    # the fast plan has one copy per setting
+        disrnn_choose.main(ARGS + ['--skip', '4'])
+    with pytest.raises(ValueError, match='have their output'):
+        disrnn_choose.main(ARGS + ['--skip', '5'])
+    assert not (cohort / choose.SKIPPED).exists()                         # saved only once round 1 reads
     disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--task-id', '4'])
     with pytest.raises(ValueError, match='another plan'):
         disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--strengths', '0.5', '--print-array'])
 
     capsys.readouterr()
     disrnn_choose.main(ARGS)
-    assert f'networks trained again after diverging: 0 of {n_tasks}' in capsys.readouterr().out
+    printed = capsys.readouterr().out
+    assert f'networks trained again after diverging: 0 of {n_tasks}' in printed
+    assert f'left out (could not be trained to the end): 0 of {n_tasks}' in printed
+    assert choose.read_skipped(cohort) == ()
     assert sweep.retried(cohort, 'choose') == {}
     chosen = pd.read_csv(cohort / 'chosen.csv')
     assert list(chosen.columns) == list(choose.CHOSEN_COLUMNS)
@@ -137,6 +145,13 @@ def test_sweep_end_to_end(cohort, capsys):
     edges = pd.read_csv(out / 'edges.csv')
     assert set(edges['task']) == set(scored['task']) and ('stimulus', 'choice') in set(zip(edges.source, edges.target))
     assert set(pd.read_csv(out / 'held.csv')['network']) == {'BE00', 'SC00', sweep.ALL}
+
+    sweep.task_path(cohort, 'choose', 4).rename(cohort / 'task4.npz')    # left out by sc-disrnn-choose --skip 4:
+    choose.write_skipped(cohort, (4,))                                     # sc-disrnn-latents reads the same list
+    with pytest.raises(ValueError, match='every copy'):
+        disrnn_latents.main(ARGS)
+    (cohort / 'task4.npz').rename(sweep.task_path(cohort, 'choose', 4))
+    choose.write_skipped(cohort, ())
 
     records, _ = select_animals(COHORT)                                # the synthetic check: latents against truth
     folds = load_folds(COHORT, 'last')

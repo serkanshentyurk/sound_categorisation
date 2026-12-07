@@ -18,10 +18,18 @@ log-likelihood per trial there (``held_back``), the best setting's value and mea
 ``best_held_back``), the standard error used (``se``) and the number of held-back trials (``n_trials``).
 ``curves.csv`` (``curve_table``), for the figures: every round-1 task's mean held-back log-likelihood per trial at
 each step.
+
+A round-1 network that could not be trained to the end leaves no output: one that diverged in every attempt (its
+first key and ``training.RETRIES`` fresh ones), or one still unfinished after two 12 h time limits.
+``sc-disrnn-choose --skip`` leaves it out, and its setting is averaged over the other copies (agreed 7 December 2026:
+on the synthetic check, 2 of its 2172 round-1 disRNNs diverged and 1 was unfinished). The list is saved in the split
+directory as ``skipped.json`` (``write_skipped``, ``read_skipped``), so ``sc-disrnn-latents`` leaves out the same
+tasks.
 """
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from pathlib import Path
 
@@ -36,39 +44,78 @@ CHOSEN_COLUMNS = ('fold', 'network', 'kind', 'rule', 'value', 'step', 'held_back
                   'se', 'n_trials')
 
 
-def read_round(directory: Path, animal_ids, n_folds: int, plan: Plan) -> dict:
+SKIPPED = 'skipped.json'
+
+
+def write_skipped(directory: Path, tasks) -> Path:
+    """Save the round-1 tasks ``sc-disrnn-choose`` left out (``--skip``; an empty list when none) as ``SKIPPED``."""
+    path = Path(directory) / SKIPPED
+    path.write_text(json.dumps(sorted(int(t) for t in tasks)) + '\n')
+    return path
+
+
+def read_skipped(directory: Path) -> tuple:
+    """The round-1 tasks the last ``sc-disrnn-choose`` left out; none if it saved no list (before 7 December 2026)."""
+    path = Path(directory) / SKIPPED
+    return tuple(json.loads(path.read_text())) if path.exists() else ()
+
+
+def _check_skip(directory: Path, grid, skip) -> set:
+    skip = {int(t) for t in skip}
+    outside = sorted(t for t in skip if not 0 <= t < grid.n)
+    if outside:
+        raise ValueError(f'tasks {outside} are not round-1 tasks (0-{grid.n - 1})')
+    done = sorted(t for t in skip if task_path(directory, 'choose', t).exists())
+    if done:
+        raise ValueError(f'round-1 tasks {done} have their output, so they are not left out: choose again without them')
+    return skip
+
+
+def read_round(directory: Path, animal_ids, n_folds: int, plan: Plan, skip=()) -> dict:
     """Round 1's held-back log-likelihoods, averaged over the copies: ``{(fold, network, kind, value): (steps,
-    trials) array}``, with the steps as ``plan.steps``.
+    trials) array}``, with the steps as ``plan.steps``. The tasks in ``skip`` (networks that could not be trained to
+    the end) are left out: their settings are averaged over the other copies.
 
     Raises:
-        FileNotFoundError: a task has no output; the message gives the ids to resubmit.
-        ValueError: the copies of one setting were scored on different held-back trials.
+        FileNotFoundError: a task not in ``skip`` has no output; the message gives the ids to resubmit.
+        ValueError: a task in ``skip`` is not a round-1 task, or has its output; every copy of a setting is in
+            ``skip``; the copies of one setting were scored on different held-back trials.
     """
     grid = choose_grid(animal_ids, n_folds, plan)
-    absent = missing(directory, 'choose', grid)
+    skip = _check_skip(directory, grid, skip)
+    absent = [i for i in missing(directory, 'choose', grid) if i not in skip]
     if absent:
         raise FileNotFoundError(f'{len(absent)} of {grid.n} round-1 tasks have no output yet (first: {absent[:10]}); '
-                                f'resubmit them (slurm/submit.sh disrnn-train ... --missing) before choosing')
+                                f'resubmit them (slurm/submit.sh disrnn-train ... --missing) before choosing, or leave '
+                                f'out those that diverged in every attempt (sc-disrnn-choose --skip)')
     copies = defaultdict(list)
     for i, task in grid.all():
+        kind, value = task['setting']
+        arrays = copies[(task['fold'], task['network'], kind, value)]
+        if i in skip:
+            continue
         with np.load(task_path(directory, 'choose', i)) as f:
             if tuple(f['steps']) != tuple(plan.steps):
                 raise ValueError(f'task {i} was trained with steps {tuple(f["steps"])}, the plan has {plan.steps}')
-            kind, value = task['setting']
-            copies[(task['fold'], task['network'], kind, value)].append(np.asarray(f['held_back'], dtype=float))
+            arrays.append(np.asarray(f['held_back'], dtype=float))
     curves = {}
     for key, arrays in copies.items():
+        if not arrays:
+            raise ValueError(f'{key}: every copy is left out')
         if len({a.shape for a in arrays}) != 1:
             raise ValueError(f'{key}: the copies were scored on different held-back trials')
         curves[key] = np.mean(arrays, axis=0)
     return curves
 
 
-def curve_table(directory: Path, animal_ids, n_folds: int, plan: Plan) -> pd.DataFrame:
-    """Every round-1 task at each step (``CURVE_COLUMNS``): the mean held-back log-likelihood per trial and the
-    number of held-back trials. ``read_round`` checks the tasks first."""
+def curve_table(directory: Path, animal_ids, n_folds: int, plan: Plan, skip=()) -> pd.DataFrame:
+    """Every round-1 task at each step (``CURVE_COLUMNS``) but those in ``skip``: the mean held-back
+    log-likelihood per trial and the number of held-back trials. ``read_round`` checks the tasks first."""
+    skip = {int(t) for t in skip}
     rows = []
     for i, task in choose_grid(animal_ids, n_folds, plan).all():
+        if i in skip:
+            continue
         with np.load(task_path(directory, 'choose', i)) as f:
             held_back = np.asarray(f['held_back'], dtype=float)
         kind, value = task['setting']

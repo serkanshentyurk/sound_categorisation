@@ -3,6 +3,14 @@
 
 ## Unreleased
 
+- **`sc-disrnn-choose --skip` (7 December 2026).** Three of the synthetic check's 2172 round-1 disRNNs could not be
+  trained to the end: tasks 2190 and 2539 (one-mouse networks at 10⁻⁴ and 3 × 10⁻⁵) diverged with their first key and
+  all three fresh ones, and task 3161 (the all-mice network at 10⁻⁵, fold 1) was unfinished after two 12 h limits, its
+  last stretch of 5 × 10⁴ steps alone taking longer. Such a task is now left out by name, and its setting averaged
+  over its other copies (`choose.read_round(..., skip=)`, `curve_table(..., skip=)`); the list is saved as
+  `skipped.json` (`write_skipped`, `read_skipped`), printed, and read by `sc-disrnn-latents`. A task listed that has
+  its output, or a setting with every copy listed, is an error. In round 2 nothing is left out: docs/runs.md gives the
+  `sbatch` line for a long limit.
 - **disRNNs read at the end of training; latents from the all-mice network (6 December 2026).** The synthetic
   check's round 1: 873 of 2172 disRNN settings peaked in held-back likelihood at the first checkpoint (1,000 steps)
   and 93 % before 10⁵, before the penalty had closed their bottlenecks; the paper trains to a fixed length and

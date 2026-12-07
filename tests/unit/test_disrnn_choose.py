@@ -86,3 +86,29 @@ def test_read_round_needs_every_task_and_averages_the_copies(tmp_path):
     curves = choose.read_round(tmp_path, animals, 1, PLAN)
     assert len(curves) == 3 * len(PLAN.settings)
     np.testing.assert_allclose(curves[(0, 'M1', 'disrnn', 1e-4)], -0.55)
+
+
+def test_read_round_leaves_out_the_skipped_tasks(tmp_path):
+    animals = ('M1', 'M2')
+    grid = sweep.choose_grid(animals, 1, PLAN)
+    (tmp_path / 'choose').mkdir()
+    for i, task in grid.all():
+        if i != 0:                                                  # task 0: M1, 1e-4, copy 0, diverged
+            held = np.full((3, 50), -0.5 - 0.1 * task['copy'])
+            np.savez(sweep.task_path(tmp_path, 'choose', i), steps=np.asarray(PLAN.steps), held_back=held)
+    curves = choose.read_round(tmp_path, animals, 1, PLAN, skip=(0,))
+    np.testing.assert_allclose(curves[(0, 'M1', 'disrnn', 1e-4)], -0.6)      # copy 1 alone
+    np.testing.assert_allclose(curves[(0, 'M2', 'disrnn', 1e-4)], -0.55)
+    assert len(choose.curve_table(tmp_path, animals, 1, PLAN, skip=(0,))) == (grid.n - 1) * len(PLAN.steps)
+    with pytest.raises(ValueError, match='have their output'):
+        choose.read_round(tmp_path, animals, 1, PLAN, skip=(0, 1))
+    with pytest.raises(ValueError, match='not round-1 tasks'):
+        choose.read_round(tmp_path, animals, 1, PLAN, skip=(grid.n,))
+    sweep.task_path(tmp_path, 'choose', 1).unlink()
+    with pytest.raises(ValueError, match='every copy'):
+        choose.read_round(tmp_path, animals, 1, PLAN, skip=(0, 1))
+    with pytest.raises(FileNotFoundError, match='--skip'):
+        choose.read_round(tmp_path, animals, 1, PLAN, skip=(0,))
+    assert choose.read_skipped(tmp_path) == ()
+    choose.write_skipped(tmp_path, (1, 0))
+    assert choose.read_skipped(tmp_path) == (0, 1)
