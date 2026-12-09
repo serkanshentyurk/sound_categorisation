@@ -1,5 +1,6 @@
-"""Reading the trained disRNNs of thesis analysis 5 (step 6): which latents are open, what feeds them, which hold
-across copies and strengths, and, for those, how they update, how fast, and how they move the choice.
+"""Reading the trained disRNNs of thesis analysis 5 (step 6) as Miller et al. (2023, NeurIPS) read theirs: which
+latents are open and what feeds them (the bottlenecks' sigmas), and for the open latents how they update, how fast and
+how they move the choice, mouse by mouse.
 
 Tables from the parameters (numpy and pandas, no JAX):
 
@@ -9,27 +10,32 @@ Tables from the parameters (numpy and pandas, no JAX):
                                     all-mice network ``subject`` (the embedding's own), ``update_subject``,
                                     ``choice_subject``
     latent_table(bottlenecks)       one row per latent: its sigma, open or not, and its signature
+    input_table(bottlenecks)        one row per open latent: its own sigma and the sigmas of what can feed it
     graph_edges(bottlenecks)        the bottleneck graph: the library's rule (``bottleneck_graph``) at this threshold,
                                     with the subject and the sound's own path to the choice
     open_counts(bottlenecks)        per network, its open latents and open update bottlenecks (the paper's Fig. A3)
-    held_signatures(latents, ...)   which signatures hold across the copies at the chosen strength
-    count_latents(latents, held)    which latents of the scored networks count
+    strengths_below(chosen, ...)    per fold, the chosen strength and the next weaker ones (the paper's Fig. 6)
 
 ``read_network`` runs one network (JAX, imported there; the noiseless network, ``sweep.constructors``'s
 ``make_quiet``): its latents fed the mouse's own history, and for each open latent and mouse its 10/50/90 % values,
 update rule, timescale, choice rule and choice weight. In the rules, ``state`` is the latent's value (``value`` names
-a network's strength in the run's tables).
+a network's strength in the run's tables). From its tables (no JAX):
+
+    orientation(readouts)           per latent of a network, the sign that makes a higher value mean more B choices
+    orient(table, readouts)         a rules, choice-rules or readouts table with each latent so signed
+    rule_split(rules, readouts)     per latent and mouse, its change in one trial with the previous choice, the
+                                    previous category and the outcome, over its 10-90 % range
 
 A latent is open when its bottleneck's sigma is below ``settings.DISRNN_OPEN_SIGMA`` (0.3, the paper's Appendix B).
-Its signature names what it reads and what reads it: the inputs open into its update network (``subject`` for the
+Its signature names what passes that threshold into it: the inputs open into its update network (``subject`` for the
 all-mice network's subject embedding), ``latents`` if another open latent feeds it, and ``choice`` if it reaches the
-choice, e.g. ``prev_choice+prev_outcome|-|choice``. Latents have no order across trainings, so the plan's rule (a
-latent counts if it is open in all three copies at the chosen strength; until 6 December 2026 also at the strengths
-next to it) is read by signature: a signature holds ``n`` times if every copy at that strength has at least ``n``
-open latents with it (round 1's networks, at the end of training). A scored network's latents then count up to that
-number per signature, the most open first. The thesis reads them on the all-mice network, which on the synthetic
-check closed its latents one by one as the strength rose; the one-mouse disRNNs there overfitted at the weak
-strengths and closed every latent from 10^-2, so they are reported for fit only.
+choice, e.g. ``prev_choice+prev_outcome|-|choice``. The paper reads its networks by eye (bottleneck heatmaps, graphs,
+update rules) and mentions the consistency of its three copies only in passing; from 9 December 2026 so do we. The
+signature is reported, no longer used to count latents across copies: an input at sigma 0.3-0.4, partly open, flips
+it between copies of one latent (the synthetic check's latent, in every copy), so the sigmas are given as numbers
+(``input_table``). The thesis reads the all-mice network: round 2 at the chosen strength, and round 1 at that strength
+and the next weaker ones, as the paper reads its rats across strengths; the one-mouse disRNNs overfit at these data
+sizes and are reported for fit only.
 
 The rules are drawn at the mouse's own latent values: each latent over its 5-95 % range on the fold's training
 sessions, the others at their medians. Update rule: for each previous trial (a sound in
@@ -37,12 +43,16 @@ sessions, the others at their medians. Update rule: for each previous trial (a s
 Timescale: the update rule's slope over the latent's 10-90 % range gives its retention r = 1 + slope, and -1/ln(r)
 trials (inf for r >= 1, 0 for r <= 0); the median over the previous trials. Choice rule: the log-odds of B at each
 sound in ``settings.DISRNN_RULE_SOUNDS``; choice weight: its change from the latent's 10 % value to its 90 % value at
-sound 0.
+sound 0. A latent's sign is arbitrary, so copies of one latent can come out mirrored; ``orient`` signs each so that
+its choice weight (the median over the mice) is positive. Update-rule split: the rule's mean change times the previous
+choice (+1 B, -1 A), times the previous category (+1 for a sound above 0) and times the outcome (+1 correct, their
+product), over the previous trials and the latent's values, each over the latent's 10-90 % range. A trace of the
+previous choices has only the first, a trace of the previous category only the second; oriented, a positive value
+moves the latent towards B.
 """
 
 from __future__ import annotations
 
-from collections import Counter
 from functools import cache
 from typing import Sequence
 
@@ -62,7 +72,9 @@ ONE, ALL_MICE = 'hk_disentangled_rnn', 'multisubject_dis_rnn'    # the parameter
 BOTTLENECKS = ('latent', 'update_input', 'update_latent', 'choice', 'subject', 'update_subject', 'choice_subject')
 BOTTLENECK_COLUMNS = ('bottleneck', 'latent', 'source', 'sigma')
 LATENT_COLUMNS = ('latent', 'sigma', 'open', 'inputs', 'from_latents', 'to_choice', 'signature')
-HELD_COLUMNS = ('fold', 'network', 'value', 'signature', 'lower', 'chosen', 'higher', 'held')
+INPUT_COLUMNS = ('latent', 'own', *MEMORY_FEATURES, 'mouse', 'latents', 'to_choice')
+SPLIT_COLUMNS = ('animal', 'latent', 'choice', 'category', 'outcome', 'category_share')
+BELOW = 2                                   # the strengths read below the chosen one (round 1, the all-mice network)
 READOUT_COLUMNS = ('animal', 'latent', 'p10', 'p50', 'p90', 'retention', 'timescale', 'choice_weight')
 RULE_COLUMNS = ('animal', 'latent', 'prev_stimulus', 'prev_choice', 'prev_outcome', 'state', 'delta')
 CHOICE_RULE_COLUMNS = ('animal', 'latent', 'sound', 'state', 'logit')
@@ -157,6 +169,42 @@ def latent_table(bottlenecks: pd.DataFrame, threshold: float = DISRNN_OPEN_SIGMA
     return pd.DataFrame(rows, columns=list(LATENT_COLUMNS))
 
 
+def _networks(table: pd.DataFrame, own: Sequence[str]):
+    """``(id columns, groups)``: ``table``'s columns besides ``own`` name its networks; one group per network (the
+    whole table, with no id columns)."""
+    ids = [c for c in table.columns if c not in own]
+    if not ids:
+        return ids, [((), table)]
+    return ids, [(k if isinstance(k, tuple) else (k,), g) for k, g in table.groupby(ids, sort=False)]
+
+
+def input_table(bottlenecks: pd.DataFrame, threshold: float = DISRNN_OPEN_SIGMA) -> pd.DataFrame:
+    """One row per open latent (``INPUT_COLUMNS``): its own sigma, and the sigma of each thing that can feed its update
+    as a number, open or not: each input of the update network; ``mouse``, the smallest over the subject embedding's
+    open dimensions (NaN for a one-mouse network, or with none open); ``latents``, the smallest from another open
+    latent (NaN with none); and ``to_choice``, its path to the choice. ``bottlenecks`` may hold several networks: one
+    row per open latent of each, with the networks' id columns (as ``open_counts``)."""
+    ids, groups = _networks(bottlenecks, BOTTLENECK_COLUMNS)
+    rows = []
+    for key, b in groups:
+        own = b[b['bottleneck'] == 'latent'].set_index('latent')['sigma']
+        open_ids = {int(j) for j, s in own.items() if s < threshold}
+        subjects = _open_subjects(b, threshold)
+        open_names = {latent_name(i) for i in open_ids}
+        for j in sorted(open_ids):
+            here = b[b['latent'] == j]
+            given = here[here['bottleneck'] == 'update_input'].set_index('source')['sigma']
+            mouse = here[(here['bottleneck'] == 'update_subject') & here['source'].isin(subjects)]['sigma']
+            others = here[(here['bottleneck'] == 'update_latent') & here['source'].isin(open_names)]['sigma']
+            choice = here[here['bottleneck'] == 'choice']['sigma']
+            rows.append({**dict(zip(ids, key)), 'latent': j, 'own': float(own[j]),
+                         **{name: float(given.get(name, np.nan)) for name in MEMORY_FEATURES},
+                         'mouse': float(mouse.min()) if len(mouse) else np.nan,
+                         'latents': float(others.min()) if len(others) else np.nan,
+                         'to_choice': float(choice.iloc[0]) if len(choice) else np.nan})
+    return pd.DataFrame(rows, columns=ids + list(INPUT_COLUMNS))
+
+
 def graph_edges(bottlenecks: pd.DataFrame, threshold: float = DISRNN_OPEN_SIGMA) -> pd.DataFrame:
     """The bottleneck graph as edges (``source``, ``target``), by the library's rule (``bottleneck_graph.
     get_bottleneck_graph``: only open latents, each with its own loop) at ``threshold``, plus what the library's
@@ -201,62 +249,20 @@ def open_counts(bottlenecks: pd.DataFrame, threshold: float = DISRNN_OPEN_SIGMA)
     return pd.DataFrame(rows, columns=ids + list(COUNT_COLUMNS))
 
 
-def held_signatures(latents: pd.DataFrame, chosen: pd.DataFrame, strengths: Sequence[float]) -> pd.DataFrame:
-    """Per fold, network and chosen disRNN strength (``chosen.csv``, either rule): each signature open at any of the
-    strengths read, the smallest count over the copies at the strength below the chosen one, the chosen one and the
-    one above (``lower``, ``chosen``, ``higher``; NaN past the grid's ends), and ``held``, the count at the chosen
-    strength: a latent counts when every copy there has it. The neighbours are reported, not required (6 December
-    2026): on the synthetic mice the all-mice network's counts fall by about one latent per strength step, so
-    requiring them would count only what the stronger neighbour keeps.
-
-    Args:
-        latents: ``latent_table`` rows of round 1 with ``fold``, ``network``, ``value`` and ``copy``: every copy at
-            each strength (at the step ``choose`` takes it).
-        chosen: ``chosen.csv``.
-        strengths: The plan's strengths.
-
-    Raises:
-        ValueError: a chosen strength is not one of ``strengths``, or a strength to read has no networks.
-    """
+def strengths_below(chosen: pd.DataFrame, strengths: Sequence[float], network: str, *,
+                    below: int = BELOW) -> dict:
+    """Per fold, the disRNN strengths to read ``network`` at (its ``own`` rule in ``chosen.csv``): the chosen one and
+    the ``below`` next weaker ones on the plan's grid (fewer at the grid's end), strongest first, as the paper reads
+    its rats across strengths (its Fig. 6). Raises if a chosen strength is not on the grid."""
     grid = sorted(float(s) for s in strengths)
-    rows = []
-    picks = chosen[chosen['kind'] == 'disrnn'][['fold', 'network', 'value']].drop_duplicates()
-    for pick in picks.sort_values(['fold', 'network', 'value']).itertuples(index=False):
+    picks = chosen[(chosen['kind'] == 'disrnn') & (chosen['network'] == network) & (chosen['rule'] == 'own')]
+    out = {}
+    for pick in picks.itertuples(index=False):
         at = [k for k, s in enumerate(grid) if np.isclose(s, pick.value)]
         if not at:
-            raise ValueError(f'chosen strength {pick.value} is not one of the plan\'s {grid}')
-        k = at[0]
-        where = {'lower': grid[k - 1] if k > 0 else None, 'chosen': grid[k],
-                 'higher': grid[k + 1] if k + 1 < len(grid) else None}
-        counts = {}
-        for label, value in where.items():
-            if value is None:
-                continue
-            here = latents[(latents['fold'] == pick.fold) & (latents['network'] == pick.network)
-                           & np.isclose(latents['value'], value)]
-            if here.empty:
-                raise ValueError(f'no round-1 networks of fold {pick.fold}, {pick.network}, strength {value}')
-            per_copy = [Counter(c.loc[c['open'], 'signature']) for _, c in here.groupby('copy')]
-            counts[label] = {s: min(c.get(s, 0) for c in per_copy) for s in set().union(*per_copy)}
-        for signature in sorted(set().union(*[set(c) for c in counts.values()])):
-            found = {label: (counts[label].get(signature, 0) if label in counts else np.nan) for label in where}
-            held = int(found['chosen'])
-            rows.append({'fold': int(pick.fold), 'network': pick.network, 'value': float(pick.value),
-                         'signature': signature, **found, 'held': held})
-    return pd.DataFrame(rows, columns=list(HELD_COLUMNS))
-
-
-def count_latents(latents: pd.DataFrame, held: pd.DataFrame) -> pd.Series:
-    """For ``latent_table`` rows of round 2 (with ``fold``, ``network``, ``value``, ``task``): whether each latent
-    counts. Per network and signature, the ``held`` most open latents with it count."""
-    counted = pd.Series(False, index=latents.index)
-    limits = {(int(r.fold), r.network, round(float(r.value), 12), r.signature): int(r.held)
-              for r in held.itertuples(index=False)}
-    for (_, fold, network, value), group in latents[latents['open']].groupby(['task', 'fold', 'network', 'value']):
-        for signature, rows in group.groupby('signature'):
-            n = limits.get((int(fold), network, round(float(value), 12), signature), 0)
-            counted.loc[rows.sort_values('sigma').index[:n]] = True
-    return counted
+            raise ValueError(f"chosen strength {pick.value} is not one of the plan's {grid}")
+        out[int(pick.fold)] = grid[max(0, at[0] - below):at[0] + 1][::-1]
+    return out
 
 
 def timescale(values: np.ndarray, deltas: np.ndarray, low: float, high: float) -> tuple:
@@ -424,3 +430,68 @@ def _read_latent(params, j: int, q: np.ndarray, subject: int, animal: str, befor
                      for s, v, lg in zip(sound[:-2], choice_states[:-2, j], logits[:-2])]
     readouts.append((animal, j, float(q[1, j]), float(q[2, j]), float(q[3, j]), retention, scale,
                      float(logits[-1] - logits[-2])))
+
+
+# ── from the rules ───────────────────────────────────────────────────────────
+
+def _network_keys(table: pd.DataFrame, own: Sequence[str]) -> list:
+    """The columns that name a table's networks: ``round`` and ``task`` where it has them (a run's tables), else every
+    column besides ``own``."""
+    if {'round', 'task'} <= set(table.columns):
+        return ['round', 'task']
+    return [c for c in table.columns if c not in own]
+
+
+def orientation(readouts: pd.DataFrame) -> pd.DataFrame:
+    """+1 or -1 for each latent of each network in ``readouts``: the sign of its choice weight, the median over the
+    mice (+1 at 0), so that once oriented a higher value means more B choices. Columns: the networks' keys,
+    ``latent``, ``sign``."""
+    keys = _network_keys(readouts, READOUT_COLUMNS) + ['latent']
+    weight = readouts.groupby(keys)['choice_weight'].median()
+    return weight.apply(lambda w: -1.0 if w < 0 else 1.0).rename('sign').reset_index()
+
+
+def orient(table: pd.DataFrame, readouts: pd.DataFrame) -> pd.DataFrame:
+    """``table`` (the rules, choice rules or readouts of networks in ``readouts``) with each latent signed by
+    ``orientation``: ``state`` and ``delta`` times the sign; in readouts, ``choice_weight`` and the 10/50/90 % values
+    too (the 10 % and 90 % values swapped where it flips). Raises for a latent ``readouts`` does not have."""
+    signs = orientation(readouts)
+    keys = [c for c in signs.columns if c != 'sign']
+    absent = [k for k in keys if k not in table.columns]
+    if absent:
+        raise ValueError(f'the table lacks the columns that name its networks: {absent}')
+    out = table.merge(signs, on=keys, how='left', validate='many_to_one')
+    if out['sign'].isna().any():
+        raise ValueError('a latent of the table has no readouts to orient it by')
+    sign = out.pop('sign').to_numpy()
+    for column in ('state', 'delta', 'choice_weight', 'p50'):
+        if column in out:
+            out[column] = out[column] * sign
+    if {'p10', 'p90'} <= set(out.columns):
+        low, high = out['p10'] * sign, out['p90'] * sign
+        out['p10'], out['p90'] = np.where(sign > 0, low, high), np.where(sign > 0, high, low)
+    return out[list(table.columns)]
+
+
+def rule_split(rules: pd.DataFrame, readouts: pd.DataFrame) -> pd.DataFrame:
+    """Per latent and mouse (``SPLIT_COLUMNS`` after the networks' keys): the update rule's mean change in one trial
+    times the previous choice (+1 B), times the previous category (+1 for a sound above 0) and times the outcome (+1
+    correct), over the rule's previous trials and values, each over the latent's 10-90 % range on that mouse's trials;
+    ``category_share`` = |category| / (|category| + |choice|). Orient both tables first (``orient``) for signs that
+    read alike across copies: then a positive ``choice`` moves the latent towards B after a B choice."""
+    keys = _network_keys(rules, RULE_COLUMNS)
+    by = keys + ['animal', 'latent']
+    delta = rules['delta']
+    terms = pd.DataFrame({'choice': np.sign(rules['prev_choice']) * delta,
+                          'category': np.sign(rules['prev_stimulus']) * delta,
+                          'outcome': np.sign(rules['prev_outcome']) * delta})
+    out = pd.concat([rules[by], terms], axis=1).groupby(by)[list(terms.columns)].mean().reset_index()
+    span = readouts[by].assign(span=(readouts['p90'] - readouts['p10']).abs())
+    out = out.merge(span, on=by, how='left', validate='one_to_one')
+    if out['span'].isna().any():
+        raise ValueError('a latent of the rules has no readouts (its 10-90 % range)')
+    for column in terms.columns:
+        out[column] = out[column] / out['span']
+    total = out['category'].abs() + out['choice'].abs()
+    out['category_share'] = (out['category'].abs() / total).where(total > 0)
+    return out[keys + list(SPLIT_COLUMNS)]

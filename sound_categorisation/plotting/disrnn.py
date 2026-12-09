@@ -13,7 +13,8 @@ one panel each, from the run's tables (no JAX):
     disrnn.synthetic         notebook 15           plot_tracking (session_trace), plot_by_model (tracking_table)
 
     plot_sweep(curves, chosen, 'SS02')
-    plot_update_rule(rules[rules['task'] == 7], latent=2, animal='SS02')
+    oriented = latents.orient(rules, readouts)                     # disrnn.latents: copies signed alike
+    plot_update_rule(oriented[(oriented['task'] == 7) & (oriented['latent'] == 2)], 'SS02', choice=1, outcome=-1)
 """
 
 from __future__ import annotations
@@ -36,6 +37,7 @@ NODE_NAMES = {'stimulus': 'sound', 'prev_stimulus': 'prev. sound', 'prev_choice'
               'prev_outcome': 'prev. outcome', 'subject': 'mouse', 'choice': 'choice'}
 INPUT_ORDER = ('stimulus', 'prev_stimulus', 'prev_choice', 'prev_outcome', 'subject')
 SOUNDS = cm.coolwarm
+SHOWN_SIGMA = 0.9                       # plot_bottlenecks writes the value of every cell below this
 COUNT_LABELS = {'latents': f'open latents (sigma < {OPEN_SIGMA})',
                 'updates': f'open update bottlenecks (sigma < {OPEN_SIGMA})',
                 'gap': 'likelihood per trial, disRNN - best GRU'}
@@ -122,8 +124,8 @@ def _latent_order(rows: pd.DataFrame) -> list:
 def plot_bottlenecks(bottlenecks: pd.DataFrame, *, ax=None):
     """One network's bottlenecks (``bottlenecks.csv`` rows of one task): a row per latent, most open first; columns
     the latent's own, each input into its update network, the mouse (all-mice network), each other latent into it,
-    and the choice network reading it. Colour: sigma (dark = open); open cells (sigma < 0.3) carry their value.
-    Returns the axes."""
+    and the choice network reading it. Colour: sigma (dark = open); every cell below 0.9 carries its value, so a
+    bottleneck partly open (0.3 to 0.9, closed by the 0.3 threshold) shows as such. Returns the axes."""
     ax = ax if ax is not None else plt.gca()
     b = bottlenecks
     order = _latent_order(b)
@@ -148,8 +150,8 @@ def plot_bottlenecks(bottlenecks: pd.DataFrame, *, ax=None):
         grid[r, -1] = here.loc[here['bottleneck'] == 'choice', 'sigma'].iloc[0]
     image = ax.imshow(np.clip(grid, 0, 1), cmap='Greys_r', vmin=0, vmax=1, aspect='auto')
     for (r, c), v in np.ndenumerate(grid):
-        if np.isfinite(v) and v < OPEN_SIGMA:
-            ax.text(c, r, f'{v:.2f}', ha='center', va='center', fontsize=6, color='w')
+        if np.isfinite(v) and v < SHOWN_SIGMA:
+            ax.text(c, r, f'{v:.2f}', ha='center', va='center', fontsize=6, color='w' if v < 0.5 else 'k')
     ax.set_xticks(range(len(columns)))
     ax.set_xticklabels(columns, rotation=60, ha='right', fontsize=7)
     ax.set_yticks(range(len(order)))
@@ -197,24 +199,34 @@ def plot_graph(edges: pd.DataFrame, *, ax=None):
     return ax
 
 
-def plot_update_rule(rules: pd.DataFrame, latent: int, animal: str, *, ax=None):
-    """One latent's update rule for one mouse (``rules.csv`` rows of one task): its change in one trial against its
-    value, one curve per previous trial: colour the previous sound, solid after a B choice, dashed after A (each with
-    the outcome it earned). Returns the axes."""
+def plot_update_rule(rules: pd.DataFrame, animal: str, *, choice: int, outcome: int, ax=None):
+    """One panel of the update rules as Miller et al. (2023) draw them: a latent's value after the trial against its
+    value before, after one previous choice (``choice``: -1 A, +1 B) with one outcome (``outcome``: +1 correct, -1
+    error), a line per previous sound (its colour) and the identity line (dashed; a curve above it moves the latent
+    up). ``rules``: ``rules.csv`` rows of one latent per network; several networks (the copies) are drawn over each
+    other, thinner. Orient them first (``disrnn.latents.orient``) so that copies read alike. Returns the axes."""
     ax = ax if ax is not None else plt.gca()
-    d = rules[(rules['latent'] == latent) & (rules['animal'] == animal)]
+    d = rules[(rules['animal'] == animal) & (np.sign(rules['prev_choice']) == np.sign(choice))
+              & (np.sign(rules['prev_outcome']) == np.sign(outcome))]
+    what = f'after {"B" if choice > 0 else "A"}, {"correct" if outcome > 0 else "error"}'
     if d.empty:
-        raise ValueError(f'no update rule for latent {latent} of {animal}')
+        raise ValueError(f'no update rule for {animal} {what}')
+    keys = [c for c in ('round', 'task') if c in d.columns] + ['latent']
+    several = d.groupby(keys).ngroups > 1
     norm = Normalize(-1, 1)
-    for (s, c), curve in d.groupby(['prev_stimulus', 'prev_choice']):
-        ax.plot(curve['state'], curve['delta'], color=SOUNDS(norm(s)), ls='-' if c > 0 else '--', lw=1.2,
-                label=f'{s:+.2f}, {"B" if c > 0 else "A"}')
-    ax.axhline(0, color='k', lw=0.6)
-    ax.set_xlabel(f'L{latent} before the trial')
-    ax.set_ylabel(f'change in L{latent}')
-    ax.set_title(f'{animal}: L{latent}, update', fontsize=9)
+    drawn = set()
+    for key, curve in d.groupby(['prev_stimulus'] + keys):
+        s = key[0]
+        ax.plot(curve['state'], curve['state'] + curve['delta'], color=SOUNDS(norm(s)), lw=0.8 if several else 1.3,
+                alpha=0.7 if several else 1.0, label=None if s in drawn else f'{s:+.2f}')
+        drawn.add(s)
+    low, high = d['state'].min(), d['state'].max()
+    ax.plot([low, high], [low, high], color='k', lw=0.6, ls='--')
+    ax.set_xlabel('value before the trial')
+    ax.set_ylabel('value after')
+    ax.set_title(f'{animal}: {what}', fontsize=9)
     ax.spines[['top', 'right']].set_visible(False)
-    ax.legend(frameon=False, fontsize=6, ncol=2, title='prev. sound, choice', title_fontsize=6)
+    ax.legend(frameon=False, fontsize=6, title='prev. sound', title_fontsize=6)
     return ax
 
 

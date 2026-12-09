@@ -150,21 +150,32 @@ def test_sweep_end_to_end(cohort, capsys):
     assert set(matrices['model']) == set(summary['model']) - {'no history'} | {score.MOUSE}
     assert score.matrix(matrices, 'BE00', 'disrnn all').shape == score.matrix(matrices, 'BE00', score.MOUSE).shape
 
-    disrnn_latents.main(ARGS)
     out = cohort / 'latents'
+    out.mkdir()
+    (out / 'held.csv').write_text('fold\n')                               # a count from before 9 December 2026
+    disrnn_latents.main(ARGS)
+    assert not (out / 'held.csv').exists() and 'the all-mice network' in capsys.readouterr().out
     table = pd.read_csv(out / 'latents.csv')
     n_choose = 1 * 3 * len(plan.strengths) * plan.copies                 # disRNN round-1 tasks
-    assert (table['round'] == 'choose').sum() == 5 * n_choose
+    assert (table['round'] == 'choose').sum() == 5 * n_choose and 'counted' not in table
     scored = table[table['round'] == 'score']
-    assert set(scored['network']) == {'BE00', 'SC00', sweep.ALL} and scored['counted'].sum() <= scored['open'].sum()
+    assert set(scored['network']) == {'BE00', 'SC00', sweep.ALL}
+    reads = latents.strengths_below(pd.read_csv(cohort / 'chosen.csv'), plan.strengths, sweep.ALL)
+    first = table[(table['round'] == 'choose') & (table['network'] == sweep.ALL)]
+    first = first[[np.isclose(reads[f], v).any() for f, v in zip(first['fold'], first['value'])]]
     readouts = pd.read_csv(out / 'readouts.csv')
     assert set(readouts.loc[readouts['network'] == sweep.ALL, 'animal']) == {'BE00', 'SC00'}
-    assert len(readouts) == scored['open'].sum() + scored.loc[scored['network'] == sweep.ALL, 'open'].sum()
+    per_mouse = lambda t: t['open'].sum() + t.loc[t['network'] == sweep.ALL, 'open'].sum()     # noqa: E731
+    assert (readouts['round'] == 'score').sum() == per_mouse(scored)          # all-mice: a row for each mouse
+    assert (readouts['round'] == 'choose').sum() == 2 * first['open'].sum()   # the chosen strength and below
+    assert set(readouts.loc[readouts['round'] == 'choose', 'network']) <= {sweep.ALL}
     rules = pd.read_csv(out / 'rules.csv')
     assert len(rules) == len(readouts) * len(latents.previous_trials()) * DISRNN_RULE_POINTS
     edges = pd.read_csv(out / 'edges.csv')
     assert set(edges['task']) == set(scored['task']) and ('stimulus', 'choice') in set(zip(edges.source, edges.target))
-    assert set(pd.read_csv(out / 'held.csv')['network']) == {'BE00', 'SC00', sweep.ALL}
+    if len(readouts):
+        split = latents.rule_split(latents.orient(rules, readouts), latents.orient(readouts, readouts))
+        assert len(split) == len(readouts) and split['category_share'].dropna().between(0, 1).all()
 
     sweep.task_path(cohort, 'choose', 4).rename(cohort / 'task4.npz')    # left out by sc-disrnn-choose --skip 4:
     choose.write_skipped(cohort, (4,))                                     # sc-disrnn-latents reads the same list

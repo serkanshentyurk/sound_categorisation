@@ -3,6 +3,25 @@
 
 ## Unreleased
 
+- **The latents read as Miller et al. (2023) read theirs (9 December 2026).** The paper reads its networks by eye
+  (bottleneck heatmaps, graphs, update rules) and mentions its three copies' agreement only in passing; the signature
+  count of 6 December was our own, and it failed on the synthetic check: every copy of the all-mice network there has
+  one latent of the same make, but its previous-choice and outcome inputs sit at sigma 0.29-0.38, either side of the
+  0.3 threshold, so its signature flipped between copies and nothing counted (the real mice's latent counted only
+  because its inputs sit clear of 0.3). `held_signatures`, `count_latents`, `held.csv` and `latents.csv`'s `counted`
+  are gone (`sc-disrnn-latents` removes an old `held.csv`); the signature stays, reported. New in `disrnn.latents`:
+  `input_table` (each open latent's own sigma and the sigma of each thing that can feed it, as numbers),
+  `strengths_below` (the chosen strength and the next weaker ones, as the paper reads its rats across strengths),
+  `orientation` and `orient` (each latent signed so that a higher value means more B choices; copies of one latent
+  can come out mirrored), and `rule_split` (an update rule's mean change in one trial with the previous choice, the
+  previous category and the outcome, over the latent's 10-90 % range: a trace of the choices has only the first, a
+  trace of the category only the second). `sc-disrnn-latents` also draws the rules of round 1's all-mice networks at
+  the chosen strength and `--below` (default 2) weaker ones, and prints each open latent's sigma and split.
+  `plot_update_rule` draws the paper's format: the value after a trial against the value before, one panel per
+  previous choice and outcome, a line per previous sound, the copies over each other; `plot_bottlenecks` writes the
+  value of every cell below 0.9, so a partly open bottleneck shows. Notebooks 14 (section 3) and 15 (section 6) read
+  the latents this way, the per-mouse timescales and choice weights per fold (fold 0 trains on the later sessions);
+  notebook 15's band test becomes "closer than no history". Nothing the training imports changes.
 - **Split 2: each animal's last session held out (7 December 2026).** One definition of the splits,
   `fold_utils.split_masks` (`SPLITS`: `session`, `last`), behind `selection.fold_sessions(..., split=)`, the grid
   search (`compute_grid_search_cv(..., split=)`) and the networks (`disrnn.data`'s own `split_folds` is gone).

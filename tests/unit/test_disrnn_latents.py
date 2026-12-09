@@ -1,7 +1,8 @@
 """Reading the disRNNs' latents (``sound_categorisation.disrnn.latents``), the tables from the parameters: the
-bottlenecks, each latent's signature, the graph, which signatures hold across copies and strengths, which latents
-count, and the timescale of an update rule; and the figures drawn from such tables (``plotting.disrnn``, the noise-floor
-plot with the networks), each one panel. No JAX: the networks run in ``tests/disrnn/test_latents.py``."""
+bottlenecks, each latent's signature, the sigmas of what feeds it, the graph, the strengths read, the timescale of an
+update rule, the orientation of a latent and its update-rule split; and the figures drawn from such tables
+(``plotting.disrnn``, the noise-floor plot with the networks), each one panel. No JAX: the networks run in
+``tests/disrnn/test_latents.py``."""
 
 import matplotlib
 
@@ -78,35 +79,66 @@ def test_signatures_and_graph():
     assert {('subject', 'latent 0'), ('subject', 'choice')} <= set(map(tuple, latents.graph_edges(every).to_numpy()))
 
 
-def _round_one(signatures_by_value_copy):
-    rows = []
-    for (value, copy), signatures in signatures_by_value_copy.items():
-        for j, s in enumerate(signatures + [''] * (3 - len(signatures))):
-            rows.append({'fold': 0, 'network': 'M1', 'value': value, 'copy': copy, 'latent': j, 'sigma': 0.1 * j,
-                         'open': bool(s), 'signature': s})
-    return pd.DataFrame(rows)
+def test_input_table():
+    b = latents.bottleneck_table(_params(*_three()))
+    t = latents.input_table(b).set_index('latent')
+    assert list(latents.input_table(b).columns) == list(latents.INPUT_COLUMNS)
+    assert t.index.tolist() == [0, 1]                                          # the open latents only
+    assert t.loc[0, ['own', 'prev_stimulus', 'prev_choice', 'prev_outcome', 'to_choice']].tolist() == \
+        pytest.approx([OPEN, SHUT, OPEN, OPEN, OPEN])
+    assert t.loc[0, 'latents'] == pytest.approx(SHUT)                          # from latent 1 (open), shut
+    assert t.loc[1, 'latents'] == pytest.approx(OPEN) and np.isnan(t.loc[0, 'mouse'])   # one mouse: no subject
+    every = latents.bottleneck_table(_params(*_three(), all_mice=True)).assign(task=7, copy=2)
+    t = latents.input_table(every)
+    assert list(t.columns[:2]) == ['task', 'copy'] and set(t['task']) == {7}  # the networks' id columns kept
+    assert t.set_index('latent')['mouse'].tolist() == pytest.approx([OPEN, SHUT])
 
 
-def test_which_latents_hold_and_count():
-    a, b = 'prev_choice|-|choice', 'prev_stimulus|-|-'
-    one = _round_one({(1e-3, 0): [a, a, b], (1e-3, 1): [a, a], (1e-2, 0): [a, a, b], (1e-2, 1): [a, b],
-                      (1e-1, 0): [a, a, b], (1e-1, 1): [a, a, b]})
-    chosen = pd.DataFrame([{'fold': 0, 'network': 'M1', 'kind': 'disrnn', 'rule': 'own', 'value': 1e-2},
-                           {'fold': 0, 'network': 'M1', 'kind': 'gru', 'rule': 'own', 'value': 4}])
-    held = latents.held_signatures(one, chosen, (1e-3, 1e-2, 1e-1)).set_index('signature')
-    assert list(held.columns[:3]) == ['fold', 'network', 'value']
-    assert held.loc[a, ['lower', 'chosen', 'higher', 'held']].tolist() == [2, 1, 2, 1]
-    assert held.loc[b, ['lower', 'chosen', 'higher', 'held']].tolist() == [0, 1, 1, 1]   # neighbours not required
-    edge = latents.held_signatures(one, chosen.assign(value=1e-1), (1e-3, 1e-2, 1e-1)).set_index('signature')
-    assert np.isnan(edge.loc[a, 'higher']) and edge.loc[a, 'held'] == 2
+def test_strengths_below():
+    chosen = pd.DataFrame([{'fold': 0, 'network': 'all', 'kind': 'disrnn', 'rule': 'own', 'value': 1e-2},
+                           {'fold': 1, 'network': 'all', 'kind': 'disrnn', 'rule': 'own', 'value': 1e-3},
+                           {'fold': 0, 'network': 'all', 'kind': 'gru', 'rule': 'own', 'value': 4},
+                           {'fold': 0, 'network': 'M1', 'kind': 'disrnn', 'rule': 'own', 'value': 1e-1}])
+    grid = (1e-1, 1e-3, 1e-2, 1e-4)
+    assert latents.strengths_below(chosen, grid, 'all') == {0: [1e-2, 1e-3, 1e-4], 1: [1e-3, 1e-4]}
+    assert latents.strengths_below(chosen, grid, 'all', below=0) == {0: [1e-2], 1: [1e-3]}
     with pytest.raises(ValueError, match='not one of'):
-        latents.held_signatures(one, chosen.assign(value=5e-2), (1e-3, 1e-2, 1e-1))
+        latents.strengths_below(chosen.assign(value=5e-2), grid, 'all')
 
-    two = pd.DataFrame([{'task': 7, 'fold': 0, 'network': 'M1', 'value': 1e-2, 'latent': j, 'sigma': s,
-                         'open': True, 'signature': sig}
-                        for j, (s, sig) in enumerate(((0.2, a), (0.05, a), (0.1, b)))])
-    counted = latents.count_latents(two, held.reset_index())
-    assert counted.tolist() == [False, True, True]                            # a once, the most open; b once
+
+def _rules(change, weight):
+    """A latent's update rule from ``change(value, sound, choice)`` at each previous trial, and its readouts (10-90 %
+    range -1 to 1, the given choice weight), for one network (task 3) and mouse."""
+    values = np.linspace(-1, 1, 5)
+    rules = pd.DataFrame([{'animal': 'M1', 'latent': 0, 'prev_stimulus': s, 'prev_choice': c, 'prev_outcome': o,
+                           'state': v, 'delta': change(v, s, c), 'round': 'score', 'task': 3}
+                          for s, c, o in latents.previous_trials() for v in values])
+    readouts = pd.DataFrame([{'animal': 'M1', 'latent': 0, 'p10': -1.0, 'p50': 0.0, 'p90': 1.0, 'retention': 0.5,
+                              'timescale': 1.4, 'choice_weight': weight, 'round': 'score', 'task': 3}])
+    return rules, readouts
+
+
+def test_orient_and_split():
+    rules, readouts = _rules(lambda v, s, c: -0.5 * v - 0.1 * c, weight=-2.0)    # down after B, and down = more B
+    assert latents.orientation(readouts)['sign'].tolist() == [-1.0]
+    up = latents.orient(rules, readouts)
+    assert list(up.columns) == list(rules.columns)
+    assert up['state'].tolist() == pytest.approx((-rules['state']).tolist())
+    assert up['delta'].tolist() == pytest.approx((-rules['delta']).tolist())
+    signed = latents.orient(readouts, readouts).iloc[0]
+    assert (signed['choice_weight'], signed['p10'], signed['p90']) == (2.0, -1.0, 1.0)
+    split = latents.rule_split(up, latents.orient(readouts, readouts))
+    assert list(split.columns) == ['round', 'task', *latents.SPLIT_COLUMNS]
+    row = split.iloc[0]                                                          # a trace of the choices, up after B
+    assert (row['choice'], row['category'], row['outcome'], row['category_share']) == \
+        pytest.approx((0.05, 0.0, 0.0, 0.0))
+    rules, readouts = _rules(lambda v, s, c: 0.2 * np.sign(s) - 0.5 * v, weight=1.0)  # a trace of the category
+    row = latents.rule_split(latents.orient(rules, readouts), readouts).iloc[0]
+    assert (row['choice'], row['category'], row['category_share']) == pytest.approx((0.0, 0.1, 1.0))
+    with pytest.raises(ValueError, match='no readouts'):
+        latents.orient(rules.assign(latent=1), readouts)
+    with pytest.raises(ValueError, match='no readouts'):
+        latents.rule_split(rules, readouts.assign(animal='M2'))
 
 
 def test_timescale_and_previous_trials():
@@ -179,18 +211,23 @@ def test_one_network(_close):
 
 
 def test_rules(_close):
-    grid = np.linspace(-1, 1, 5)
-    rules = pd.DataFrame([{'animal': 'M1', 'latent': 0, 'prev_stimulus': s, 'prev_choice': c, 'prev_outcome': 1.0,
-                           'state': v, 'delta': -0.5 * v + 0.1 * c} for s in (-0.5, 0.5) for c in (-1, 1)
-                          for v in grid])
-    ax = plots.plot_update_rule(rules, 0, 'M1', ax=_ax())
-    assert len(ax.lines) == 4 + 1 and {line.get_linestyle() for line in ax.lines[:4]} == {'-', '--'}
+    rules, readouts = _rules(lambda v, s, c: -0.5 * v + 0.1 * c, weight=1.0)
+    copies = pd.concat([rules, rules.assign(task=4, delta=rules['delta'] * 0.9)], ignore_index=True)
+    ax = plots.plot_update_rule(copies, 'M1', choice=1, outcome=1, ax=_ax())
+    sounds = [s for s in DISRNN_RULE_STIMULI if s > 0]                           # B, correct: the B sounds
+    assert len(ax.lines) == 2 * len(sounds) + 1                                  # each sound in each copy, identity
+    assert [t.get_text() for t in ax.get_legend().get_texts()] == [f'{s:+.2f}' for s in sounds]
+    curve = ax.lines[0]
+    assert curve.get_ydata() == pytest.approx(curve.get_xdata() - 0.5 * curve.get_xdata() + 0.1)   # after = before + change
+    assert ax.get_title() == 'M1: after B, correct'
+    ax = plots.plot_update_rule(rules, 'M1', choice=-1, outcome=-1, ax=_ax())    # A, error: the B sounds again
+    assert len(ax.lines) == len(sounds) + 1
     choice = pd.DataFrame([{'animal': 'M1', 'latent': 0, 'sound': s, 'state': v, 'logit': 2 * v + 3 * s}
-                           for s in (-0.5, 0.0, 0.5) for v in grid])
+                           for s in (-0.5, 0.0, 0.5) for v in np.linspace(-1, 1, 5)])
     ax = plots.plot_choice_rule(choice, 0, 'M1', ax=_ax())
     assert len(ax.lines) == 3 and all(0 <= y <= 1 for line in ax.lines for y in line.get_ydata())
     with pytest.raises(ValueError, match='no update rule'):
-        plots.plot_update_rule(rules, 1, 'M1', ax=_ax())
+        plots.plot_update_rule(rules, 'M2', choice=1, outcome=1, ax=_ax())
 
 
 def test_scores_by_mouse(_close):

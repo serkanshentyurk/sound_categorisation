@@ -220,9 +220,10 @@ kept outside the repository, holds the run behind each figure. Primary consensus
 (≥ 1), contested calls flagged; the two-vote rule alongside. Still to do: disRNN (JAX in its own environment; the
 networks train, are scored beside BE and SC and have their latents read, `sc-disrnn-*` in `docs/runs.md`, notebook
 14; the synthetic check, notebook 15 on `synthetic_uniform_learning_k100_first20`, set the rules on 6 December
-2026 from its round 1: disRNNs read at the end of training, a latent counted when open in every copy at the chosen
-strength, the latents read on the all-mice network, the one-mouse disRNNs for fit only; its round 2 and the real
-mice's runs are left), the figures and the writing. Dropped on 29 November:
+2026 from its round 1: disRNNs read at the end of training, the latents read on the all-mice network, the one-mouse
+disRNNs for fit only; from 9 December the latents are read as Miller et al. (2023) read theirs, by their sigmas and
+update rules (`latents.input_table`, `orient`, `rule_split`), with no count across copies; both cohorts' runs on the
+session split are done, split 2 is next), the figures and the writing. Dropped on 29 November:
 the direct model classifier, whose message the noise floor, the range check's separability and the confusion matrix
 already carry. The thesis claims follow what this cohort shows; the PhD proposal's predictions are background and
 future work, not its frame.

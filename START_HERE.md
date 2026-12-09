@@ -347,8 +347,9 @@ manuscript; ask Serkan or Athena Akrami for the current draft.
 - Not done: the learning phase (state-space models), imaging. disRNN (analysis 5) is under way: the networks train,
   are scored beside BE and SC and have their latents read (notebook 14); the synthetic check's round 1 is done
   (notebook 15, on 20 + 20 mice of the k100 cohort) and set the rules on 6 December 2026: disRNNs read at the end of
-  training, a latent counted when open in every copy at the chosen strength, the latents read on the all-mice
-  network and the one-mouse disRNNs for fit only. Its round 2 and the real mice's runs are next. Networks for the Hard
+  training, the latents read on the all-mice network and the one-mouse disRNNs for fit only; from 9 December the
+  latents are read as Miller et al. (2023) read theirs, by their sigmas and update rules, with no count across
+  copies. Both cohorts' runs on the session split are done; split 2 runs next. Networks for the Hard
   distributions are not
   planned: the Hard sessions are to be predicted from the Uniform fits instead. The single-session network is
   trained beside the pooled one but does not vote, since a single-session voter cannot reach p < 0.05 with ≤ 5
