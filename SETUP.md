@@ -129,7 +129,8 @@ SC_NB_SYNTHETIC=1 SC_RESULTS_ROOT=/tmp/sc_results SC_DATA_ROOT=/tmp/sc_data jupy
 Every run folder holds `environment.txt`, the installed packages and their versions at the time the run was
 created; nothing needs doing for that. `pyproject.toml` does not pin versions, so the cluster environment of the
 thesis's final runs is committed as `environment.lock.yml`: the export of 26 November 2026, at 2e52ece. Its header
-says what was edited so that it rebuilds: the `prefix:` line removed, behav_utils pinned to its v1.1.0 git tag,
+says what was edited so that it rebuilds: the `prefix:` line removed, behav_utils pinned to its git tag (v1.2.0 since 9 December 2026; the export had v1.1.0,
+and 1.2.0 only adds the post-error update matrix),
 the sound-categorisation line removed (this checkout is installed instead) and ssm kept as a comment (no final run
 uses it, and it builds only with `pip install --no-build-isolation`). It rebuilds on Linux x86-64 only: its conda
 packages and torch's CUDA wheels have no macOS builds.

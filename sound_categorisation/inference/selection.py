@@ -90,37 +90,46 @@ def session_halves(session, session_idx: int):
             session_from_arrays(stim[mid:], ch[mid:], cat[mid:], session_idx=session_idx))
 
 
-def empirical_target(pooled: Dict[str, np.ndarray], fit_target: str, n_bins: int):
-    """The animal's held-out matrix: update (or conditional-psychometric) matrix of ``pooled``'s own choices."""
-    um, cm, _ = fit_update_matrix(
-        pooled['stimuli'], pooled['choices'], correct=pooled['correct'],
-        n_bins=n_bins, trial_filter='post_correct',
+def choice_matrices(choices: np.ndarray, pooled: Dict[str, np.ndarray], n_bins: int, *,
+                    correct: np.ndarray | None = None, trial_filter: str = 'post_correct'):
+    """behav_utils' ``fit_update_matrix`` of ``choices`` made on ``pooled``'s trials, with the animal's no-response
+    trials left out: ``(update matrix, conditional matrix, info)``. Scored by the task (``score_choices``), or by
+    ``correct`` when given (the animal's own score, ``pooled['correct']``). ``trial_filter``: the pairs read,
+    'post_correct' (every fit's target), 'post_error' or 'all'."""
+    if correct is None:
+        correct = score_choices(choices, pooled['truth'], pooled['task'])
+    return fit_update_matrix(
+        pooled['stimuli'], choices, correct=correct,
+        n_bins=n_bins, trial_filter=trial_filter,
         no_response=pooled['no_response'],
         not_blockstart=pooled['prev_has_prev'],
     )
+
+
+def empirical_target(pooled: Dict[str, np.ndarray], fit_target: str, n_bins: int):
+    """The animal's held-out matrix: update (or conditional-psychometric) matrix of ``pooled``'s own choices."""
+    um, cm, _ = choice_matrices(pooled['choices'], pooled, n_bins, correct=pooled['correct'])
     return um if fit_target == 'update_matrix' else cm
 
 
 def target_from_choices(choices: np.ndarray, pooled: Dict[str, np.ndarray], fit_target: str, n_bins: int):
     """The matrix of simulated ``choices`` made on ``pooled``'s trials: scored by the task, with the animal's
     no-response trials left out, as a fit's held-out matrix is computed."""
-    um, cm, _ = fit_update_matrix(
-        pooled['stimuli'], choices, correct=score_choices(choices, pooled['truth'], pooled['task']),
-        n_bins=n_bins, trial_filter='post_correct',
-        no_response=pooled['no_response'],
-        not_blockstart=pooled['prev_has_prev'],
-    )
+    um, cm, _ = choice_matrices(choices, pooled, n_bins)
     return um if fit_target == 'update_matrix' else cm
+
+
+def simulated_choices(model, params: Dict[str, float], pooled: Dict[str, np.ndarray], burn_in: int,
+                      seed: int) -> np.ndarray:
+    """``model`` with ``params`` simulated once on ``pooled``'s stimuli: its choices."""
+    return simulate_choices(model, params, pooled['stimuli'], pooled['categories'], burn_in=burn_in, seed=seed)
 
 
 def simulated_target(model, params: Dict[str, float],
                      pooled: Dict[str, np.ndarray], fit_target: str,
                      n_bins: int, burn_in: int, seed: int):
     """A fit's held-out matrix: ``model`` with ``params`` simulated once on ``pooled``'s stimuli."""
-    sim_ch = simulate_choices(
-        model, params, pooled['stimuli'], pooled['categories'],
-        burn_in=burn_in, seed=seed)
-    return target_from_choices(sim_ch, pooled, fit_target, n_bins)
+    return target_from_choices(simulated_choices(model, params, pooled, burn_in, seed), pooled, fit_target, n_bins)
 
 
 def _safe_condition(net, sessions: List, n_posterior_samples: int

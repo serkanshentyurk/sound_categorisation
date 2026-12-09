@@ -162,6 +162,12 @@ DISRNN_OPEN_SIGMA = 0.3     # a bottleneck is open below this sigma (the paper's
 DISRNN_RULE_STIMULI = (-0.75, -0.25, 0.25, 0.75)   # the previous trial's sounds the update rules are drawn at
 DISRNN_RULE_SOUNDS = (-0.5, 0.0, 0.5)              # the current sounds the choice rules are drawn at
 DISRNN_RULE_POINTS = 25     # values of a latent a rule is evaluated at, over its 5-95 % range on the mouse's trials
+DISRNN_SLOW_RETENTION = 0.95   # a latent's retention r at or above this: its timescale (-1/ln r, 19.5 trials and
+                            # up) rests on a slope near 0 and is flagged, not read as a measurement
+AFTER_ERRORS_N_BINS = 4     # previous-sound bins of the update matrices after errors (sc-disrnn-score): errors are
+                            # a minority of trials and rare after easy sounds, so 8 would leave most columns empty
+AFTER_ERRORS_MIN_PAIRS = 20   # the fewest pairs a column of those matrices, and each half of the towards-choice
+                            # number, needs per mouse (behav_utils' own minimum, 10, is thin for a 4-parameter fit)
 FAST_DISRNN_STRENGTHS = (1e-3, 1e-2)
 FAST_DISRNN_GRU_SIZES = (4,)
 FAST_DISRNN_COPIES = 1

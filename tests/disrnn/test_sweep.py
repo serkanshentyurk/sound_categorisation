@@ -149,6 +149,14 @@ def test_sweep_end_to_end(cohort, capsys):
     assert list(matrices.columns) == list(score.MATRIX_COLUMNS)
     assert set(matrices['model']) == set(summary['model']) - {'no history'} | {score.MOUSE}
     assert score.matrix(matrices, 'BE00', 'disrnn all').shape == score.matrix(matrices, 'BE00', score.MOUSE).shape
+    towards = pd.read_csv(cohort / 'after_errors.csv')                  # the after-errors check, from the same plays
+    assert list(towards.columns) == list(score.AFTER_ERRORS_COLUMNS)
+    assert set(towards['model']) == set(matrices['model']) and set(towards['after']) == set(score.AFTER)
+    assert len(towards) == len(score.AFTER) * len(matrices.drop_duplicates(['animal', 'fold', 'model']))
+    after_matrices = pd.read_csv(cohort / 'matrices_post_error.csv')
+    assert list(after_matrices.columns) == list(score.POST_ERROR_COLUMNS)
+    assert set(after_matrices['model']) == set(matrices['model'])
+    assert score.matrix(after_matrices, 'BE00', score.MOUSE).shape == (score.AFTER_ERRORS_N_BINS,) * 2
 
     out = cohort / 'latents'
     out.mkdir()

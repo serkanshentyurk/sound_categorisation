@@ -139,6 +139,15 @@ def test_orient_and_split():
         latents.orient(rules.assign(latent=1), readouts)
     with pytest.raises(ValueError, match='no readouts'):
         latents.rule_split(rules, readouts.assign(animal='M2'))
+    flat = readouts.assign(p10=0.0, p90=0.0)                      # a latent with no range on the mouse's trials
+    row = latents.rule_split(rules, flat).iloc[0]
+    assert np.isnan([row['choice'], row['category'], row['outcome'], row['category_share']]).all()
+
+
+def test_slow_and_the_median_of_no_values():
+    assert latents.slow([0.5, 0.94, 0.95, 1.2, np.nan]).tolist() == [False, False, True, True, False]
+    assert latents._nanmedian([np.nan, np.nan]) != latents._nanmedian([np.nan, np.nan])    # NaN, no warning
+    assert latents._nanmedian([1.0, np.nan, np.inf]) == np.inf
 
 
 def test_timescale_and_previous_trials():

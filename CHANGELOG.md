@@ -3,6 +3,32 @@
 
 ## Unreleased
 
+- **The after-errors check, behav_utils 1.2.0 (9 December 2026).** Every scored update matrix is post-correct, where
+  the previous choice is the previous category, so a trace of the choices and BE's learning predict a shift towards
+  the same side there; after an error they part (a choice trace towards the side just chosen, BE towards the true
+  category; SC's learning after one trial is small). `sc-disrnn-score` now reads its plays (the networks'), its simulations (BE's and SC's,
+  simulated once for both readouts) and the mice's own choices a second way, into two new files beside the old,
+  which are unchanged: `after_errors.csv` (`score.towards_choice`: the post-error pairs split by the previous choice,
+  a psychometric fitted to each half, P(B | previous B) - P(B | previous A) over the bin centres; > 0 towards the
+  previous choice, < 0 after errors towards the previous category; after correct trials as a reference; a half needs
+  20 pairs) and `matrices_post_error.csv` (4 bins; a column needs 20 pairs; shown, not scored). Read with
+  `towards_by_mouse`, `towards_tests` (the mice against each model, paired Wilcoxon over the mice, behav_utils'
+  `rank_test`) and `cohort_matrix` (the mean over the mice where at least half have the cell, behav_utils'
+  `UpdateMatrix.average`); drawn with `plot_towards_choice` and `plot_after_error_matrix`; notebooks 14 (section 5)
+  and 15 (section 7). Caveat in both: the mice are read against BE's and SC's plays, not against 0, since a slowly
+  drifting criterion alone gives a number above 0 after errors, and the models' repulsion from the previous percept
+  alone gives one below 0 after correct trials and above 0 after errors (simulated over the priors, BE stays well
+  below 0 after errors, SC sits near 0). Behind it: behav_utils 1.2.0's
+  `trial_filter='post_error'`, the pin moved to v1.2.0 (pyproject and the lock file); `selection.choice_matrices`
+  (the one call to `fit_update_matrix` that `empirical_target` and `target_from_choices` now share) and
+  `selection.simulated_choices`; `score.fit_matrices` became `fit_readouts`, which returns both readouts. Every
+  post-correct number is unchanged. `selection.py` is imported by the grid-search tasks: no cluster pull while one runs.
+- **Three display fixes (9 December 2026).** `sc-disrnn-latents` prints the strengths unrounded (3e-4 printed as
+  0.000); `latents.rule_split` gives NaN, not +-inf, for a latent with no range on a mouse's trials, and
+  `_read_latent` no longer warns on an All-NaN median; notebook 15's across-strengths table (and 14's) is no longer cut
+  at 60 rows, its update-rule labels are shorter, and a timescale from a retention r >= 0.95
+  (`settings.DISRNN_SLOW_RETENTION`, `latents.slow`) is flagged as only "slow".
+
 - **The latents read as Miller et al. (2023) read theirs (9 December 2026).** The paper reads its networks by eye
   (bottleneck heatmaps, graphs, update rules) and mentions its three copies' agreement only in passing; the signature
   count of 6 December was our own, and it failed on the synthetic check: every copy of the all-mice network there has

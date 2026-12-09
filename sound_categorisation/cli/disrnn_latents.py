@@ -193,7 +193,7 @@ def run(a):
               'choice, category and outcome over its 10-90 % range (oriented: > 0 towards B after B; medians over '
               'the mice), the category share and the timescale in trials')
         with pd.option_context('display.width', 160):
-            print(table.round(3).to_string(index=False))
+            print(table.round(3).to_string(index=False, formatters={'value': '{:g}'.format}))   # strengths unrounded
     print(f'done in {time.time() - t0:.0f} s -> {out}')
 
 

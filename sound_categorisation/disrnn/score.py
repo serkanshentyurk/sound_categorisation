@@ -24,19 +24,49 @@ and SC's. The fits keep no parameters per fold, so on the session split BE and S
 posterior median of the pooled network (``DISRNN_PLAYS`` simulations): their matrices are not held out, their errors
 in the summary are. On the last split the saved posterior is conditioned on the sessions before the last
 (``sc-sbi-condition --split last``), so their matrices are held out too. ``floor_view`` puts the summary in the shape of ``noise_floor.floor_ratios``, for ``plot_noise_floor``.
+
+The after-errors check (agreed 9 December 2026) reads the same plays a second way. Every matrix above is
+post-correct, where the previous choice is the previous category, so a trace of the choices and BE's learning predict
+a shift towards the same side. After an error they part: a choice trace leans towards the side just chosen, BE (which
+learns the true category) towards the other. ``towards_choice`` is one number per draw of choices: after errors (and,
+for reference, after correct trials), P(B | previous choice B) - P(B | previous choice A), averaged over the bin
+centres; above 0 towards the previous choice, below 0 away from it. ``after_errors`` adds the update matrix after
+errors (coarser bins, thin columns left out); ``after_errors_tables`` lays out both for the mouse, the networks and BE
+and SC, and ``towards_by_mouse``, ``towards_tests`` and ``cohort_matrix`` read them. Neither is scored against a
+floor. The sign alone does not identify a choice trace, so the mice are read against BE's and SC's plays, which carry
+the following at their fits, not against 0. A criterion that drifts slowly, with no trial-to-trial update at all,
+gives a number above 0 after errors (an error on an A sound is likelier while the criterion leans B, and so is the
+next B choice). Both models' repulsion from the previous percept, on its own, gives a number below 0 after correct
+trials and above 0 after errors. Simulated over the priors, BE's learning outweighs it (well below 0 after errors);
+SC's one-trial learning is small, so SC's number sits below 0 after correct trials and near 0 after errors.
 """
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pandas as pd
+from behav_utils.analysis import rank_test
 from behav_utils.data import pool_arrays
-from behav_utils.readouts import cumulative_gaussian, fit_psychometric, matrix_error
+from behav_utils.readouts import UpdateMatrix, cumulative_gaussian, fit_psychometric, matrix_error
 
 from sound_categorisation.disrnn import sweep
 from sound_categorisation.disrnn.data import FEATURES, Fold
-from sound_categorisation.inference.selection import empirical_target, fold_sessions, target_from_choices
-from sound_categorisation.settings import BASE_SEED, DISRNN_PLAYS, GS_N_BINS
+from sound_categorisation.inference.grid_search import score_choices
+from sound_categorisation.inference.selection import (
+    choice_matrices,
+    empirical_target,
+    fold_sessions,
+    target_from_choices,
+)
+from sound_categorisation.settings import (
+    AFTER_ERRORS_MIN_PAIRS,
+    AFTER_ERRORS_N_BINS,
+    BASE_SEED,
+    DISRNN_PLAYS,
+    GS_N_BINS,
+)
 
 FIT_TARGET = 'update_matrix'
 STIMULUS = FEATURES.index('stimulus')
@@ -47,6 +77,9 @@ SUMMARY_COLUMNS = ('animal', 'model', 'stat', 'value')
 MATRIX_COLUMNS = ('animal', 'fold', 'model', 'row', 'col', 'value')
 MOUSE = 'mouse'
 FITS = ('BE', 'SC')
+AFTER = ('error', 'correct')              # the previous trial's outcome the after-errors check reads, its reference
+AFTER_ERRORS_COLUMNS = ('animal', 'fold', 'model', 'after', 'towards_choice', 'n_after_a', 'n_after_b', 'n_draws')
+POST_ERROR_COLUMNS = MATRIX_COLUMNS + ('n_pairs',)
 
 
 def test_parts(records, folds: list[Fold], split: str) -> dict:
@@ -91,9 +124,9 @@ def mean_matrix(matrices) -> np.ndarray:
 
 
 def score_network(task_id: int, params, labels: dict, parts: dict, n_plays: int) -> tuple:
-    """One round-2 network on its fold's test sessions, mouse by mouse: ``(rows, matrices)``, rows of
-    ``SCORE_COLUMNS`` and ``{mouse: the mean of its plays' matrices}``. The network plays all its sequences at once,
-    ``n_plays`` times each."""
+    """One round-2 network on its fold's test sessions, mouse by mouse: ``(rows, matrices, after)``, rows of
+    ``SCORE_COLUMNS``, ``{mouse: the mean of its plays' matrices}`` and ``{mouse: after_errors of its plays}``. The
+    network plays all its sequences at once, ``n_plays`` times each."""
     from sound_categorisation.disrnn import agent, networks, training
     fold, network = int(labels['fold']), str(labels['network'])
     tests = parts[fold]['sequences']
@@ -106,22 +139,24 @@ def score_network(task_id: int, params, labels: dict, parts: dict, n_plays: int)
     plays = agent.play(quiet, params, xs[..., STIMULUS], sequences.category_array(), real, sequences.subjects,
                        n_plays=n_plays, seed=BASE_SEED + 1000 * task_id)
     n_trials = sequences.n_trials
-    rows, matrices = [], {}
+    rows, matrices, after = [], {}, {}
     for animal in sorted(set(sequences.animals)):
         columns = [j for j, a in enumerate(sequences.animals) if a == animal]
         pooled, held_out, _ = parts[fold]['animals'][animal]
         if not np.allclose(_flat(xs[..., STIMULUS], n_trials, columns), pooled['stimuli']):
             raise ValueError(f'{animal}, fold {fold}: the sequences and the pooled test sessions do not line up')
-        played = play_matrices([_flat(c, n_trials, columns) for c in plays], pooled)
+        draws = [_flat(c, n_trials, columns) for c in plays]
+        played = play_matrices(draws, pooled)
         errors = [matrix_error(held_out, m) for m in played]
         matrices[animal] = mean_matrix(played)
+        after[animal] = after_errors(draws, pooled)
         scored = _flat(log_lik, n_trials, columns)
         scored = scored[np.isfinite(scored)]
         rows.append({'task': task_id, 'fold': fold, 'network': network, 'kind': labels['kind'],
                      'value': float(labels['value']), 'step': int(labels['step']), 'copy': int(labels['copy']),
                      'animal': animal, 'um_error': _finite_mean(errors), 'log_lik': float(scored.mean()),
                      'n_trials': int(scored.size), 'n_plays': n_plays})
-    return rows, matrices
+    return rows, matrices, after
 
 
 def no_history(parts: dict) -> pd.DataFrame:
@@ -218,12 +253,13 @@ def summary(scores: pd.DataFrame, chosen: pd.DataFrame, references: pd.DataFrame
     return out
 
 
-def fit_matrices(parts: dict, fits_run, *, distribution: str = 'uniform', n_sims: int = DISRNN_PLAYS,
-                 seed: int = BASE_SEED, jobs: int = 1) -> dict:
-    """``{(fold, mouse, model): matrix}`` for BE and SC on each fold's test sessions: the pooled network's
-    saved posterior median (``sc-sbi-condition``'s fit: on all sessions, or with ``--split last`` on the sessions
-    before the last) simulated ``n_sims`` times, the matrices averaged; ``jobs`` mice and models at a time. A mouse
-    or model without a saved fit is left out."""
+def fit_readouts(parts: dict, fits_run, *, distribution: str = 'uniform', n_sims: int = DISRNN_PLAYS,
+                 seed: int = BASE_SEED, jobs: int = 1) -> tuple:
+    """BE and SC on each fold's test sessions: ``(matrices, after)``, each keyed ``(fold, mouse, model)``. The pooled
+    network's saved posterior median (``sc-sbi-condition``'s fit: on all sessions, or with ``--split last`` on the
+    sessions before the last) is simulated ``n_sims`` times; ``matrices`` holds the mean of those simulations'
+    matrices, ``after`` their ``after_errors``. ``jobs`` mice and models at a time. A mouse or model without a saved
+    fit is left out."""
     from sound_categorisation.inference.blocked_update import posterior_path
     from sound_categorisation.inference.cv_utils import read_cv_result
 
@@ -242,19 +278,20 @@ def fit_matrices(parts: dict, fits_run, *, distribution: str = 'uniform', n_sims
                     work.append(((fold, animal, model), (model, dict(theta), p['animals'][animal][0], n_sims,
                                                          seed + 1000 * fold)))
     if jobs == 1:
-        matrices = [_fit_matrix(*args) for _, args in work]
+        read = [_fit_readouts(*args) for _, args in work]
     else:
         from joblib import Parallel, delayed
-        matrices = Parallel(n_jobs=jobs)(delayed(_fit_matrix)(*args) for _, args in work)
-    return {key: m for (key, _), m in zip(work, matrices)}
+        read = Parallel(n_jobs=jobs)(delayed(_fit_readouts)(*args) for _, args in work)
+    return ({key: m for (key, _), (m, _) in zip(work, read)}, {key: a for (key, _), (_, a) in zip(work, read)})
 
 
-def _fit_matrix(model: str, theta: dict, pooled, n_sims: int, seed: int) -> np.ndarray:
-    from sound_categorisation.inference.selection import simulated_target
+def _fit_readouts(model: str, theta: dict, pooled, n_sims: int, seed: int) -> tuple:
+    """One fit's simulations on ``pooled``'s trials, read both ways: ``(mean matrix, after_errors)``."""
+    from sound_categorisation.inference.selection import simulated_choices
     from sound_categorisation.settings import SBI_BURN_IN
-    sims = [np.asarray(simulated_target(model.lower(), theta, pooled, FIT_TARGET, GS_N_BINS, SBI_BURN_IN, seed + k),
-                       dtype=float) for k in range(n_sims)]
-    return mean_matrix(sims)
+    sims = [np.asarray(simulated_choices(model.lower(), theta, pooled, SBI_BURN_IN, seed + k), dtype=float)
+            for k in range(n_sims)]
+    return mean_matrix(play_matrices(sims, pooled)), after_errors(sims, pooled)
 
 
 def _matrix_rows(matrix, animal: str, fold: int, model: str) -> list:
@@ -263,36 +300,51 @@ def _matrix_rows(matrix, animal: str, fold: int, model: str) -> list:
             for (i, j), v in np.ndenumerate(m)]
 
 
+def _by_network_model(per_task: dict, scores: pd.DataFrame, chosen: pd.DataFrame) -> dict:
+    """``{(model, fold, mouse): [one value per task]}``: each task's value of each mouse (``per_task``: ``{task id:
+    {mouse: value}}``) gathered under the summary model it is (``network_models``), so a setting's copies sit
+    together."""
+    keys = ['fold', 'network', 'kind', 'value', 'step']
+    tasks = scores[keys + ['task']].drop_duplicates()
+    gathered = {}
+    for model, group in network_models(chosen).groupby('model'):
+        picked = tasks.merge(group[keys].drop_duplicates(), on=keys)
+        for task, fold in zip(picked['task'], picked['fold']):
+            for animal, v in per_task.get(int(task), {}).items():
+                gathered.setdefault((model, int(fold), animal), []).append(v)
+    return gathered
+
+
 def matrix_table(matrices: dict, scores: pd.DataFrame, chosen: pd.DataFrame, parts: dict,
                  fits: dict | None = None) -> pd.DataFrame:
     """The matrices for the figures, long (``MATRIX_COLUMNS``), per mouse, fold and model: ``mouse`` (its held-out
     matrix), the six networks (``network_models``: each task's mean over the plays, then the mean over the copies),
-    and BE and SC (``fit_matrices``, as ``BE (SBI pooled)``, ``SC (SBI pooled)``).
+    and BE and SC (``fit_readouts``' matrices, as ``BE (SBI pooled)``, ``SC (SBI pooled)``).
 
     Args:
         matrices: ``{task id: score_network's matrices}``.
         scores: ``score_network``'s rows (for each task's fold, network, kind, value and step).
         chosen: ``chosen.csv``.
         parts: ``test_parts``.
-        fits: ``fit_matrices``, or None.
+        fits: ``fit_readouts``' matrices, or None.
     """
     rows = []
     for fold, p in sorted(parts.items()):
         for animal, (_, held_out, _) in sorted(p['animals'].items()):
             rows += _matrix_rows(held_out, animal, fold, MOUSE)
-    keys = ['fold', 'network', 'kind', 'value', 'step']
-    tasks = scores[keys + ['task']].drop_duplicates()
-    for model, group in network_models(chosen).groupby('model'):
-        picked = tasks.merge(group[keys].drop_duplicates(), on=keys)
-        by_fold_animal = {}
-        for task, fold in zip(picked['task'], picked['fold']):
-            for animal, m in matrices.get(int(task), {}).items():
-                by_fold_animal.setdefault((int(fold), animal), []).append(m)
-        for (fold, animal), ms in sorted(by_fold_animal.items()):
+    for model, group in _groups_in_order(_by_network_model(matrices, scores, chosen)):
+        for (fold, animal), ms in group:
             rows += _matrix_rows(mean_matrix(ms), animal, fold, model)
     for (fold, animal, model), m in sorted((fits or {}).items()):
         rows += _matrix_rows(m, animal, fold, f'{model} (SBI pooled)')
     return pd.DataFrame(rows, columns=list(MATRIX_COLUMNS))
+
+
+def _groups_in_order(gathered: dict) -> list:
+    """``_by_network_model``'s values as ``[(model, [((fold, mouse), values), ...]), ...]``, models in name order and
+    each model's folds and mice in order: the order the tables were written in before 9 December 2026."""
+    models = sorted({model for model, _, _ in gathered})
+    return [(model, sorted(((f, a), v) for (m, f, a), v in gathered.items() if m == model)) for model in models]
 
 
 def matrix(table: pd.DataFrame, animal: str, model: str, fold: int | None = None) -> np.ndarray:
@@ -309,6 +361,176 @@ def matrix(table: pd.DataFrame, animal: str, model: str, fold: int | None = None
         m[r['row'].to_numpy(int), r['col'].to_numpy(int)] = r['value'].to_numpy(float)
         per_fold.append(m)
     return mean_matrix(per_fold)
+
+
+# ── after errors ─────────────────────────────────────────────────────────────
+
+def _centres(n_bins: int) -> np.ndarray:
+    edges = np.linspace(-1, 1, n_bins + 1)
+    return (edges[:-1] + edges[1:]) / 2
+
+
+def towards_choice(choices, pooled: dict, after: str = 'error', correct=None) -> tuple:
+    """The after-errors check's number on one draw of ``choices`` made on ``pooled``'s trials: ``(value, pairs after
+    an A choice, pairs after a B choice)``.
+
+    The pairs are ``fit_update_matrix``'s (``selection.choice_matrices``): both trials responded, not across a session
+    start, the previous trial an error (``after='error'``, scored 0) or correct (``'correct'``). They are split by
+    the previous choice, a psychometric is fitted to each half (behav_utils' ``fit_psychometric``), and the value is
+    the mean over the ``GS_N_BINS`` bin centres of P(B | previous choice B) - P(B | previous choice A). Above 0 the
+    next choice leans towards the previous choice, below 0 away from it (after an error, towards the previous
+    category); what moves it besides a choice trace is in the module docstring. NaN when a half has fewer than
+    ``AFTER_ERRORS_MIN_PAIRS`` pairs or its fit fails. Scored by the task, or by ``correct`` (the mouse's own score,
+    ``pooled['correct']``).
+    """
+    if after not in AFTER:
+        raise ValueError(f'after must be one of {AFTER}, got {after!r}')
+    choices = np.asarray(choices, dtype=float)
+    if correct is None:
+        correct = score_choices(choices, pooled['truth'], pooled['task'])
+    correct = np.asarray(correct, dtype=float)
+    if choices.size < 2:
+        return np.nan, 0, 0
+    responded = ~np.asarray(pooled['no_response'], dtype=bool)
+    pairs = (responded[1:] & responded[:-1] & np.asarray(pooled['prev_has_prev'], dtype=bool)[1:]
+             & (correct[:-1] == (0.0 if after == 'error' else 1.0)))
+    previous, current = choices[:-1], choices[1:]
+    stimuli = np.asarray(pooled['stimuli'], dtype=float)[1:]
+    centres = _centres(GS_N_BINS)
+    curves, counts = {}, {}
+    for side in (0.0, 1.0):
+        half = pairs & (previous == side)
+        counts[side] = int(half.sum())
+        if counts[side] < AFTER_ERRORS_MIN_PAIRS:
+            continue
+        fit = fit_psychometric(stimuli[half], current[half], centres)
+        if fit.get('success', False):
+            curves[side] = np.asarray(fit['y_fit'], dtype=float)
+    value = float(np.mean(curves[1.0] - curves[0.0])) if len(curves) == 2 else np.nan
+    return value, counts[0.0], counts[1.0]
+
+
+def after_errors(draws, pooled: dict, correct=None) -> dict:
+    """The after-errors check on draws of choices made on ``pooled``'s trials (a network's plays, a fit's
+    simulations; the mouse: its own choices as one draw, with ``correct`` its score).
+
+    Returns:
+        ``{'towards': {after: (value, pairs after A, pairs after B, draws)}, 'matrix': ..., 'n_pairs': ...}``.
+        ``towards``: ``towards_choice`` after errors and after correct trials, the value the mean over the draws that
+        give one (``draws`` of them), the pairs the mean over all the draws. ``matrix``: the update matrix after
+        errors (``selection.choice_matrices`` with 'post_error', ``AFTER_ERRORS_N_BINS`` bins), the mean over the
+        draws, with a column NaN where its pairs (the mean over the draws) fall below ``AFTER_ERRORS_MIN_PAIRS``;
+        ``n_pairs``: those pairs per column.
+    """
+    draws = [np.asarray(c, dtype=float) for c in draws]
+    towards = {}
+    for after in AFTER:
+        read = [towards_choice(c, pooled, after, correct) for c in draws]
+        values = np.asarray([v for v, _, _ in read], dtype=float)
+        towards[after] = (_finite_mean(values), float(np.mean([a for _, a, _ in read])),
+                          float(np.mean([b for _, _, b in read])), int(np.isfinite(values).sum()))
+    fits = [choice_matrices(c, pooled, AFTER_ERRORS_N_BINS, correct=correct, trial_filter='post_error')
+            for c in draws]
+    n_pairs = np.mean([info['bin_counts'] for _, _, info in fits], axis=0)
+    matrix = mean_matrix([um for um, _, _ in fits])
+    matrix[:, n_pairs < AFTER_ERRORS_MIN_PAIRS] = np.nan
+    return {'towards': towards, 'matrix': matrix, 'n_pairs': n_pairs}
+
+
+def _combined(readouts: list) -> dict:
+    """Several ``after_errors`` (a setting's copies) as one: values and matrices the mean over those that have one,
+    pairs the mean, draws summed."""
+    towards = {}
+    for after in AFTER:
+        parts = [r['towards'][after] for r in readouts]
+        towards[after] = (_finite_mean([p[0] for p in parts]), float(np.mean([p[1] for p in parts])),
+                          float(np.mean([p[2] for p in parts])), int(sum(p[3] for p in parts)))
+    return {'towards': towards, 'matrix': mean_matrix([r['matrix'] for r in readouts]),
+            'n_pairs': np.mean([r['n_pairs'] for r in readouts], axis=0)}
+
+
+def after_errors_tables(after: dict, scores: pd.DataFrame, chosen: pd.DataFrame, parts: dict,
+                        fits: dict | None = None) -> tuple:
+    """The after-errors check's two tables, per mouse, fold and model, the models named as in ``matrix_table``:
+    ``(towards, matrices)``. ``towards`` (``AFTER_ERRORS_COLUMNS``, written as ``after_errors.csv``): the
+    ``towards_choice`` value after errors and after correct trials, with the mean pairs after an A and a B choice and
+    the draws that gave a value. ``matrices`` (``POST_ERROR_COLUMNS``, ``matrices_post_error.csv``): the update
+    matrices after errors, with each column's pairs. The mouse: its own choices on its test sessions, scored as the
+    rig scored them; the networks: their plays (``score_network``), the copies combined; BE and SC: ``fit_readouts``.
+
+    Args:
+        after: ``{task id: score_network's after}``.
+        scores: ``score_network``'s rows.
+        chosen: ``chosen.csv``.
+        parts: ``test_parts``.
+        fits: ``fit_readouts``' after, or None.
+    """
+    entries = []
+    for fold, p in sorted(parts.items()):
+        for animal, (pooled, _, _) in sorted(p['animals'].items()):
+            entries.append((animal, fold, MOUSE,
+                            after_errors([pooled['choices']], pooled, correct=pooled['correct'])))
+    for model, group in _groups_in_order(_by_network_model(after, scores, chosen)):
+        for (fold, animal), readouts in group:
+            entries.append((animal, fold, model, _combined(readouts)))
+    for (fold, animal, model), r in sorted((fits or {}).items()):
+        entries.append((animal, fold, f'{model} (SBI pooled)', r))
+    towards, cells = [], []
+    for animal, fold, model, r in entries:
+        for kind in AFTER:
+            value, n_a, n_b, n_draws = r['towards'][kind]
+            towards.append({'animal': animal, 'fold': int(fold), 'model': model, 'after': kind,
+                            'towards_choice': value, 'n_after_a': n_a, 'n_after_b': n_b, 'n_draws': n_draws})
+        for row in _matrix_rows(r['matrix'], animal, fold, model):
+            cells.append({**row, 'n_pairs': float(r['n_pairs'][row['col']])})
+    return (pd.DataFrame(towards, columns=list(AFTER_ERRORS_COLUMNS)),
+            pd.DataFrame(cells, columns=list(POST_ERROR_COLUMNS)))
+
+
+def towards_by_mouse(table: pd.DataFrame, after: str = 'error') -> pd.DataFrame:
+    """``after_errors.csv`` as one row per mouse and one column per model: ``towards_choice`` after errors (or after
+    correct trials), the mean over the folds that have one."""
+    t = table[table['after'] == after]
+    out = t.pivot_table(index='animal', columns='model', values='towards_choice', aggfunc='mean', dropna=False)
+    out.columns.name = None
+    return out
+
+
+def towards_tests(table: pd.DataFrame, models=None, after: str = 'error') -> pd.DataFrame:
+    """The mice's ``towards_choice`` against each model's on the same mice (``towards_by_mouse``), paired by mouse:
+    behav_utils' ``rank_test`` (Wilcoxon signed-rank, two-sided). One row per model: the mice with both values, both
+    medians, the median of the differences (mouse - model), p and the smallest p possible with that many mice."""
+    wide = towards_by_mouse(table, after)
+    if MOUSE not in wide:
+        raise KeyError('no mouse rows in the table')
+    models = [m for m in (models or wide.columns) if m != MOUSE and m in wide]
+    rows = []
+    for model in models:
+        test = rank_test(wide[MOUSE], wide[model], paired=True)
+        both = wide[[MOUSE, model]].dropna()
+        rows.append({'model': model, 'n': test.n_a, 'mouse': test.median_a, 'model_value': test.median_b,
+                     'difference': float((both[MOUSE] - both[model]).median()) if len(both) else np.nan,
+                     'p': test.p, 'min_p': test.min_p, 'note': test.note})
+    return pd.DataFrame(rows, columns=['model', 'n', 'mouse', 'model_value', 'difference', 'p', 'min_p', 'note'])
+
+
+def cohort_matrix(table: pd.DataFrame, model: str, *, min_share: float = 0.5) -> tuple:
+    """One model's update matrix after errors over the mice (``matrices_post_error.csv``): ``(UpdateMatrix, pairs per
+    column)``. Each mouse's matrix (``matrix``: the mean over its folds) enters behav_utils' ``UpdateMatrix.average``
+    with equal weight, keeping the cells that at least ``min_share`` of the mice have (its ``coverage`` says how
+    many); the pairs per column are summed over the mice and folds."""
+    rows = table[table['model'] == model]
+    if rows.empty:
+        raise KeyError(f'no {model!r} matrices after errors')
+    animals = sorted(rows['animal'].unique())
+    items = [UpdateMatrix.from_matrix(matrix(rows, a, model), trial_filter='post_error') for a in animals]
+    with warnings.catch_warnings():                   # the wrapped matrices carry no conditional curves: all NaN
+        warnings.simplefilter('ignore', RuntimeWarning)
+        average = UpdateMatrix.average(items, min_sources=max(1, int(np.ceil(min_share * len(items)))))
+    n_bins = average.n_bins
+    pairs = (rows.drop_duplicates(['animal', 'fold', 'col']).groupby('col')['n_pairs'].sum()
+             .reindex(range(n_bins), fill_value=0.0).to_numpy(dtype=float))
+    return average, pairs
 
 
 def floor_view(summary_table: pd.DataFrame) -> pd.DataFrame:

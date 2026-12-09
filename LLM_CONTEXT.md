@@ -113,7 +113,7 @@ to test BE against SC.
   by −0.02 and −0.03 (HET medians), against observed 95 % intervals of ±0.14 to ±0.22.
 
 ## Repository shape
-Two packages, imports one way: `sound_categorisation` (project) → `behav_utils` (library, v1.1.0). Both are
+Two packages, imports one way: `sound_categorisation` (project) → `behav_utils` (library, v1.2.0). Both are
 pip installed (`pip install -e .`, which pulls `behav_utils[store]` from its tagged release and installs the
 `sc-*` commands); nothing in the packages manipulates `sys.path`. Import library names from their public
 homes (`behav_utils.data`, `.stats`, `.readouts`, `.models`, …), never from module paths below them. Layout
@@ -223,7 +223,8 @@ networks train, are scored beside BE and SC and have their latents read, `sc-dis
 2026 from its round 1: disRNNs read at the end of training, the latents read on the all-mice network, the one-mouse
 disRNNs for fit only; from 9 December the latents are read as Miller et al. (2023) read theirs, by their sigmas and
 update rules (`latents.input_table`, `orient`, `rule_split`), with no count across copies; both cohorts' runs on the
-session split are done, split 2 is next), the figures and the writing. Dropped on 29 November:
+session split are done, split 2 is next; from 9 December `sc-disrnn-score` also writes the after-errors check,
+`after_errors.csv` and `matrices_post_error.csv`, where a choice trace and BE's learning predict opposite shifts; SC's is near 0 there, and drift and repulsion move the number too, so the mice are read against the models' plays), the figures and the writing. Dropped on 29 November:
 the direct model classifier, whose message the noise floor, the range check's separability and the confusion matrix
 already carry. The thesis claims follow what this cohort shows; the PhD proposal's predictions are background and
 future work, not its frame.

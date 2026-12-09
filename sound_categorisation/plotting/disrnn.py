@@ -8,6 +8,8 @@ one panel each, from the run's tables (no JAX):
     <split>/summary.csv      sc-disrnn-score       plot_likelihoods (the error over the floor: noise_floor's
                                                    plot_noise_floor on disrnn.score.floor_view)
     <split>/matrices.csv     sc-disrnn-score       cv.plot_update_matrix on disrnn.score.matrix
+    <split>/after_errors.csv sc-disrnn-score       plot_towards_choice on disrnn.score.towards_by_mouse
+    <split>/matrices_post_error.csv                plot_after_error_matrix on disrnn.score.cohort_matrix
     <split>/latents/*.csv    sc-disrnn-latents     plot_open_counts and plot_by_strength on latents.open_counts,
                                                    plot_bottlenecks, plot_graph, plot_update_rule, plot_choice_rule
     disrnn.synthetic         notebook 15           plot_tracking (session_trace), plot_by_model (tracking_table)
@@ -30,7 +32,8 @@ from sound_categorisation.plotting.noise_floor import STYLE
 from sound_categorisation.settings import DISRNN_OPEN_SIGMA as OPEN_SIGMA
 
 __all__ = ['plot_sweep', 'plot_open_counts', 'plot_bottlenecks', 'plot_graph', 'plot_update_rule',
-           'plot_choice_rule', 'plot_likelihoods', 'plot_by_strength', 'plot_by_model', 'plot_tracking']
+           'plot_choice_rule', 'plot_likelihoods', 'plot_by_strength', 'plot_by_model', 'plot_tracking',
+           'plot_towards_choice', 'plot_after_error_matrix']
 
 DISRNN_COLOUR, GRU_COLOUR = STYLE['disrnn own']['color'], STYLE['gru own']['color']
 NODE_NAMES = {'stimulus': 'sound', 'prev_stimulus': 'prev. sound', 'prev_choice': 'prev. choice',
@@ -352,4 +355,56 @@ def plot_tracking(trace: pd.DataFrame, *, ax=None):
     ax.set_ylabel('z-scored')
     ax.spines[['top', 'right']].set_visible(False)
     ax.legend(frameon=False, fontsize=7, loc='upper left', bbox_to_anchor=(1.0, 1.0))
+    return ax
+
+
+TOWARDS_STYLE = {'mouse': dict(marker='o', color='k', ms=4, label='mice'),
+                 'BE (SBI pooled)': STYLE['BE'], 'SC (SBI pooled)': STYLE['SC']}
+
+
+def plot_towards_choice(by_mouse: pd.DataFrame, *, models=('mouse', 'BE (SBI pooled)', 'SC (SBI pooled)',
+                                                          'disrnn all'), ax=None):
+    """The after-errors check's number, one column per model (``disrnn.score.towards_by_mouse``: one row per mouse):
+    each mouse a point, its points joined by a thin grey line, each model's median a bar; 0 dashed. Above 0 the next
+    choice leans towards the previous choice, below 0 (after errors) towards the previous category. Models the table
+    lacks are skipped. Returns the axes."""
+    ax = ax if ax is not None else plt.gca()
+    present = [m for m in models if m in by_mouse and by_mouse[m].notna().any()]
+    if not present:
+        raise ValueError(f'none of {list(models)} in the table; it has {list(by_mouse.columns)}')
+    d = by_mouse[present]
+    x = np.arange(len(present))
+    for _, row in d.iterrows():
+        ok = row.notna().to_numpy()
+        ax.plot(x[ok], row.to_numpy(float)[ok], '-', color='0.75', lw=0.6, zorder=1)
+    for k, model in enumerate(present):
+        style = dict(TOWARDS_STYLE.get(model, STYLE.get(model, {'marker': 'o', 'color': '0.4'})))
+        style.pop('label', None)
+        v = d[model].dropna()
+        ax.plot(np.full(len(v), k), v, ls='', zorder=2, **style)
+        ax.plot([k - 0.25, k + 0.25], [v.median()] * 2, '-', color=style.get('color', 'k'), lw=2, zorder=3)
+    ax.axhline(0, color='k', lw=0.8, ls='--')
+    ax.set_xticks(x)
+    ax.set_xticklabels([f'{m}\n(n={d[m].notna().sum()})' for m in present], fontsize=7)
+    ax.set_xlim(-0.6, len(present) - 0.4)
+    ax.set_ylabel('P(B | prev. B) - P(B | prev. A)')
+    ax.spines[['top', 'right']].set_visible(False)
+    return ax
+
+
+def plot_after_error_matrix(matrix, n_pairs, *, title: str = '', vmin: float | None = None,
+                            vmax: float | None = None, colourbar: bool = True, ax=None):
+    """One update matrix after errors (``disrnn.score.cohort_matrix``: an ``UpdateMatrix`` averaged over the mice),
+    drawn by behav_utils' ``plot_update_matrix``, each column labelled with its pairs (``n_pairs``) and, for an
+    average, the mice that have it. Returns the axes."""
+    from behav_utils.plotting import plot_update_matrix
+    ax = ax if ax is not None else plt.gca()
+    plot_update_matrix(matrix, ax=ax, vmin=vmin, vmax=vmax, colorbar=colourbar, title=title)
+    mice = matrix.coverage.max(axis=0) if matrix.coverage is not None else None
+    labels = [f'{c:.2f}\nn={n:.0f}' + (f'\n{int(m)} mice' if mice is not None else '')
+              for c, n, m in zip(matrix.centres, np.asarray(n_pairs, float),
+                                 mice if mice is not None else [None] * matrix.n_bins)]
+    ax.set_xticklabels(labels, fontsize=6, rotation=0)
+    if title:
+        ax.set_title(title, fontsize=9)
     return ax

@@ -12,7 +12,10 @@ cohort holding these animals (a synthetic subset's source, e.g. ``synthetic_unif
 195866b``). Both optional: without them the summary has the networks and no history's likelihood. Writes ``<split>/scores.csv`` (every network, copy, fold and mouse), ``<split>/summary.csv``
 (one row per mouse, model and stat: ``um_error``, ``over_floor``, ``likelihood``), ``<split>/matrices.csv`` (the
 update matrices for the figures: the mouse's held-out one, the networks', and with ``--fits-run`` BE's and SC's) and
-``<split>/meta_summary.json``.
+``<split>/meta_summary.json``. The after-errors check (``disrnn/score.py``), from the same plays and simulations:
+``<split>/after_errors.csv`` (per mouse, fold and model, the shift towards the previous choice after errors and after
+correct trials) and ``<split>/matrices_post_error.csv`` (the update matrices after errors, with each column's pairs);
+the files above are unchanged by it.
 ``--preset`` must be the one the networks were trained with (the default for all three disRNN commands). Laptop, in
 the sound_cat_disrnn environment; ``--jobs`` networks (then BE/SC fits) at a time, one thread each.
 """
@@ -107,13 +110,17 @@ def run(a):
     else:
         from joblib import Parallel, delayed
         results = Parallel(n_jobs=a.jobs)(delayed(score.score_network)(*job) for job in jobs)
-    scores = pd.DataFrame([r for rows, _ in results for r in rows], columns=list(score.SCORE_COLUMNS))
+    scores = pd.DataFrame([r for rows, _, _ in results for r in rows], columns=list(score.SCORE_COLUMNS))
     scores.to_csv(directory / 'scores.csv', index=False)
-    fits_matrices = (score.fit_matrices(parts, fits, distribution=a.distribution, n_sims=a.plays, jobs=a.jobs)
-                     if a.fits_run else None)
-    matrices = score.matrix_table({task_id: m for task_id, (_, m) in enumerate(results)}, scores, chosen, parts,
+    fits_matrices, fits_after = (score.fit_readouts(parts, fits, distribution=a.distribution, n_sims=a.plays,
+                                                    jobs=a.jobs) if a.fits_run else (None, None))
+    matrices = score.matrix_table({task_id: m for task_id, (_, m, _) in enumerate(results)}, scores, chosen, parts,
                                   fits_matrices)
     matrices.to_csv(directory / 'matrices.csv', index=False)
+    towards, after_matrices = score.after_errors_tables({task_id: e for task_id, (_, _, e) in enumerate(results)},
+                                                        scores, chosen, parts, fits_after)
+    towards.to_csv(directory / 'after_errors.csv', index=False)
+    after_matrices.to_csv(directory / 'matrices_post_error.csv', index=False)
 
     table = score.summary(scores, chosen, score.no_history(parts), floor, errors, split=a.split)
     table.to_csv(directory / 'summary.csv', index=False)
@@ -125,6 +132,9 @@ def run(a):
         index='model', columns='stat', values='value', aggfunc='median')
     print('medians over the mice:')
     print(medians.round(3).to_string())
+    print('after errors, the shift towards the previous choice (> 0) or the previous category (< 0), medians over '
+          'the mice:')
+    print(score.towards_by_mouse(towards).median().round(3).to_string())
     again = sweep.retried(directory, 'score')
     print(f'round-2 networks trained again after diverging: {len(again)}'
           + (f' (tasks {", ".join(map(str, again))})' if again else ''))

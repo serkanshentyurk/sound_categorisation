@@ -41,7 +41,8 @@ The rules are drawn at the mouse's own latent values: each latent over its 5-95 
 sessions, the others at their medians. Update rule: for each previous trial (a sound in
 ``settings.DISRNN_RULE_STIMULI``, either choice, the outcome that choice earned), the latent's change in one step.
 Timescale: the update rule's slope over the latent's 10-90 % range gives its retention r = 1 + slope, and -1/ln(r)
-trials (inf for r >= 1, 0 for r <= 0); the median over the previous trials. Choice rule: the log-odds of B at each
+trials (inf for r >= 1, 0 for r <= 0); the median over the previous trials. Near r = 1 the timescale rests on a slope
+near 0 and swings with it, so ``slow`` flags r >= ``settings.DISRNN_SLOW_RETENTION`` (0.95: 19.5 trials and up). Choice rule: the log-odds of B at each
 sound in ``settings.DISRNN_RULE_SOUNDS``; choice weight: its change from the latent's 10 % value to its 90 % value at
 sound 0. A latent's sign is arbitrary, so copies of one latent can come out mirrored; ``orient`` signs each so that
 its choice weight (the median over the mice) is positive. Update-rule split: the rule's mean change times the previous
@@ -66,6 +67,7 @@ from sound_categorisation.settings import (
     DISRNN_RULE_POINTS,
     DISRNN_RULE_SOUNDS,
     DISRNN_RULE_STIMULI,
+    DISRNN_SLOW_RETENTION,
 )
 
 ONE, ALL_MICE = 'hk_disentangled_rnn', 'multisubject_dis_rnn'    # the parameters' modules (networks.DisRnnOne/All)
@@ -284,6 +286,12 @@ def timescale(values: np.ndarray, deltas: np.ndarray, low: float, high: float) -
     return float(r), float(-1.0 / np.log(r))
 
 
+def slow(retention) -> np.ndarray:
+    """Whether a retention r (``readouts.csv``) is at or above ``DISRNN_SLOW_RETENTION``: its timescale is then no
+    measurement, only "slow" (a slope near 0, and inf at r >= 1). NaN r is not flagged."""
+    return np.asarray(retention, dtype=float) >= DISRNN_SLOW_RETENTION
+
+
 def previous_trials() -> np.ndarray:
     """The previous trials the update rules are drawn at: (n, 3) rows of (prev_stimulus, prev_choice, prev_outcome)
     as ``data`` codes them, each sound of ``DISRNN_RULE_STIMULI`` with each choice (-1 A, +1 B) and the outcome it
@@ -418,8 +426,8 @@ def _read_latent(params, j: int, q: np.ndarray, subject: int, animal: str, befor
         d = deltas[k * points:(k + 1) * points]
         kept.append(timescale(grid, d, q[1, j], q[3, j]))
         rules += [(animal, j, float(s), float(c), float(o), float(v), float(dv)) for v, dv in zip(grid, d)]
-    retention = float(np.nanmedian([r for r, _ in kept]))
-    scale = float(np.nanmedian([t for _, t in kept]))
+    retention = _nanmedian([r for r, _ in kept])
+    scale = _nanmedian([t for _, t in kept])
     sounds = np.asarray(DISRNN_RULE_SOUNDS, dtype=float)
     choice_states = np.tile(q[2], (len(sounds) * points + 2, 1))
     choice_states[:len(sounds) * points, j] = np.tile(grid, len(sounds))
@@ -430,6 +438,14 @@ def _read_latent(params, j: int, q: np.ndarray, subject: int, animal: str, befor
                      for s, v, lg in zip(sound[:-2], choice_states[:-2, j], logits[:-2])]
     readouts.append((animal, j, float(q[1, j]), float(q[2, j]), float(q[3, j]), retention, scale,
                      float(logits[-1] - logits[-2])))
+
+
+def _nanmedian(values) -> float:
+    """The median of the values that are not NaN (inf counts); NaN, without numpy's All-NaN warning, when none is:
+    a latent whose values have no spread on the mouse's trials gives no timescale."""
+    v = np.asarray(values, dtype=float)
+    v = v[~np.isnan(v)]
+    return float(np.median(v)) if v.size else np.nan
 
 
 # ── from the rules ───────────────────────────────────────────────────────────
@@ -491,7 +507,7 @@ def rule_split(rules: pd.DataFrame, readouts: pd.DataFrame) -> pd.DataFrame:
     if out['span'].isna().any():
         raise ValueError('a latent of the rules has no readouts (its 10-90 % range)')
     for column in terms.columns:
-        out[column] = out[column] / out['span']
+        out[column] = out[column] / out['span'].where(out['span'] > 0)        # no range: NaN, not +-inf
     total = out['category'].abs() + out['choice'].abs()
     out['category_share'] = (out['category'].abs() / total).where(total > 0)
     return out[keys + list(SPLIT_COLUMNS)]
