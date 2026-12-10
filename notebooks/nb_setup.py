@@ -7,7 +7,7 @@ Notebooks READ tables that the `sc-*` commands wrote; they do not recompute. Eve
 with `open_run(report, cohort)` ('latest' unless `SC_NB_RUN` is set) and draws from its CSVs. Two
 exceptions use `load_experiment()`: a single-animal cell per notebook that walks the library pipeline so the
 numbers are traceable, and notebook 10, which computes point estimates (no resampling) for the expert
-sessions without light (`expert_sessions`).
+sessions without light (`expert_animals`: the mice and sessions model identification fits).
 
 Environment switches:
     SC_NB_SYNTHETIC=1   read the synthetic runs (`sc-make-synthetic-run`) and the in-memory synthetic
@@ -196,6 +196,17 @@ def expert_sessions(animal) -> list:
     return sessions
 
 
+def expert_animals(experiment) -> dict:
+    """{animal: its expert sessions without light}: the mice and sessions model identification fits, from
+    ``cohort.select_animals`` on MODEL_COHORT (the ``model_id_uniform`` preset, aborted trials dropped, at least
+    ``MODEL_ID_MIN_SESSIONS`` sessions). Under SC_NB_SYNTHETIC: every synthetic animal with ``expert_sessions``."""
+    if SYNTHETIC:
+        return {aid: s for aid, a in sorted(experiment.animals.items()) if (s := expert_sessions(a))}
+    from sound_categorisation.data.cohort import select_animals
+    records, _ = select_animals(MODEL_COHORT, preset=EXPERT_PRESET, experiment=experiment)
+    return {r.animal_id: r.sessions for r in sorted(records, key=lambda r: r.animal_id)}
+
+
 def cohorts_by_animal(animals) -> dict:
     """{animal: its cohort in config.yaml}, the smallest cohort that lists it (so not the umbrella 'all-mice');
     'synthetic' for every animal under SC_NB_SYNTHETIC, '?' for an animal no cohort lists."""
@@ -220,4 +231,4 @@ __all__ = ['SYNTHETIC', 'RUN', 'OPTO_COHORT', 'SWITCH_COHORT', 'MODEL_COHORT', '
            'banner', 'open_run', 'load_contrasts', 'load_levels', 'load_equivalence', 'load_group', 'load_trajectory', 'condition_dir',
            'load_readouts', 'load_switches', 'load_light_artefact', 'load_consensus', 'load_validation_tables',
            'load_experiment', 'first_animal',
-           'EXPERT_PRESET', 'expert_sessions', 'cohorts_by_animal']
+           'EXPERT_PRESET', 'expert_sessions', 'expert_animals', 'cohorts_by_animal']

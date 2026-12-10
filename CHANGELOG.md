@@ -3,6 +3,14 @@
 
 ## Unreleased
 
+- **Notebook 10 on model identification's own mice, with intervals on the midpoints (10 December 2026).** Figs 3.1
+  and 3.2. Notebook 10 took every animal with at least one `model_id_uniform` session; it now takes its animals and
+  sessions from `cohort.select_animals` on the all-mice cohort (new `nb_setup.expert_animals`), so it leaves out
+  animals with fewer than `MODEL_ID_MIN_SESSIONS` sessions as model identification does. Each animal's midpoint
+  gains a 95 % interval from a trial bootstrap of its pooled sessions (1,000 resamples; 200 under
+  `SC_NB_SYNTHETIC`), in the table and in a new section 3, which counts the animals whose interval lies above 0,
+  below 0 or across it. The aborted-trial fix of 29 November did not change this notebook: its `filter_trials`
+  call has always dropped aborts.
 - **After errors: the result and corrected texts (10 December 2026).** Text only: nothing computed changes. On the
   rescored runs the mice repeat their previous choice after an error more than BE and SC do at their fits (median
   +0.06 over the 19 mice, against about 0 and -0.07; paired Wilcoxon p = 0.002 and about 1e-4), and the all-mice
