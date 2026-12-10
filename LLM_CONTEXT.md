@@ -224,7 +224,11 @@ networks train, are scored beside BE and SC and have their latents read, `sc-dis
 disRNNs for fit only; from 9 December the latents are read as Miller et al. (2023) read theirs, by their sigmas and
 update rules (`latents.input_table`, `orient`, `rule_split`), with no count across copies; both cohorts' runs on the
 session split are done, split 2 is next; from 9 December `sc-disrnn-score` also writes the after-errors check,
-`after_errors.csv` and `matrices_post_error.csv`, where a choice trace and BE's learning predict opposite shifts; SC's is near 0 there, and drift and repulsion move the number too, so the mice are read against the models' plays), the figures and the writing. Dropped on 29 November:
+`after_errors.csv` and `matrices_post_error.csv`, where a choice trace and BE's learning predict opposite shifts,
+read against the models' plays since drift and repulsion move the number too; result 10 December: after an error the
+mice repeat their previous choice more than BE and SC at their fits (+0.06 against about 0 and -0.07) and less than
+the all-mice network (+0.10), which a habit and a slowly drifting side bias both explain; the lag analysis that would
+separate them is not run for the thesis), the figures and the writing. Dropped on 29 November:
 the direct model classifier, whose message the noise floor, the range check's separability and the confusion matrix
 already carry. The thesis claims follow what this cohort shows; the PhD proposal's predictions are background and
 future work, not its frame.

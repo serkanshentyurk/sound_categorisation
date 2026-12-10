@@ -37,8 +37,11 @@ floor. The sign alone does not identify a choice trace, so the mice are read aga
 the following at their fits, not against 0. A criterion that drifts slowly, with no trial-to-trial update at all,
 gives a number above 0 after errors (an error on an A sound is likelier while the criterion leans B, and so is the
 next B choice). Both models' repulsion from the previous percept, on its own, gives a number below 0 after correct
-trials and above 0 after errors. Simulated over the priors, BE's learning outweighs it (well below 0 after errors);
-SC's one-trial learning is small, so SC's number sits below 0 after correct trials and near 0 after errors.
+trials and above 0 after errors. Where each model ends up depends on its parameters: over the priors BE's learning
+can outweigh the repulsion by far, while at the real mice's fits (10 December 2026) BE sat near 0 after errors and SC
+below it. A number above the models' says that the mice repeat their previous choice after an error more than the
+models do, not why: a habit of repeating choices and a slowly drifting side bias give the same number. The same
+number from further back (lags) would tell them apart; it is not computed here.
 """
 
 from __future__ import annotations

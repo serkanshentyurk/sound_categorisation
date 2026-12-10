@@ -3,11 +3,20 @@
 
 ## Unreleased
 
+- **After errors: the result and corrected texts (10 December 2026).** Text only: nothing computed changes. On the
+  rescored runs the mice repeat their previous choice after an error more than BE and SC do at their fits (median
+  +0.06 over the 19 mice, against about 0 and -0.07; paired Wilcoxon p = 0.002 and about 1e-4), and the all-mice
+  network more than the mice (+0.10); on the synthetic cohort each model's mice match their own model's plays. The
+  texts had quoted where BE and SC sat over the priors (BE well below 0 after errors, SC near 0); at the fits BE sits
+  near 0 and SC below it, so notebooks 14 (sections 5 and 6) and 15 (section 7, What it settles), the
+  `disrnn/score.py` docstring and LLM_CONTEXT now say so. They also state what the number cannot say: a habit of
+  repeating choices and a slowly drifting side bias give the same number. A lag analysis would separate them; it is
+  not run for the thesis (agreed 10 December), so notebook 14 gives the agreed wording with that caveat.
 - **The after-errors check, behav_utils 1.2.0 (9 December 2026).** Every scored update matrix is post-correct, where
   the previous choice is the previous category, so a trace of the choices and BE's learning predict a shift towards
-  the same side there; after an error they part (a choice trace towards the side just chosen, BE towards the true
-  category; SC's learning after one trial is small). `sc-disrnn-score` now reads its plays (the networks'), its simulations (BE's and SC's,
-  simulated once for both readouts) and the mice's own choices a second way, into two new files beside the old,
+  the same side there; after an error they part (a choice trace towards the side just chosen, BE's and SC's
+  learning towards the true category). `sc-disrnn-score` now reads its plays (the networks'), its simulations (BE's
+  and SC's, simulated once for both readouts) and the mice's own choices a second way, into two new files beside the old,
   which are unchanged: `after_errors.csv` (`score.towards_choice`: the post-error pairs split by the previous choice,
   a psychometric fitted to each half, P(B | previous B) - P(B | previous A) over the bin centres; > 0 towards the
   previous choice, < 0 after errors towards the previous category; after correct trials as a reference; a half needs
@@ -17,8 +26,8 @@
   `UpdateMatrix.average`); drawn with `plot_towards_choice` and `plot_after_error_matrix`; notebooks 14 (section 5)
   and 15 (section 7). Caveat in both: the mice are read against BE's and SC's plays, not against 0, since a slowly
   drifting criterion alone gives a number above 0 after errors, and the models' repulsion from the previous percept
-  alone gives one below 0 after correct trials and above 0 after errors (simulated over the priors, BE stays well
-  below 0 after errors, SC sits near 0). Behind it: behav_utils 1.2.0's
+  alone gives one below 0 after correct trials and above 0 after errors (where each model ends up depends on its
+  parameters; corrected 10 December, above). Behind it: behav_utils 1.2.0's
   `trial_filter='post_error'`, the pin moved to v1.2.0 (pyproject and the lock file); `selection.choice_matrices`
   (the one call to `fit_update_matrix` that `empirical_target` and `target_from_choices` now share) and
   `selection.simulated_choices`; `score.fit_matrices` became `fit_readouts`, which returns both readouts. Every
