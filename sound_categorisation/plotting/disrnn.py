@@ -27,6 +27,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib import cm
+from matplotlib.artist import Artist
 from matplotlib.colors import Normalize
 from matplotlib.lines import Line2D
 from matplotlib.patches import Rectangle
@@ -197,11 +198,29 @@ def _node_name(node: str) -> str:
     return f'L{node.split()[-1]}' if node.startswith('latent ') else NODE_NAMES.get(node, node)
 
 
+class _PlaceBoxes(Artist):
+    """Drawn first (zorder 1): places a graph's label boxes for this draw (``Text.update_bbox_position_size``, as each
+    label's own draw does later), so that the links, drawn next and under the boxes, are cut at the boxes' edges."""
+
+    def __init__(self, labels):
+        super().__init__()
+        self._labels = labels
+        self.set_zorder(1)
+        self.set_in_layout(False)
+
+    def draw(self, renderer):
+        if self.get_visible():
+            for label in self._labels:
+                label.update_bbox_position_size(renderer)
+
+
 def plot_graph(edges: pd.DataFrame, *, ax=None):
     """One network's bottleneck graph (``edges.csv`` rows of one task, or ``latents.graph_edges``): the inputs on the
     left, the open latents in the middle (a loop marks a latent that keeps its own value), the choice on the right.
     The sound reaches the choice directly, without a bottleneck (dashed, over the top). Where ``edges`` has ``open``
-    (``graph_edges(..., partly=...)``), a bottleneck only partly open is dotted. Returns the axes."""
+    (``graph_edges(..., partly=...)``), a bottleneck only partly open is dotted. A link runs from the edge of its
+    source's box to the edge of its target's, under any other box it crosses: a narrow panel or larger box text
+    shortens it but does not hide it. Returns the axes."""
     ax = ax if ax is not None else plt.gca()
     nodes = set(edges['source']) | set(edges['target'])
     inputs = [n for n in INPUT_ORDER if n in nodes]
@@ -210,26 +229,29 @@ def plot_graph(edges: pd.DataFrame, *, ax=None):
     place.update({n: (1.0, y) for n, y in zip(latents, np.linspace(1, 0, len(latents))
                                                 if len(latents) > 1 else [0.5])})
     place['choice'] = (2.0, 0.5)
+    labels = {}
+    for node, (x, y) in place.items():
+        if node in nodes:
+            colour = DISRNN_COLOUR if node.startswith('latent ') else ('0.85' if node != 'choice' else '0.6')
+            labels[node] = ax.text(x, y, _node_name(node), ha='center', va='center', fontsize=8, zorder=3,
+                                   bbox=dict(boxstyle='round,pad=0.3', fc=colour, ec='none'))
+    ax.add_artist(_PlaceBoxes(list(labels.values())))
     is_open = edges['open'] if 'open' in edges else pd.Series(True, index=edges.index)
     for source, target, full in zip(edges['source'], edges['target'], is_open):
         if source == target:
             x, y = place[source]
-            ax.annotate('', xy=(x + 0.07, y + 0.07), xytext=(x - 0.07, y + 0.07),
+            ax.annotate('', xy=(x + 0.07, y + 0.07), xytext=(x - 0.07, y + 0.07), zorder=2,
                         arrowprops=dict(arrowstyle='->', color='0.4', lw=0.8, shrinkA=0, shrinkB=0,
                                         connectionstyle='arc3,rad=-1.6'))
             continue
         direct = source == 'stimulus'                       # the sound's own path, no bottleneck: over the top
         rad = -0.45 if direct else (0.35 if source.startswith('latent ') and target.startswith('latent ') else 0.0)
         style = '--' if direct else ('-' if full else ':')
-        ax.annotate('', xy=place[target], xytext=place[source],
+        ax.annotate('', xy=place[target], xytext=place[source], zorder=2,
                     arrowprops=dict(arrowstyle='->', color=DISRNN_COLOUR if direct else ('0.3' if full else '0.5'),
-                                    lw=0.9 if full else 0.8, shrinkA=14, shrinkB=14, ls=style,
-                                    connectionstyle=f'arc3,rad={rad}'))
-    for node, (x, y) in place.items():
-        if node in nodes:
-            colour = DISRNN_COLOUR if node.startswith('latent ') else ('0.85' if node != 'choice' else '0.6')
-            ax.text(x, y, _node_name(node), ha='center', va='center', fontsize=8,
-                    bbox=dict(boxstyle='round,pad=0.3', fc=colour, ec='none'))
+                                    lw=0.9 if full else 0.8, ls=style, connectionstyle=f'arc3,rad={rad}',
+                                    patchA=labels[source].get_bbox_patch(), patchB=labels[target].get_bbox_patch(),
+                                    shrinkA=1.5, shrinkB=1.5))
     ax.set_xlim(-0.4, 2.4)
     ax.set_ylim(-0.2, 1.45)
     ax.axis('off')

@@ -103,6 +103,40 @@ def test_graph_partly_open_links(_close):
     assert styles.count(':') == 1 and styles.count('--') == 1                  # the partly open link, the sound
 
 
+def test_graph_links_between_their_boxes(_close):
+    """Fig. 4.8 E draws three graphs across the page with small box text: every link must still run from the edge of
+    its source's box to the edge of its target's (no point of it under either), under the boxes. The network is the
+    real one at the chosen strength: one latent, the previous choice partly open into it (a level link from the
+    widest box)."""
+    obs = np.full((3, 3), SHUT)
+    obs[1, 0] = 0.45                                                          # prev_choice -> 0: partly open
+    b = latents.bottleneck_table(_params([OPEN, SHUT, SHUT], obs, np.full((3, 3), SHUT), [0.25, SHUT, SHUT],
+                                         all_mice=True))
+    edges = latents.graph_edges(b, partly=plots.SHOWN_SIGMA)
+    assert {('prev_choice', 'latent 0'), ('latent 0', 'choice')} <= set(zip(edges['source'], edges['target']))
+    fig, ax = plt.subplots(figsize=(1.6, 1.1))
+    plots.plot_graph(edges, ax=ax)
+    labels = {t.get_position(): t for t in ax.texts if t.get_bbox_patch() is not None}
+    for label in labels.values():
+        label.set_fontsize(5.5)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    links = [a for a in ax.texts if getattr(a, 'arrow_patch', None) is not None and a.xyann in labels
+             and a.xy in labels]                                              # the loops start and end elsewhere
+    assert len(links) == (edges['source'] != edges['target']).sum()
+    hidden = []
+    for link in links:
+        points = link.arrow_patch.get_transform().transform_path(link.arrow_patch.get_path()).vertices
+        assert np.hypot(*np.ptp(points, axis=0)) > 2 * fig.dpi / 72              # at least 2 pt long
+        for end in (link.xyann, link.xy):
+            box = labels[end].get_bbox_patch().get_window_extent(renderer)
+            if ((points[:, 0] > box.x0 + 1) & (points[:, 0] < box.x1 - 1) & (points[:, 1] > box.y0 + 1)
+                    & (points[:, 1] < box.y1 - 1)).any():
+                hidden.append(f'{labels[link.xyann].get_text()} -> {labels[link.xy].get_text()}')
+    assert not hidden
+    assert max(link.get_zorder() for link in links) < min(label.get_zorder() for label in labels.values())
+
+
 def test_sweep_marks_and_titles(_close):
     curves = pd.concat([_curves(), _curves().assign(network='all')], ignore_index=True)
     chosen = pd.DataFrame([{'network': 'all', 'fold': 0, 'kind': 'disrnn', 'rule': 'own', 'value': 1e-3},

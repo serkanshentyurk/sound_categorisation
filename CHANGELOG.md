@@ -3,6 +3,11 @@
 
 ## Unreleased
 
+- **Bottleneck graphs: no link hidden under the boxes (11 December 2026).** `plotting.disrnn.plot_graph` stopped each
+  link 14 pt from the centres of its two boxes, so in a narrow panel, as in the three graphs of Fig 4.8 E, a link
+  between a wide box and a near one ran under the boxes: the real run's chosen strength showed no link from the
+  previous choice into its latent. Each link now runs from the edge of one box to the edge of the other (the boxes
+  are placed before the links are drawn), still under any other box it crosses. Only the drawing changes.
 - **Chapter 4 figures: fixes after the first real run, and print size (11 December 2026).** Three errors in the first
   real run's figures, all in the drawing. Fig 4.8 B and E left out links that are partly open (sigma 0.3 to 0.9), so a
   latent fed only through one looked fed by nothing: `disrnn.latents.graph_edges(..., partly=)` now adds them, marked
