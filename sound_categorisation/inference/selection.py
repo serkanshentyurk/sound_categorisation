@@ -132,6 +132,33 @@ def simulated_target(model, params: Dict[str, float],
     return target_from_choices(simulated_choices(model, params, pooled, burn_in, seed), pooled, fit_target, n_bins)
 
 
+def _as_update_matrix(choices: np.ndarray, pooled: Dict[str, np.ndarray], n_bins: int,
+                      correct: np.ndarray | None = None):
+    """``choice_matrices`` (after correct trials) as behav_utils' ``UpdateMatrix``, its conditional curves kept."""
+    from behav_utils.readouts import UpdateMatrix
+    um, cm, info = choice_matrices(choices, pooled, n_bins, correct=correct)
+    return UpdateMatrix(matrix=np.asarray(um, float), conditional=np.asarray(cm, float),
+                        unconditional=np.asarray(info['total_curve'], float),
+                        n_pairs=np.asarray(info['bin_counts']), n_trials=int(info['total_trials']),
+                        trial_filter='post_correct')
+
+
+def update_matrices(pooled: Dict[str, np.ndarray], fits: Dict[str, Dict[str, float]], n_bins: int, *,
+                    n_sims: int, burn_in: int, seed: int) -> Dict[str, Any]:
+    """The animal's update matrix on ``pooled``'s trials and each fitted model's there, as behav_utils'
+    ``UpdateMatrix`` (after correct trials; each keeps its conditional psychometric curves, P(B) per current and
+    previous bin, and the unconditional one): ``{'data': the animal's own choices, model: the cell-wise mean over
+    n_sims simulations of the model at its parameters (seeds seed + k)}``, for each model in ``fits`` ({'BE':
+    parameters, ...}). The manuscript's Fig S4 draws these for each subject's fits."""
+    from behav_utils.readouts import UpdateMatrix
+    out = {'data': _as_update_matrix(pooled['choices'], pooled, n_bins, correct=pooled['correct'])}
+    for model, params in fits.items():
+        sims = [_as_update_matrix(np.asarray(simulated_choices(str(model).lower(), params, pooled, burn_in, seed + k),
+                                             dtype=float), pooled, n_bins) for k in range(n_sims)]
+        out[model] = UpdateMatrix.average(sims)
+    return out
+
+
 def _safe_condition(net, sessions: List, n_posterior_samples: int
                     ) -> Dict[str, float] | None:
     """Condition; return the point-estimate dict, or None if the obs is

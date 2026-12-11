@@ -18,7 +18,8 @@ Tables from the parameters (numpy and pandas, no JAX):
 
 ``read_network`` runs one network (JAX, imported there; the noiseless network, ``sweep.constructors``'s
 ``make_quiet``): its latents fed the mouse's own history, and for each open latent and mouse its 10/50/90 % values,
-update rule, timescale, choice rule and choice weight. In the rules, ``state`` is the latent's value (``value`` names
+update rule, timescale, choice rule and choice weight. ``latent_trace`` runs one over one of a mouse's sessions: the
+open latents trial by trial beside the mouse's choices (the paper's Fig. 3d; JAX). In the rules, ``state`` is the latent's value (``value`` names
 a network's strength in the run's tables). From its tables (no JAX):
 
     orientation(readouts)           per latent of a network, the sign that makes a higher value mean more B choices
@@ -378,6 +379,42 @@ def choice_logits(params, latents, sound, subject: int = 0) -> np.ndarray:
     latents = np.asarray(latents, np.float32)
     emb = np.zeros((latents.shape[0], 0), np.float32) if emb is None else np.tile(emb, (latents.shape[0], 1))
     return np.asarray(choice(params, latents, np.asarray(sound, np.float32), emb), dtype=float)
+
+
+TRACE_COLUMNS = ('trial', 'stimulus', 'choice', 'correct')
+
+
+def latent_trace(params, network: str, sessions, animal: str, session_index: int | None = None) -> pd.DataFrame:
+    """One session of ``animal`` (its first in ``sessions``, a ``data.Sequences``, by default), trial by trial, as
+    the network reads it, for Miller et al.'s Fig. 3d: ``TRACE_COLUMNS`` (the trial, its sound, the mouse's choice, 0
+    A or 1 B, and whether it was correct, 1 or 0; NaN where the mouse did not respond) and each open latent's value
+    after the trial's update (``latent <j>``), the value that trial's choice reads. The noiseless network, fed the
+    mouse's own history (JAX). A latent's sign is arbitrary: multiply by its ``orientation`` to read it as more B
+    choices upwards.
+
+    Raises:
+        ValueError: the animal has no sessions in ``sessions``, or none with ``session_index``.
+    """
+    from sound_categorisation.disrnn.data import NO_TARGET
+    from sound_categorisation.disrnn.sweep import network_data
+    one = sessions.session(animal, session_index)
+    inputs, _, _ = network_data(one, network)
+    target = np.asarray(one.targets[0], dtype=float).ravel()
+    n = len(target)
+    choice = np.where(target == NO_TARGET, np.nan, target)
+    out = pd.DataFrame({'trial': np.arange(n),
+                        'stimulus': np.asarray(one.features[0], dtype=float)[:, FEATURES.index('stimulus')],
+                        'choice': choice})
+    if one.categories:
+        category = np.asarray(one.categories[0], dtype=float)
+        out['correct'] = np.where(np.isnan(choice), np.nan, (choice == category).astype(float))
+    else:
+        out['correct'] = np.nan
+    values = latent_values(params, inputs)[:n, 0, :]
+    table = latent_table(bottleneck_table(params))
+    for k in table.loc[table['open'], 'latent']:
+        out[latent_name(k)] = values[:, int(k)]
+    return out
 
 
 def read_network(params, inputs, animals: Sequence[str], latents: pd.DataFrame, *,

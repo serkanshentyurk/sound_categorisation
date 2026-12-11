@@ -1,0 +1,86 @@
+"""The chapter-4 figures' plotting functions (draw-only, one panel each): the calls' shares (plotting.assignment),
+a fitted parameter and the conditional psychometric curves (plotting.cv), and the latents over a session
+(plotting.disrnn)."""
+
+import matplotlib
+
+matplotlib.use('Agg')
+
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
+import pytest  # noqa: E402
+from behav_utils.readouts import UpdateMatrix  # noqa: E402
+from sound_categorisation.inference.validation import call_shares  # noqa: E402
+from sound_categorisation.plotting import disrnn as plots  # noqa: E402
+from sound_categorisation.plotting._style import CALL_COLOURS  # noqa: E402
+from sound_categorisation.plotting.assignment import plot_call_shares  # noqa: E402
+from sound_categorisation.plotting.cv import plot_conditional_curves, plot_parameter  # noqa: E402
+
+
+@pytest.fixture
+def ax():
+    fig, ax = plt.subplots()
+    yield ax
+    plt.close(fig)
+
+
+def test_plot_call_shares(ax):
+    one = pd.DataFrame({'id': list('ABCD'), 'Consensus': ['BE', 'BE', 'BE', 'Unclear']})
+    two = pd.DataFrame({'id': list('ABC'), 'Consensus': ['SC', 'BE', 'Split']})
+    plot_call_shares(call_shares({'split 1': one, 'split 2': two}), ax=ax)
+    bars = ax.patches
+    assert len(bars) == 8                                                 # four calls, two labels
+    assert [b.get_height() for b in bars[:4]] == pytest.approx([0.75, 0, 0.25, 0])
+    assert bars[4].get_hatch() == '///' and not bars[0].get_hatch()
+    assert matplotlib.colors.to_hex(bars[1].get_facecolor()) == matplotlib.colors.to_hex(CALL_COLOURS['SC'])
+    assert [t.get_text() for t in ax.get_xticklabels()] == ['BE', 'SC', 'Unclear', 'Split']
+    assert [t.get_text() for t in ax.get_legend().get_texts()] == ['split 1 (n = 4)', 'split 2 (n = 3)']
+    assert sorted(t.get_text() for t in ax.texts) == sorted(['3', '0', '1', '0', '1', '1', '0', '1'])   # counts
+
+
+def test_plot_parameter(ax):
+    medians = pd.DataFrame({'animal': ['M1', 'M2', 'M3', 'M1'], 'model': 'BE',
+                            'param': ['eta_learning'] * 3 + ['eta_relax'], 'value': [0.1, 0.3, 0.2, 0.05]})
+    groups = pd.Series({'M1': 'SC', 'M2': 'BE', 'M3': 'BE'})
+    plot_parameter(medians, 'eta_learning', groups=groups, ax=ax)
+    assert ax.get_title() == 'BE: learning rate'
+    assert [t.get_text() for t in ax.get_xticklabels()] == ['BE\n(n=2)', 'SC\n(n=1)']
+    points = [line for line in ax.lines if line.get_marker() == 'o']
+    assert [sorted(line.get_ydata()) for line in points] == [[0.2, 0.3], [0.1]]
+    ax.clear()
+    plot_parameter(medians, 'eta_relax', ax=ax)                           # no groups: one
+    assert [t.get_text() for t in ax.get_xticklabels()] == ['all\n(n=1)']
+    with pytest.raises(ValueError, match='no'):
+        plot_parameter(medians, 'gamma', ax=ax)
+    with pytest.raises(ValueError, match='one model'):
+        plot_parameter(pd.concat([medians, medians.assign(model='SC')]), 'eta_relax', ax=ax)
+
+
+def test_plot_conditional_curves(ax):
+    centres = np.linspace(-0.875, 0.875, 8)
+    conditional = np.tile(1 / (1 + np.exp(-centres / 0.2)), (8, 1)).T + np.linspace(-0.1, 0.1, 8)
+    conditional[:, 2] = np.nan                                             # too few pairs: no curve
+    uncond = 1 / (1 + np.exp(-centres / 0.2))
+    um = UpdateMatrix(conditional - uncond[:, None], conditional, uncond, np.full(8, 50), 400, 'post_correct')
+    plot_conditional_curves(um, ax=ax, title='BE-called')
+    assert len(ax.lines) == 7 + 1                                         # seven previous bins and the average
+    assert ax.lines[-1].get_linestyle() == '--' and ax.lines[-1].get_label() == 'grand average'
+    first, last = ax.lines[0].get_color(), ax.lines[6].get_color()          # previous -0.875 pink, +0.875 green
+    assert first[0] > first[1] and last[1] > last[0]
+    assert ax.get_ylim() == (0, 1) and ax.get_title() == 'BE-called'
+    assert len(ax.figure.axes) == 2                                        # its colour bar
+
+
+def test_plot_latent_session(ax):
+    trace = pd.DataFrame({'trial': range(6), 'stimulus': [-0.5, 0.4, 0.1, -0.2, 0.8, -0.9],
+                          'choice': [0, 1, np.nan, 1, 1, 0], 'correct': [1, 1, np.nan, 0, 1, 1],
+                          'latent 0': np.linspace(-1, 1, 6), 'latent 3': np.linspace(0.5, 0, 6)})
+    plots.plot_latent_session(trace, ax=ax)
+    assert [line.get_label() for line in ax.lines[:2]] == ['L0', 'L3']
+    ticks = ax.collections                                                 # B correct, B error, A correct, A error
+    assert [len(c.get_segments()) for c in ticks] == [2, 1, 2, 0]
+    error = ticks[1].get_segments()[0]
+    assert error[0][0] == 3 and error[0][1] == pytest.approx(0.92)          # trial 3, a B choice, at the top
+    with pytest.raises(ValueError, match='no open latent'):
+        plots.plot_latent_session(trace[['trial', 'stimulus', 'choice', 'correct']], ax=ax)

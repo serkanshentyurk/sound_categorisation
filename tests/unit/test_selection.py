@@ -173,3 +173,24 @@ class TestConditionGuards:
         sessions, be = _be_sessions()
         with pytest.raises(ValueError, match='no split'):
             condition_sbi(sessions, _StubNet(be, N=1), ModelType.BE, split='last')
+
+
+# ── update_matrices (the figures' matrices with their conditional curves) ────
+
+def test_update_matrices_for_the_data_and_each_fit():
+    from behav_utils.data import pool_arrays
+    from sound_categorisation.inference.selection import empirical_target, simulated_target, update_matrices
+    sessions, be = _be_sessions(n=3, n_trials=400)
+    pooled = pool_arrays(sessions)
+    sc = _mid(ModelType.SC)
+    got = update_matrices(pooled, {'BE': be, 'SC': sc}, 6, n_sims=3, burn_in=200, seed=7)
+    assert set(got) == {'data', 'BE', 'SC'}
+    data = got['data']
+    np.testing.assert_allclose(data.matrix, empirical_target(pooled, 'update_matrix', 6), equal_nan=True)
+    assert data.trial_filter == 'post_correct' and data.conditional.shape == (6, 6)
+    np.testing.assert_allclose(data.matrix, data.conditional - data.unconditional[:, None], atol=1e-12)
+    assert data.n_pairs.sum() <= data.n_trials and data.n_sources == 1
+    # a fit: the cell-wise mean of its simulations, each seeded seed + k, as simulated_target makes one
+    one = [simulated_target('be', be, pooled, 'update_matrix', 6, burn_in=200, seed=7 + k) for k in range(3)]
+    np.testing.assert_allclose(got['BE'].matrix, np.nanmean(one, axis=0), atol=1e-12)
+    assert got['BE'].n_sources == 3 and np.isfinite(got['SC'].unconditional).all()

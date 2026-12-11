@@ -113,3 +113,48 @@ def test_gs_sigma_split_and_real_calls():
     assert split.loc[('BE', '<= 0.3'), 'wrong'] == 1 and split.loc[('BE', '> 0.3'), 'n'] == 1
     both = V.real_calls_table({'oct': assign, 'new': assign.assign(Consensus='Unclear')})
     assert list(both.columns[:3]) == ['id', 'oct', 'oct_contested'] and (both['new'] == 'Unclear').all()
+
+
+def _calls(rows):
+    """An assignment table with the columns ``calls_latex`` reads: per method its lower model, p and both errors."""
+    out = []
+    for aid, call, contested, gs, sbi in rows:
+        out.append({'id': aid, 'Consensus': call, 'contested': contested,
+                    'GS-UM': gs[0], 'GS-UM_p': gs[1], 'GS-UM_be': gs[2], 'GS-UM_sc': gs[3],
+                    'SBI-pooled-UM': sbi[0], 'SBI-pooled-UM_p': sbi[1], 'SBI-pooled-UM_be': sbi[2],
+                    'SBI-pooled-UM_sc': sbi[3]})
+    return pd.DataFrame(out)
+
+
+def test_call_shares_lists_every_call_with_its_interval():
+    one = pd.DataFrame({'id': list('ABCD'), 'Consensus': ['BE', 'BE', 'BE', 'Unclear']})
+    two = pd.DataFrame({'id': list('ABCD'), 'Consensus': ['SC', 'BE', 'Split', 'SC']})
+    shares = V.call_shares({'split 1': one, 'split 2': two})
+    assert list(shares.columns) == V.SHARE_COLUMNS and len(shares) == 2 * len(V.CALLS)
+    s = shares.set_index(['label', 'call'])
+    assert (s.loc[('split 1', 'BE'), 'k'], s.loc[('split 1', 'BE'), 'n']) == (3, 4)
+    assert s.loc[('split 1', 'BE'), 'share'] == pytest.approx(0.75)
+    lo, hi = V.clopper_pearson(3, 4)
+    assert (s.loc[('split 1', 'BE'), 'lo'], s.loc[('split 1', 'BE'), 'hi']) == pytest.approx((lo, hi))
+    assert s.loc[('split 1', 'SC'), 'k'] == 0 and s.loc[('split 1', 'SC'), 'lo'] == 0         # listed, none
+    assert s.groupby(level='label')['share'].sum().tolist() == pytest.approx([1.0, 1.0])
+    with pytest.raises(ValueError, match='not among'):
+        V.call_shares({'x': one}, calls=('BE', 'SC'))
+
+
+def test_calls_latex():
+    one = _calls([('M_1', 'BE', False, ('BE', 0.2, 0.010, 0.012), ('BE', 0.0004, 0.0101, 0.0125)),
+                  ('M2', 'Unclear', np.nan, ('SC', 0.3, 0.020, 0.019), ('SC', 0.4, 0.021, 0.020))])
+    two = _calls([('M_1', 'SC', True, ('SC', 0.01, 0.030, 0.020), ('BE', 0.04, 0.025, 0.028))])
+    tex = V.calls_latex({'1': one, '2': two}, caption='The calls.', label='tab:calls')
+    lines = tex.splitlines()
+    assert lines[0] == r'\begin{table}[htbp]' and lines[-1] == r'\end{table}'
+    assert lines.index(r'\caption{The calls.}') < lines.index(r'\toprule')              # caption above
+    assert r'\multicolumn{3}{c}{Grid search} & \multicolumn{3}{c}{Pooled SBI}' in tex
+    assert r'\cmidrule(lr){3-5}\cmidrule(lr){6-8}' in tex
+    assert r'M\_1 & 1 & 10.00 & 12.00 & 0.200 & \textbf{10.10} & 12.50 & $<$0.001 & BE \\' in lines
+    assert r' & 2 & 30.00 & \textbf{20.00} & 0.010 & \textbf{25.00} & 28.00 & 0.040 & SC$^\dagger$ \\' in lines
+    assert r'M2 & 1 & 20.00 & 19.00 & 0.300 & 21.00 & 20.00 & 0.400 & Unclear \\' in lines    # NaN: not contested
+    assert r' & 2 & -- & -- & -- & -- & -- & -- & -- \\' in lines                             # no split-2 result
+    assert lines.count(r'\addlinespace') == 1
+    assert 'Mouse & Run &' in V.calls_latex({'a': one}, label_header='Run')

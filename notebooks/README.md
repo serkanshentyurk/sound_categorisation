@@ -21,6 +21,7 @@ on the Hard phases.
 | `15_disrnn_synthetic` | analysis 5's synthetic check (step 7) on 20 BE and 20 SC synthetic mice: training length, fit and open bottlenecks against the strength by true model (Miller et al. 2023, Fig. A3), the scores beside the true model's, the latents against the true model's log-odds at the boundary, beside how far the previous trial alone gives it, the all-mice network's latents read as in 14, by true model; after errors by true model; what round 1 settled and round 2 decides | `disrnn/synthetic_uniform_learning_k100_first20/latest/session/` (as 14), `noise_floor/<that cohort>/latest/`; the cohort's truths |
 | `20_opto_expert` | PPC inactivation in experts, the light itself (light-artefact report), ALM specificity, WT vs HET, equivalence; whether a silenced trial is remembered on the next one (each animal's fitted models with learning blocked on laser trials, against the observed post-laser effect) | `opto_contrasts/…/latest`, `light_artefact/…/latest`, `blocked_update/…/latest` |
 | `21_opto_hard` | opto on the Hard phases and the per-session trajectory (partial adaptation at most to disrupt) | `opto_contrasts/<cohort>/latest` |
+| `40_chapter4_figures` | the figures of chapter 4 as PDFs, in the formats of the lab's manuscript and of Miller et al. (2023): BE and SC on one trial and their update matrices (4.1), the calls (4.5, and their LaTeX table), absolute fit on both splits (4.6), the all-mice network's latents (4.8), the appendix figures; it simulates the models at the fits and runs one session through the network itself (seeded) | the runs pinned in its first code cell (model identification, noise floor and disRNN on both splits; the synthetic check), the snapshot; writes `<results root>/figures/chapter4/` |
 | `90_sbi_feature_selection` | appendix: choosing the SBI summary-statistic vector (simulates; slow; cached) | nothing |
 | `91_sbi_validation` | appendix: SBI networks against the current code, calibration and coverage, parameter and model recovery (synthetic cohort, both consensus rules), the real animals' σ and calls | `model_identification/synthetic_uniform_learning_k100/latest` (`tables/`, `network_check/`) |
 | `dev/` | model explorers, not maintained against the current API | — |
@@ -59,7 +60,9 @@ SC_NB_SYNTHETIC=1 SC_RESULTS_ROOT=/tmp/sc_results SC_DATA_ROOT=/tmp/sc_data pyte
 `14_disrnn` needs a disRNN run, which the synthetic runs do not include (training needs JAX, in `sound_cat_disrnn`);
 like `91`, it is not run by CI. It runs on any disRNN run's tables, a fast one included (`docs/runs.md`).
 `15_disrnn_synthetic` needs the synthetic check's disRNN run and runs the networks, so it runs in
-`sound_cat_disrnn`; not run by CI either.
+`sound_cat_disrnn`; not run by CI either. `40_chapter4_figures` reads the runs pinned in its first code cell, not
+`latest` (under `SC_NB_SYNTHETIC` each cohort's latest), and runs a network, so it too runs in `sound_cat_disrnn`
+and not in CI.
 
 `SC_NB_RUN=<run_id>` pins a run instead of `latest`. Outputs are not committed (strip before commit:
 `jupyter nbconvert --clear-output --inplace notebooks/*.ipynb`, or `nbstripout`).

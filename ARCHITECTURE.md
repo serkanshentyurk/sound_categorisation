@@ -58,7 +58,8 @@ behaviour/
                      flags, move-on marks; settings from config.yaml's custom.daily_tracker block
 models/              BE (boundary-estimation) and SC (statistical-categorisation) generative models;
                      (simulate.py: as behav_utils models, BoundaryEstimation and StatisticalCategorisation;
-                     priors.py: the prior variants manuscript / learning, docs/prior_variants.md)
+                     priors.py: the prior variants manuscript / learning, docs/prior_variants.md;
+                     illustrate.py: each model's state before and after one trial, for the model figure)
 inference/           amortised SBI (types, simulator, representation, selection, amortised, training_sets:
                      a network's simulations saved beside it),
                      grid_search (CV over model parameters, held-out UM / conditional-psychometric MSE),
@@ -84,7 +85,7 @@ reports/             compute.py  AnimalResult / GroupResult / Settings (no matpl
                      readme.py   the generated results README
                      cli.py      `python -m sound_categorisation.reports` / `sc-reports`
 plotting/            project plotters (CV, opto swarms, assignment, SBI diagnostics, daily tracker, noise floor,
-                     blocked update, Hard predictions)
+                     blocked update, Hard predictions, disRNN, the models on one trial)
 cli/                 entry points (pyproject [project.scripts]): sc-reports, sc-export-snapshot, sc-update,
                      sc-fetch, sc-make-synthetic-cohort, sc-make-synthetic-run, sc-new-run, sc-smoke, sc-sbi-train,
                      sc-sbi-condition, sc-sbi-sbc, sc-sbi-check, sc-sbi-range, sc-grid-search, sc-consensus,

@@ -228,7 +228,7 @@ session split are done, split 2 is next; from 9 December `sc-disrnn-score` also 
 read against the models' plays since drift and repulsion move the number too; result 10 December: after an error the
 mice repeat their previous choice more than BE and SC at their fits (+0.06 against about 0 and -0.07) and less than
 the all-mice network (+0.10), which a habit and a slowly drifting side bias both explain; the lag analysis that would
-separate them is not run for the thesis), the figures and the writing. Dropped on 29 November:
+separate them is not run for the thesis), the figures (chapter 4: notebook 40, from the runs pinned in its first cell) and the writing. Dropped on 29 November:
 the direct model classifier, whose message the noise floor, the range check's separability and the confusion matrix
 already carry. The thesis claims follow what this cohort shows; the PhD proposal's predictions are background and
 future work, not its frame.

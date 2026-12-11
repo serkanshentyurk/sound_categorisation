@@ -13,6 +13,8 @@ one panel each, from the run's tables (no JAX):
     <split>/latents/*.csv    sc-disrnn-latents     plot_open_counts and plot_by_strength on latents.open_counts,
                                                    plot_bottlenecks, plot_graph, plot_update_rule, plot_choice_rule
     disrnn.synthetic         notebook 15           plot_tracking (session_trace), plot_by_model (tracking_table)
+    disrnn.latents           notebook 40           plot_latent_session (latent_trace: a network's latents over one of
+                                                   a mouse's sessions)
 
     plot_sweep(curves, chosen, 'SS02')
     oriented = latents.orient(rules, readouts)                     # disrnn.latents: copies signed alike
@@ -33,7 +35,7 @@ from sound_categorisation.settings import DISRNN_OPEN_SIGMA as OPEN_SIGMA
 
 __all__ = ['plot_sweep', 'plot_open_counts', 'plot_bottlenecks', 'plot_graph', 'plot_update_rule',
            'plot_choice_rule', 'plot_likelihoods', 'plot_by_strength', 'plot_by_model', 'plot_tracking',
-           'plot_towards_choice', 'plot_after_error_matrix']
+           'plot_towards_choice', 'plot_after_error_matrix', 'plot_latent_session']
 
 DISRNN_COLOUR, GRU_COLOUR = STYLE['disrnn own']['color'], STYLE['gru own']['color']
 NODE_NAMES = {'stimulus': 'sound', 'prev_stimulus': 'prev. sound', 'prev_choice': 'prev. choice',
@@ -407,4 +409,32 @@ def plot_after_error_matrix(matrix, n_pairs, *, title: str = '', vmin: float | N
     ax.set_xticklabels(labels, fontsize=6, rotation=0)
     if title:
         ax.set_title(title, fontsize=9)
+    return ax
+
+
+def plot_latent_session(trace: pd.DataFrame, *, ax=None):
+    """One session as the network reads it, as Miller et al. (2023) draw their latents over a session (their Fig.
+    3d): each open latent's value trial by trial (``disrnn.latents.latent_trace``; orient the columns first, so that up
+    means more B choices), and the mouse's choices as ticks, B along the top and A along the bottom, errors red.
+    Returns the axes."""
+    from matplotlib.transforms import blended_transform_factory
+    ax = ax if ax is not None else plt.gca()
+    columns = [c for c in trace.columns if c.startswith('latent ')]
+    if not columns:
+        raise ValueError("the trace has no 'latent ...' column: the network has no open latent")
+    for k, column in enumerate(columns):
+        ax.plot(trace['trial'], trace[column], '-', lw=1.2, color=cm.tab10(k % 10), label=f'L{column.split()[-1]}')
+    ax.margins(y=0.3)
+    edge = blended_transform_factory(ax.transData, ax.transAxes)
+    for choice, (low, high) in ((1, (0.92, 0.99)), (0, (0.01, 0.08))):
+        for correct, colour in ((1, 'k'), (0, '#d62728')):
+            trials = trace.loc[(trace['choice'] == choice) & (trace['correct'] == correct), 'trial']
+            ax.vlines(trials, low, high, transform=edge, color=colour, lw=0.6)
+    ax.plot([], [], '|', color='k', label='choice (B top, A bottom)')
+    ax.plot([], [], '|', color='#d62728', label='error')
+    ax.set_xlim(trace['trial'].min() - 0.5, trace['trial'].max() + 0.5)
+    ax.set_xlabel('trial')
+    ax.set_ylabel('latent value')
+    ax.spines[['top', 'right']].set_visible(False)
+    ax.legend(frameon=False, fontsize=7, loc='upper left', bbox_to_anchor=(1.0, 1.0))
     return ax

@@ -221,6 +221,17 @@ def cohorts_by_animal(animals) -> dict:
     return out
 
 
+def save_figure(fig, name: str) -> Path:
+    """Save ``fig`` as a PDF at ``<results root>/figures/<name>.pdf`` (``name`` may hold folders, made as needed),
+    with its fonts embedded as TrueType so that its text stays editable in a drawing program. Returns the path."""
+    path = results_root() / 'figures' / f'{name}.pdf'
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with plt.rc_context({'pdf.fonttype': 42}):
+        fig.savefig(path, bbox_inches='tight')
+    print(f'saved {path}')
+    return path
+
+
 def first_animal(df: pd.DataFrame, genotype: str | None = None) -> str:
     sub = df if genotype is None else df[df.genotype == genotype]
     return sorted(sub.animal.unique())[0]
@@ -230,5 +241,5 @@ __all__ = ['SYNTHETIC', 'RUN', 'OPTO_COHORT', 'SWITCH_COHORT', 'MODEL_COHORT', '
            'GENOTYPE_COLOUR', 'COLOURS', 'PALETTE', 'np', 'pd', 'plt', 'Path',
            'banner', 'open_run', 'load_contrasts', 'load_levels', 'load_equivalence', 'load_group', 'load_trajectory', 'condition_dir',
            'load_readouts', 'load_switches', 'load_light_artefact', 'load_consensus', 'load_validation_tables',
-           'load_experiment', 'first_animal',
+           'load_experiment', 'first_animal', 'save_figure',
            'EXPERT_PRESET', 'expert_sessions', 'expert_animals', 'cohorts_by_animal']

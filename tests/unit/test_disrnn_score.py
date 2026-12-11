@@ -288,3 +288,28 @@ def test_fit_readouts_reads_the_saved_fits(records, tmp_path):
     again, _ = score.fit_readouts(parts, tmp_path, n_sims=2, seed=11, jobs=2)
     for key, m in matrices.items():
         np.testing.assert_array_equal(again[key], m)
+
+
+def test_group_matrix_averages_the_mice_given():
+    cells = []
+    for a, fill, model in (('M1', 0.1, score.MOUSE), ('M2', 0.3, score.MOUSE), ('M3', -0.2, score.MOUSE),
+                           ('M1', 0.0, 'BE (SBI pooled)')):
+        for f in (0, 1):
+            for i in range(2):
+                for j in range(2):
+                    v = np.nan if (a == 'M2' and j == 1) else fill + 0.1 * f
+                    cells.append({'animal': a, 'fold': f, 'model': model, 'row': i, 'col': j, 'value': v})
+    table = pd.DataFrame(cells, columns=list(score.MATRIX_COLUMNS))
+    both = score.group_matrix(table, score.MOUSE, ['M1', 'M2'])
+    assert both.n_sources == 2 and both.trial_filter == 'post_correct'
+    assert both.matrix[0, 0] == pytest.approx(0.25)                          # folds, then mice, averaged
+    assert both.matrix[1, 1] == pytest.approx(0.15)                          # M1 alone: half of two
+    everyone = score.group_matrix(table, score.MOUSE)
+    assert everyone.n_sources == 3 and everyone.matrix[0, 0] == pytest.approx((0.15 + 0.35 - 0.15) / 3)
+    assert everyone.matrix[0, 1] == pytest.approx(0.0) and everyone.coverage[0, 1] == 2   # M1 and M3: 2 of 3
+    assert np.isnan(score.group_matrix(table, score.MOUSE, min_share=1.0).matrix[0, 1])    # every mouse needed
+    fit = score.group_matrix(table, 'BE (SBI pooled)', ['M1', 'M2'])         # M2 has no fit: left out
+    assert fit.n_sources == 1 and fit.matrix[0, 0] == pytest.approx(0.05)
+    assert score.group_matrix(table, score.MOUSE, trial_filter='post_error').trial_filter == 'post_error'
+    with pytest.raises(KeyError, match='no'):
+        score.group_matrix(table, 'BE (SBI pooled)', ['M2', 'M3'])

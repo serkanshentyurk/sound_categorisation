@@ -3,6 +3,26 @@
 
 ## Unreleased
 
+- **Chapter 4 figures: notebook 40 (10 December 2026).** `40_chapter4_figures` draws the chapter's figures as PDFs
+  in `<results root>/figures/chapter4/` (`nb_setup.save_figure`), panel by panel as agreed on 10 December, from runs
+  pinned in its first code cell, so a newer `latest` does not change them. Fig 4.1 C-E: BE and SC on one easy and
+  one hard trial from the models' own update rules, as the manuscript's Fig 4A-B (`models.illustrate.trial_updates`,
+  `plotting.models.plot_trial_update`), and their update matrices at the mice's median fits. Fig 4.5: the mice
+  grouped by their call, their matrices above BE's and SC's, as its Fig S4A-B (`disrnn.score.group_matrix`); the
+  share of mice per call on both splits with exact 95 % intervals, as its Fig 4E (`validation.call_shares`,
+  `plotting.assignment.plot_call_shares`); each mouse's errors, p-values and calls as a LaTeX table
+  (`validation.calls_latex`). Fig 4.6: error over the noise floor on both splits, the sweep, the likelihoods. Fig
+  4.8: the all-mice network read as Miller et al. (2023) read theirs, with its latents over one session
+  (`disrnn.latents.latent_trace`, `plotting.disrnn.plot_latent_session`). Appendix: the sweep, overfitting, the
+  conditional psychometric curves as the manuscript's Fig S4C-D (`selection.update_matrices`,
+  `plotting.cv.plot_conditional_curves`) and the fitted parameters as its Fig S4E (`cv_utils.posterior_medians`,
+  `plotting.cv.plot_parameter`). Also `data.Sequences.session` (one session of a mouse; `synthetic.session_trace`
+  now uses it) and, in `plotting._style`, `CALL_COLOURS` and `PARAM_LABELS` (the manuscript's parameter names).
+  Fig 4.1 A-B are drawings, not in the notebook. The notebook computes three things itself, seeded: the models at
+  the median fits (4.1), each mouse's fits on its own trials (the appendix's curves) and one session's latents; the
+  rest it reads from the runs. Nothing a run writes changes; `cohort_matrix` now calls `group_matrix` (the same
+  numbers). Not run by CI.
+
 - **Notebook 10 on model identification's own mice, with intervals on the midpoints (10 December 2026).** Figs 3.1
   and 3.2. Notebook 10 took every animal with at least one `model_id_uniform` session; it now takes its animals and
   sessions from `cohort.select_animals` on the all-mice cohort (new `nb_setup.expert_animals`), so it leaves out

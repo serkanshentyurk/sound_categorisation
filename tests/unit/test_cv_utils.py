@@ -195,3 +195,25 @@ class TestSaveLoadRoundtrip:
                        'update_matrix')
         cv = load_cv_results(tmp_path)
         assert len(cv.comparison) == 1                          # partials ignored
+
+
+# ── posterior_medians ────────────────────────────────────────────────────────
+
+class TestPosteriorMedians:
+    def test_reads_each_fits_point_estimate_and_skips_grid_search(self, tmp_path):
+        from sound_categorisation.inference.cv_utils import MEDIAN_COLUMNS, posterior_medians, save_cv_result
+        rep = [{'rep': 0, 'test_error': 0.1, 'best_params': {}}]
+        save_cv_result(tmp_path / 'A_BE.pkl', 'A', 'BE', rep, 'update_matrix',
+                       posterior={'point_estimate': {'sigma_percep': 0.2, 'eta_learning': 0.3}})
+        save_cv_result(tmp_path / 'A_SC.pkl', 'A', 'SC', rep, 'update_matrix',
+                       posterior={'point_estimate': {'gamma': 0.9}})
+        save_cv_result(tmp_path / 'B_BE.pkl', 'B', 'BE', rep, 'update_matrix')          # grid search: no posterior
+        table = posterior_medians(tmp_path)
+        assert list(table.columns) == MEDIAN_COLUMNS and len(table) == 3
+        got = table.set_index(['animal', 'model', 'param'])['value']
+        assert got[('A', 'BE', 'eta_learning')] == pytest.approx(0.3) and got[('A', 'SC', 'gamma')] == 0.9
+        assert 'B' not in set(table['animal'])
+
+    def test_empty_directory(self, tmp_path):
+        from sound_categorisation.inference.cv_utils import MEDIAN_COLUMNS, posterior_medians
+        assert list(posterior_medians(tmp_path).columns) == MEDIAN_COLUMNS and posterior_medians(tmp_path).empty

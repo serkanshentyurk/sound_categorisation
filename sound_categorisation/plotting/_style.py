@@ -1,5 +1,7 @@
 """Shared plotting style constants for the project plotting modules."""
 
+from behav_utils.plotting import COLOURS
+
 # Per-parameter colours, used across SBI posterior / diagnostic plots.
 PARAM_COLOURS = {
     'sigma_percep': '#1f77b4',   # blue
@@ -9,6 +11,20 @@ PARAM_COLOURS = {
     'gamma':        '#9467bd',   # purple (SC)
     'sigma_update': '#8c564b',   # brown  (SC)
 }
+
+# Per-parameter names for axis labels: the lab manuscript's (its Fig S4E).
+PARAM_LABELS = {
+    'sigma_percep': 'perceptual noise',
+    'A_repulsion':  'repulsion',
+    'eta_learning': 'learning rate',
+    'eta_relax':    'forgetting rate',
+    'gamma':        'belief inertia',
+    'sigma_update': 'update width',
+}
+
+# Per-call colours for the model-identification figures: BE and SC as everywhere (behav_utils' COLOURS), the calls
+# without a winner grey.
+CALL_COLOURS = {'BE': COLOURS['BE'], 'SC': COLOURS['SC'], 'Unclear': '#bdbdbd', 'Split': '#6e6e6e'}
 
 # Per-condition colours for the opto / masking session breakdown.
 CONDITION_COLOURS = {

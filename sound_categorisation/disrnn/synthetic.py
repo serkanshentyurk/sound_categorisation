@@ -182,16 +182,7 @@ def session_trace(params, network: str, sessions: Sequences, odds: dict, animal:
                   session_index: int | None = None) -> pd.DataFrame:
     """One session of ``animal`` (its first in ``sessions`` by default), trial by trial: ``trial``, ``true`` (the
     true model's log-odds at the boundary, ``true_log_odds``) and the network's open latents (``latent <j>``)."""
-    mine = sessions.select([animal])
-    indices = [int(i) for i in mine.session_index]
-    if not indices:
-        raise ValueError(f'{animal} has no sessions here')
-    index = indices[0] if session_index is None else int(session_index)
-    if index not in indices:
-        raise ValueError(f'{animal} has no session {index} here; sessions: {indices}')
-    j = indices.index(index)
-    one = Sequences((animal,), (index,), (mine.features[j],), (mine.targets[j],), mine.animal_ids,
-                    (mine.categories[j],) if mine.categories else ())
+    one = sessions.session(animal, session_index)
     values, true = _series(params, network, one, odds)
     out = pd.DataFrame({'trial': np.arange(len(true)), 'true': true})
     for k in _open(params):

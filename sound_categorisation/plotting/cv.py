@@ -13,6 +13,10 @@ Usage:
     fig = plot_cv_comparison(long_df, comp_df, animal_id)
 
     (or load_cv_results(directory), which does the same for every animal)
+
+The fits as the lab manuscript's Fig S4 draws them: ``plot_parameter`` (a fitted parameter across the animals, its
+S4E, from ``cv_utils.posterior_medians``) and ``plot_conditional_curves`` (the conditional psychometric curves of an
+update matrix, its S4C-D, e.g. from ``selection.update_matrices``).
 """
 
 from typing import Dict, Tuple
@@ -20,6 +24,8 @@ from typing import Dict, Tuple
 import matplotlib.pyplot as plt
 import numpy as np
 from behav_utils.plotting import COLOURS
+from matplotlib.cm import ScalarMappable
+from matplotlib.colors import LinearSegmentedColormap, Normalize
 
 # Convenience aliases
 BE_COLOUR = COLOURS['BE']
@@ -432,4 +438,75 @@ def plot_recovery(recovery_df, param: str, ax: plt.Axes | None = None) -> plt.Ax
     ax.set_title(f'{param}  (r={rr:.2f})', fontsize=10)
     ax.spines['top'].set_visible(False)
     ax.spines['right'].set_visible(False)
+    return ax
+
+
+# =============================================================================
+# FITTED PARAMETERS AND CONDITIONAL PSYCHOMETRICS (the manuscript's Fig S4)
+# =============================================================================
+
+
+def plot_parameter(medians, param: str, groups=None, ax: plt.Axes | None = None) -> plt.Axes:
+    """One fitted parameter across the animals, as the manuscript's Fig S4E draws its best-fit parameters: a box per
+    group with each animal a point (spread a little). ``medians``: ``cv_utils.posterior_medians`` rows of one model;
+    ``groups``: each animal's group (e.g. its call), a Series indexed by animal (None: one group). Returns the axes.
+
+    Raises:
+        ValueError: the rows hold no ``param``, or more than one model.
+    """
+    from sound_categorisation.plotting._style import CALL_COLOURS, PARAM_LABELS
+    ax = ax if ax is not None else plt.gca()
+    d = medians[medians['param'] == param]
+    if d.empty:
+        raise ValueError(f'no {param!r} in the table')
+    if d['model'].nunique() != 1:
+        raise ValueError(f"one model at a time; the rows hold {sorted(d['model'].unique())}")
+    values = d.set_index('animal')['value']
+    labels = (groups.reindex(values.index).fillna('none') if groups is not None
+              else values.index.to_series().map(lambda _: 'all'))
+    order = [g for g in CALL_COLOURS if g in set(labels)] + sorted(set(labels) - set(CALL_COLOURS))
+    rng = np.random.default_rng(0)
+    for k, g in enumerate(order):
+        v = values[labels == g].to_numpy(float)
+        ax.boxplot(v, positions=[k], widths=0.5, showfliers=False, medianprops=dict(color='k'),
+                   boxprops=dict(color='0.4'), whiskerprops=dict(color='0.4'), capprops=dict(color='0.4'))
+        ax.plot(k + rng.uniform(-0.12, 0.12, len(v)), v, 'o', ms=3.5, alpha=0.8,
+                color=CALL_COLOURS.get(g, '0.3'), zorder=3)
+    ax.set_xticks(range(len(order)))
+    ax.set_xticklabels([f'{g}\n(n={int((labels == g).sum())})' for g in order], fontsize=7)
+    ax.set_xlim(-0.6, len(order) - 0.4)
+    ax.set_title(f"{d['model'].iloc[0]}: {PARAM_LABELS.get(param, param)}", fontsize=9)
+    ax.spines[['top', 'right']].set_visible(False)
+    return ax
+
+
+# The manuscript's Fig S4C-D colours the conditional curves by the previous stimulus: pink (-1), black (0), green (+1).
+PREVIOUS_CMAP = LinearSegmentedColormap.from_list('previous_stimulus', ['#e7298a', '#000000', '#4dac26'])
+
+
+def plot_conditional_curves(um, ax: plt.Axes | None = None, *, colourbar: bool = True, title: str = '') -> plt.Axes:
+    """The conditional psychometric curves of an update matrix (behav_utils' ``UpdateMatrix``: its ``conditional``,
+    P(B) per current bin for each previous bin), as the manuscript's Fig S4C-D draws them: one curve per previous
+    bin coloured by the previous stimulus (pink for -1, black for 0, green for +1), and the grand average (the curve
+    over all the pairs, its ``unconditional``) thick and dashed. Previous bins without a curve (too few pairs) are left
+    out. Returns the axes."""
+    ax = ax if ax is not None else plt.gca()
+    cmap, norm = PREVIOUS_CMAP, Normalize(-1, 1)
+    centres = um.centres
+    cond = np.asarray(um.conditional, dtype=float)
+    for j, previous in enumerate(centres):
+        if np.isfinite(cond[:, j]).any():
+            ax.plot(centres, cond[:, j], '-', color=cmap(norm(previous)), lw=1.1, alpha=0.9)
+    if np.isfinite(um.unconditional).any():
+        ax.plot(centres, um.unconditional, '--', color='k', lw=2.2, label='grand average')
+        ax.legend(frameon=False, fontsize=7, loc='upper left')
+    ax.set_xlim(-1.05, 1.05)
+    ax.set_ylim(0, 1)
+    ax.set_xlabel('current stimulus')
+    ax.set_ylabel('P(B)')
+    ax.spines[['top', 'right']].set_visible(False)
+    if title:
+        ax.set_title(title, fontsize=9)
+    if colourbar:
+        plt.colorbar(ScalarMappable(norm=norm, cmap=cmap), ax=ax, fraction=0.05, label='previous stimulus')
     return ax

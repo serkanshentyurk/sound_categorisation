@@ -140,6 +140,24 @@ class Sequences:
                          tuple(self.features[j] for j in keep), tuple(self.targets[j] for j in keep),
                          self.animal_ids, tuple(self.categories[j] for j in keep) if self.categories else ())
 
+    def session(self, animal: str, session_index: int | None = None) -> Sequences:
+        """One session of ``animal`` (``session_index``, its position in the animal's record; by default the
+        animal's first here) as a set of its own, subject indices kept.
+
+        Raises:
+            ValueError: the animal has no sessions here, or none with ``session_index``.
+        """
+        mine = self.select([animal])
+        indices = [int(i) for i in mine.session_index]
+        if not indices:
+            raise ValueError(f'{animal} has no sessions here')
+        index = indices[0] if session_index is None else int(session_index)
+        if index not in indices:
+            raise ValueError(f'{animal} has no session {index} here; sessions: {indices}')
+        j = indices.index(index)
+        return Sequences((animal,), (index,), (mine.features[j],), (mine.targets[j],), mine.animal_ids,
+                         (mine.categories[j],) if mine.categories else ())
+
 
 @dataclass(frozen=True)
 class Fold:

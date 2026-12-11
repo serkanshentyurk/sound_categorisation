@@ -153,3 +153,21 @@ def test_too_few_training_sessions_to_hold_one_back_raises():
     rng = np.random.default_rng(4)
     with pytest.raises(ValueError, match='at least two'):
         cohort_folds([_record('M1', 2, rng)], 'session')
+
+
+def test_one_session_of_a_mouse():
+    rng = np.random.default_rng(5)
+    records = [_record('M2', 4, rng, n=50), _record('M1', 4, rng, n=30)]
+    fold = cohort_folds(records, 'session')[0]
+    first = fold.train.session('M2')
+    indices = [int(i) for a, i in zip(fold.train.animals, fold.train.session_index) if a == 'M2']
+    assert first.animals == ('M2',) and first.session_index == (indices[0],)
+    assert first.animal_ids == ('M1', 'M2') and list(first.subjects) == [1]                  # subject kept
+    j = list(zip(fold.train.animals, fold.train.session_index)).index(('M2', indices[1]))
+    later = fold.train.session('M2', indices[1])
+    np.testing.assert_array_equal(later.features[0], fold.train.features[j])
+    np.testing.assert_array_equal(later.categories[0], fold.train.categories[j])
+    with pytest.raises(ValueError, match='no session 99'):
+        fold.train.session('M2', 99)
+    with pytest.raises(ValueError, match='unknown animals'):
+        fold.train.session('M9')

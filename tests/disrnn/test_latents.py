@@ -94,3 +94,51 @@ def test_read_network(n_subjects):
     assert (readouts['p10'] <= readouts['p50']).all() and (readouts['p50'] <= readouts['p90']).all()
     shut = latents.latent_table(latents.bottleneck_table(params)).assign(open=False)
     assert all(t.empty for t in latents.read_network(params, inputs, animals, shut))
+
+
+def _sequences(seed=2):
+    """Three sessions of three mice ('M0'-'M2', subjects 0-2), one choice missing in each."""
+    from sound_categorisation.disrnn.data import NO_TARGET, Sequences
+    rng = np.random.default_rng(seed)
+    features, targets, categories = [], [], []
+    for n in (25, 18, 22):
+        x = np.zeros((n, 4), dtype=np.float32)
+        x[:, 0] = rng.uniform(-1, 1, n)
+        x[1:, 1] = x[:-1, 0]
+        x[1:, 2] = rng.choice([-1.0, 1.0], n - 1)
+        x[1:, 3] = rng.choice([-1.0, 1.0], n - 1)
+        y = rng.integers(0, 2, n)
+        y[4] = NO_TARGET
+        features.append(x)
+        targets.append(y)
+        categories.append((x[:, 0] > 0).astype(float))
+    return Sequences(('M1', 'M0', 'M1'), (0, 0, 3), tuple(features), tuple(targets), ('M0', 'M1', 'M2'),
+                     tuple(categories))
+
+
+@pytest.mark.parametrize('n_subjects', [None, N_SUBJECTS], ids=['one mouse', 'all mice'])
+def test_latent_trace_is_the_session_as_the_network_reads_it(n_subjects):
+    params, sequences = _params(n_subjects), _sequences()
+    network = sweep.ALL if n_subjects else 'M1'
+    trace = latents.latent_trace(params, network, sequences, 'M1', session_index=3)
+    table = latents.latent_table(latents.bottleneck_table(params))
+    shown = [latents.latent_name(int(k)) for k in table.loc[table['open'], 'latent']]
+    assert list(trace.columns) == list(latents.TRACE_COLUMNS) + shown and 0 < len(shown) < 5
+    target = sequences.targets[2]
+    assert len(trace) == len(target) == 22
+    np.testing.assert_array_equal(trace['stimulus'], sequences.features[2][:, 0].astype(float))
+    assert np.isnan(trace.loc[4, 'choice']) and np.isnan(trace.loc[4, 'correct'])
+    answered = trace.drop(index=4)
+    np.testing.assert_array_equal(answered['choice'], np.delete(target, 4))
+    np.testing.assert_array_equal(answered['correct'],
+                                  (np.delete(target, 4) == np.delete(sequences.categories[2], 4)).astype(float))
+    inputs, _, animals = sweep.network_data(sequences, network)          # the session among the others: the same
+    j = [k for k, (a, i) in enumerate(zip(sequences.animals, sequences.session_index)) if (a, i) == ('M1', 3)][0]
+    j = j if n_subjects else [k for k, a in enumerate(sequences.animals) if a == 'M1'].index(j)
+    values = latents.latent_values(params, inputs)[:22, j]
+    for name in shown:
+        np.testing.assert_allclose(trace[name], values[:, int(name.split()[-1])], rtol=1e-5, atol=1e-6)
+    first = latents.latent_trace(params, network, sequences, 'M1')        # by default the mouse's first
+    assert len(first) == 25
+    with pytest.raises(ValueError, match='no session 7'):
+        latents.latent_trace(params, network, sequences, 'M1', session_index=7)

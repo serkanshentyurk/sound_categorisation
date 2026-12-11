@@ -23,7 +23,9 @@ each of the six networks' (the mean over the plays and then the copies) and, fro
 and SC's. The fits keep no parameters per fold, so on the session split BE and SC are simulated at the all-session
 posterior median of the pooled network (``DISRNN_PLAYS`` simulations): their matrices are not held out, their errors
 in the summary are. On the last split the saved posterior is conditioned on the sessions before the last
-(``sc-sbi-condition --split last``), so their matrices are held out too. ``floor_view`` puts the summary in the shape of ``noise_floor.floor_ratios``, for ``plot_noise_floor``.
+(``sc-sbi-condition --split last``), so their matrices are held out too. ``group_matrix`` averages one model's
+matrices over a group of mice (e.g. those given one call). ``floor_view`` puts the summary in the shape of
+``noise_floor.floor_ratios``, for ``plot_noise_floor``.
 
 The after-errors check (agreed 9 December 2026) reads the same plays a second way. Every matrix above is
 post-correct, where the previous choice is the previous category, so a trace of the choices and BE's learning predict
@@ -525,15 +527,33 @@ def cohort_matrix(table: pd.DataFrame, model: str, *, min_share: float = 0.5) ->
     rows = table[table['model'] == model]
     if rows.empty:
         raise KeyError(f'no {model!r} matrices after errors')
-    animals = sorted(rows['animal'].unique())
-    items = [UpdateMatrix.from_matrix(matrix(rows, a, model), trial_filter='post_error') for a in animals]
-    with warnings.catch_warnings():                   # the wrapped matrices carry no conditional curves: all NaN
-        warnings.simplefilter('ignore', RuntimeWarning)
-        average = UpdateMatrix.average(items, min_sources=max(1, int(np.ceil(min_share * len(items)))))
+    average = group_matrix(rows, model, min_share=min_share, trial_filter='post_error')
     n_bins = average.n_bins
     pairs = (rows.drop_duplicates(['animal', 'fold', 'col']).groupby('col')['n_pairs'].sum()
              .reindex(range(n_bins), fill_value=0.0).to_numpy(dtype=float))
     return average, pairs
+
+
+def group_matrix(table: pd.DataFrame, model: str, animals=None, *, min_share: float = 0.5,
+                 trial_filter: str = 'post_correct') -> UpdateMatrix:
+    """One model's update matrix averaged over mice (``matrix_table``'s rows, or ``matrices_post_error.csv``'s with
+    ``trial_filter='post_error'``): each mouse's matrix (``matrix``: the mean over its folds) enters behav_utils'
+    ``UpdateMatrix.average`` with equal weight, keeping the cells that at least ``min_share`` of the mice have (its
+    ``coverage`` says how many). ``animals``: the mice to average (e.g. those given one call; default every mouse
+    the model has); a mouse without the model's matrix is left out, and its ``n_sources`` says how many entered.
+
+    Raises:
+        KeyError: no mouse of ``animals`` has the model's matrix.
+    """
+    rows = table[table['model'] == model]
+    present = set(rows['animal'])
+    animals = sorted(present if animals is None else set(animals) & present)
+    if not animals:
+        raise KeyError(f'no {model!r} matrix for these mice')
+    items = [UpdateMatrix.from_matrix(matrix(rows, a, model), trial_filter=trial_filter) for a in animals]
+    with warnings.catch_warnings():                   # the wrapped matrices carry no conditional curves: all NaN
+        warnings.simplefilter('ignore', RuntimeWarning)
+        return UpdateMatrix.average(items, min_sources=max(1, int(np.ceil(min_share * len(items)))))
 
 
 def floor_view(summary_table: pd.DataFrame) -> pd.DataFrame:

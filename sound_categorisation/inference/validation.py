@@ -427,3 +427,98 @@ def real_calls_table(assign_by_label: Dict[str, pd.DataFrame]) -> pd.DataFrame:
         keep = a[['id'] + [c for c in cols if c in a]].rename(columns=cols)
         out = keep if out is None else out.merge(keep, on='id', how='outer')
     return out if out is not None else pd.DataFrame()
+
+
+CALLS = ('BE', 'SC', 'Unclear', 'Split')       # the consensus calls (consensus._compute_consensus)
+SHARE_COLUMNS = ['label', 'call', 'k', 'n', 'share', 'lo', 'hi']
+METHOD_NAMES = {'GS-UM': 'Grid search', 'SBI-pooled-UM': 'Pooled SBI', 'SBI-single-UM': 'Single-session SBI'}
+
+
+def call_shares(assign_by_label: Dict[str, pd.DataFrame], calls: Sequence[str] = CALLS,
+                alpha: float = ALPHA) -> pd.DataFrame:
+    """The share of animals given each consensus call in each labelled assignment table (e.g. the two splits),
+    with its exact 1 - alpha interval (``clopper_pearson``), as the manuscript's Fig 4E gives the share of subjects
+    each model fits best: one row per label and call (``SHARE_COLUMNS``), every call of ``calls`` listed (0 where no
+    animal has it).
+
+    Raises:
+        ValueError: a table holds a call outside ``calls``.
+    """
+    rows = []
+    for label, a in assign_by_label.items():
+        counts = a['Consensus'].value_counts()
+        unknown = sorted(set(counts.index) - set(calls))
+        if unknown:
+            raise ValueError(f'{label}: calls {unknown} are not among {list(calls)}')
+        n = int(counts.sum())
+        for call in calls:
+            k = int(counts.get(call, 0))
+            lo, hi = clopper_pearson(k, n, alpha)
+            rows.append({'label': label, 'call': call, 'k': k, 'n': n, 'share': k / n if n else np.nan,
+                         'lo': lo, 'hi': hi})
+    return pd.DataFrame(rows, columns=SHARE_COLUMNS)
+
+
+def _tex(text) -> str:
+    """``text`` with LaTeX's special characters escaped."""
+    out = str(text).replace('\\', r'\textbackslash{}')
+    for c in '&%$#_{}':
+        out = out.replace(c, '\\' + c)
+    return out
+
+
+def _p_tex(p) -> str:
+    if not pd.notna(p):
+        return '--'
+    return '$<$0.001' if p < 0.001 else f'{p:.3f}'
+
+
+def calls_latex(assign_by_label: Dict[str, pd.DataFrame], *, methods: Sequence[str] = VOTERS,
+                alpha: float = ALPHA, scale: float = 1e3, label_header: str = 'Split', caption: str = '',
+                label: str = '') -> str:
+    """The animals' model identification as a LaTeX table (booktabs; ``table`` environment, the caption above the
+    table), one row per animal and labelled assignment table (e.g. ``{'1': split 1's, '2': split 2's}``; the
+    labels' column headed ``label_header``): each voting method's mean held-out error of BE and of SC (times
+    ``scale``), the p-value of the method's paired test, and the consensus call. The lower error is bold where its
+    vote is significant (p < ``alpha``); a call with a significant vote against it (``contested``) carries a dagger.
+    The numbers are ``real_votes_table``'s."""
+    votes = real_votes_table(assign_by_label, alpha)
+    votes = votes[votes['method'].isin(methods)].set_index(['id', 'run', 'method'])
+    shown = [m for m in methods if m in set(votes.index.get_level_values('method'))]
+    tables = {lab: a.set_index('id') for lab, a in assign_by_label.items()}
+    animals = sorted({aid for a in tables.values() for aid in a.index})
+    lines = [r'\begin{table}[htbp]', r'\centering', r'\small']
+    if caption:
+        lines.append(rf'\caption{{{caption}}}')
+    if label:
+        lines.append(rf'\label{{{label}}}')
+    lines += [r'\begin{tabular}{ll' + 'rrr' * len(shown) + 'l}', r'\toprule',
+              ' & & ' + ' & '.join(rf'\multicolumn{{3}}{{c}}{{{_tex(METHOD_NAMES.get(m, m))}}}' for m in shown)
+              + r' & \\',
+              ''.join(rf'\cmidrule(lr){{{3 + 3 * k}-{5 + 3 * k}}}' for k in range(len(shown))),
+              f'Mouse & {_tex(label_header)} & ' + ' & '.join('BE & SC & $p$' for _ in shown) + r' & Call \\',
+              r'\midrule']
+    for i, aid in enumerate(animals):
+        if i:
+            lines.append(r'\addlinespace')
+        for j, (lab, table) in enumerate(tables.items()):
+            cells = [_tex(aid) if j == 0 else '', _tex(lab)]
+            for m in shown:
+                key = (aid, lab, m)
+                if key not in votes.index:
+                    cells += ['--'] * 3
+                    continue
+                v = votes.loc[key]
+                errors = []
+                for model, column in (('BE', 'be_error'), ('SC', 'sc_error')):
+                    e = v[column]
+                    text = f'{e * scale:.2f}' if pd.notna(e) else '--'
+                    errors.append(rf'\textbf{{{text}}}' if v['call'] == model else text)
+                cells += errors + [_p_tex(v['p_value'])]
+            call = table.at[aid, 'Consensus'] if aid in table.index else '--'
+            flag = table.at[aid, 'contested'] if aid in table.index and 'contested' in table else False
+            contested = bool(flag) if pd.notna(flag) else False
+            cells.append(_tex(call) + (r'$^\dagger$' if contested else ''))
+            lines.append(' & '.join(cells) + r' \\')
+    lines += [r'\bottomrule', r'\end{tabular}', r'\end{table}']
+    return '\n'.join(lines) + '\n'

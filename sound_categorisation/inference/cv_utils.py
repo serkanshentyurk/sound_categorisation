@@ -309,3 +309,19 @@ def load_cv_results(results_dir) -> CVResults:
                 if comp_parts else pd.DataFrame())
     recov_all = pd.DataFrame(recov_rows) if recov_rows else pd.DataFrame()
     return CVResults(long_all, comp_all, recov_all)
+
+
+MEDIAN_COLUMNS = ['animal', 'model', 'param', 'value']
+
+
+def posterior_medians(results_dir) -> pd.DataFrame:
+    """Each fit's saved posterior median in a directory of SBI results (``posterior['point_estimate']``: the fit the
+    pooled network gives an animal's sessions), one row per animal, model and parameter (``MEDIAN_COLUMNS``).
+    Results without a posterior (grid search's) are left out."""
+    rows = []
+    for pkl in sorted(Path(results_dir).glob('*.pkl')):
+        d = read_cv_result(pkl)
+        estimate = (d.get('posterior') or {}).get('point_estimate') or {}
+        rows += [{'animal': d['animal_id'], 'model': d['model'], 'param': p, 'value': float(v)}
+                 for p, v in estimate.items()]
+    return pd.DataFrame(rows, columns=MEDIAN_COLUMNS)
