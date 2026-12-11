@@ -34,7 +34,7 @@ def test_plot_call_shares(ax):
     assert [b.get_height() for b in bars[:4]] == pytest.approx([0.75, 0, 0.25, 0])
     assert bars[4].get_hatch() == '///' and not bars[0].get_hatch()
     assert matplotlib.colors.to_hex(bars[1].get_facecolor()) == matplotlib.colors.to_hex(CALL_COLOURS['SC'])
-    assert [t.get_text() for t in ax.get_xticklabels()] == ['BE', 'SC', 'Unclear', 'Split']
+    assert [t.get_text() for t in ax.get_xticklabels()] == ['BE', 'SC', 'Unclear', 'Tied']        # CALL_NAMES
     assert [t.get_text() for t in ax.get_legend().get_texts()] == ['split 1 (n = 4)', 'split 2 (n = 3)']
     assert sorted(t.get_text() for t in ax.texts) == sorted(['3', '0', '1', '0', '1', '1', '0', '1'])   # counts
 

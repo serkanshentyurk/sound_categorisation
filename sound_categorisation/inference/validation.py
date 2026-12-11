@@ -475,13 +475,14 @@ def _p_tex(p) -> str:
 
 def calls_latex(assign_by_label: Dict[str, pd.DataFrame], *, methods: Sequence[str] = VOTERS,
                 alpha: float = ALPHA, scale: float = 1e3, label_header: str = 'Split', caption: str = '',
-                label: str = '') -> str:
+                label: str = '', call_names: Dict[str, str] | None = None) -> str:
     """The animals' model identification as a LaTeX table (booktabs; ``table`` environment, the caption above the
     table), one row per animal and labelled assignment table (e.g. ``{'1': split 1's, '2': split 2's}``; the
     labels' column headed ``label_header``): each voting method's mean held-out error of BE and of SC (times
     ``scale``), the p-value of the method's paired test, and the consensus call. The lower error is bold where its
     vote is significant (p < ``alpha``); a call with a significant vote against it (``contested``) carries a dagger.
-    The numbers are ``real_votes_table``'s."""
+    ``call_names`` renames calls in the table (e.g. plotting._style's CALL_NAMES: 'Split' as 'Tied', beside a
+    column of splits). The numbers are ``real_votes_table``'s."""
     votes = real_votes_table(assign_by_label, alpha)
     votes = votes[votes['method'].isin(methods)].set_index(['id', 'run', 'method'])
     shown = [m for m in methods if m in set(votes.index.get_level_values('method'))]
@@ -518,7 +519,8 @@ def calls_latex(assign_by_label: Dict[str, pd.DataFrame], *, methods: Sequence[s
             call = table.at[aid, 'Consensus'] if aid in table.index else '--'
             flag = table.at[aid, 'contested'] if aid in table.index and 'contested' in table else False
             contested = bool(flag) if pd.notna(flag) else False
-            cells.append(_tex(call) + (r'$^\dagger$' if contested else ''))
+            name = call_names.get(call, call) if call_names else call
+            cells.append(_tex(name) + (r'$^\dagger$' if contested else ''))
             lines.append(' & '.join(cells) + r' \\')
     lines += [r'\bottomrule', r'\end{tabular}', r'\end{table}']
     return '\n'.join(lines) + '\n'

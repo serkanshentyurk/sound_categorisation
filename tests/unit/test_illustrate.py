@@ -62,7 +62,7 @@ def test_plot_trial_update():
     plot_trial_update(updates[updates['trial'] == 'hard'], ax=ax)
     labels = [t.get_text() for t in ax.get_legend().get_texts()]
     assert labels == ['P(s | A)', 'P(s | B)', 'percept', 'before the trial']
-    assert ax.get_title() == 'hard trial: A sound at -0.1, correct' and ax.get_xlim() == (-1.25, 1.25)
+    assert ax.get_title() == 'hard trial\nA sound at \u22120.1, correct' and ax.get_xlim() == (-1.25, 1.25)
     with pytest.raises(ValueError, match='one trial'):
         plot_trial_update(updates, ax=ax)
     plt.close(fig)

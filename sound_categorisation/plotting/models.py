@@ -44,7 +44,8 @@ def plot_trial_update(updates: pd.DataFrame, *, legend: bool = True, ax=None):
     ax.plot([], [], ls='--', lw=1, color='0.4', label='before the trial')
     ax.axvline(0, color='0.5', ls=':', lw=0.8)
     stimulus = float(updates['stimulus'].iloc[0])
-    ax.set_title(f"{updates['trial'].iloc[0]} trial: A sound at {stimulus:+.1f}, correct", fontsize=9)
+    ax.set_title(f"{updates['trial'].iloc[0]} trial\nA sound at {stimulus:.1f}, correct".replace('-', '\u2212'),
+                 fontsize=9)
     ax.set_xlim(*SHOWN)
     ax.set_ylim(bottom=0)
     ax.set_yticks([])

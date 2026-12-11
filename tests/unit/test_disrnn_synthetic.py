@@ -118,7 +118,7 @@ def test_figures_by_true_model(_close):
     trace['latent 3'] = np.cos(np.arange(50) / 7)
     ax = plots.plot_tracking(trace, ax=_ax())
     labels = [t.get_text() for t in ax.get_legend().get_texts()]
-    assert labels[0] == 'true model' and labels[1] == 'latent 0 (-), r = 1.00'
+    assert labels[0] == 'true model' and labels[1] == 'L0 (-), r = 1.00'
     np.testing.assert_allclose(ax.lines[1].get_ydata(), ax.lines[0].get_ydata())     # turned and z-scored
     with pytest.raises(ValueError, match="'true' column"):
         plots.plot_tracking(trace[['trial', 'true']], ax=_ax())

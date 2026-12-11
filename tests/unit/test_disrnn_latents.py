@@ -79,6 +79,51 @@ def test_signatures_and_graph():
     assert {('subject', 'latent 0'), ('subject', 'choice')} <= set(map(tuple, latents.graph_edges(every).to_numpy()))
 
 
+def test_graph_partly_open_links(_close):
+    own, obs, between, choice = _three()
+    obs[0, 0] = 0.39                                                          # prev_stimulus -> 0: partly open
+    b = latents.bottleneck_table(_params(own, obs, between, choice))
+    strict = latents.graph_edges(b)
+    assert 'open' not in strict
+    edges = latents.graph_edges(b, partly=plots.SHOWN_SIGMA)
+    marked = dict(zip(zip(edges['source'], edges['target']), edges['open']))
+    assert marked.pop(('prev_stimulus', 'latent 0')) is False                  # drawn, as partly open
+    assert set(marked) == set(map(tuple, strict.to_numpy())) and all(marked.values())
+    assert ('latent 2', 'latent 0') not in marked                              # the shut latent stays out
+    every = latents.bottleneck_table(_params(own, obs, between, choice, all_mice=True))
+    into_1 = (every['bottleneck'] == 'update_subject') & (every['latent'] == 1) & (every['source'] == 'subject 0')
+    every.loc[into_1, 'sigma'] = 0.5
+    e = latents.graph_edges(every, partly=plots.SHOWN_SIGMA)
+    assert not e.loc[(e['source'] == 'subject') & (e['target'] == 'latent 1'), 'open'].item()
+    assert e.loc[(e['source'] == 'subject') & (e['target'] == 'latent 0'), 'open'].item()
+    with pytest.raises(ValueError, match='above the threshold'):
+        latents.graph_edges(b, partly=0.2)
+    ax = plots.plot_graph(edges, ax=_ax())
+    styles = [a.arrow_patch.get_linestyle() for a in ax.texts if getattr(a, 'arrow_patch', None) is not None]
+    assert styles.count(':') == 1 and styles.count('--') == 1                  # the partly open link, the sound
+
+
+def test_sweep_marks_and_titles(_close):
+    curves = pd.concat([_curves(), _curves().assign(network='all')], ignore_index=True)
+    chosen = pd.DataFrame([{'network': 'all', 'fold': 0, 'kind': 'disrnn', 'rule': 'own', 'value': 1e-3},
+                           {'network': 'M1', 'fold': 0, 'kind': 'disrnn', 'rule': 'own', 'value': 1e-3},
+                           {'network': 'M1', 'fold': 0, 'kind': 'disrnn', 'rule': 'common', 'value': 1e-2}])
+    ax = plots.plot_sweep(curves, chosen, 'all', ax=_ax())
+    labels = ax.get_legend_handles_labels()[1]
+    assert 'chosen' in labels and 'chosen, own' not in labels and ax.get_title() == 'all mice, fold 0'
+    ax = plots.plot_sweep(curves, chosen, 'M1', ax=_ax())
+    assert {'chosen, own', 'chosen, common'} <= set(ax.get_legend_handles_labels()[1])
+
+
+def test_noise_floor_in_a_given_order(_close):
+    ratios = pd.DataFrame({'animal': ['a', 'b', 'c'], 'floor': [3.0, 1.0, 2.0], 'BE': [1.0, 1.1, 1.2],
+                           'SC': [1.0, 1.1, 1.2], 'no_history': [1.2, 1.3, 1.4], 'true_model': np.nan})
+    labels = lambda ax: [t.get_text() for t in ax.get_xticklabels()]          # noqa: E731
+    assert labels(plot_noise_floor(ratios, models=['BE', 'SC'], ax=_ax())) == ['b', 'c', 'a']   # by floor
+    ax = plot_noise_floor(ratios, models=['BE', 'SC'], order=['a', 'b'], legend=False, ax=_ax())
+    assert labels(ax) == ['a', 'b', 'c'] and ax.get_legend() is None          # c after them
+
+
 def test_input_table():
     b = latents.bottleneck_table(_params(*_three()))
     t = latents.input_table(b).set_index('latent')
@@ -217,6 +262,21 @@ def test_one_network(_close):
     ax = plots.plot_graph(latents.graph_edges(b), ax=_ax())
     labels = {t.get_text() for t in ax.texts}
     assert {'sound', 'prev. choice', 'mouse', 'L0', 'L1', 'choice'} <= labels and 'L2' not in labels
+
+
+def test_bottlenecks_open_only(_close):
+    _, obs, between, choice = _three()
+    b = latents.bottleneck_table(_params([0.2, OPEN, SHUT], obs, between, choice, all_mice=True))
+    ax = plots.plot_bottlenecks(b, open_only=True, colourbar=False, ax=_ax())
+    assert [t.get_text() for t in ax.get_yticklabels()] == ['L1', 'L0']          # open only, most open first
+    columns = [t.get_text() for t in ax.get_xticklabels()]
+    assert columns[-4:] == ['L0', 'L1', 'L2', 'choice']                           # every latent, in index order
+    assert ax.images[0].get_array().shape == (2, len(columns)) and len(ax.figure.axes) == 1   # no colour bar
+    every = plots.plot_bottlenecks(b, ax=_ax())
+    assert [t.get_text() for t in every.get_yticklabels()] == ['L1', 'L0', 'L2']  # the default: every latent
+    shut = latents.bottleneck_table(_params([SHUT] * 3, obs, between, choice))
+    with pytest.raises(ValueError, match='no open latent'):
+        plots.plot_bottlenecks(shut, open_only=True, ax=_ax())
 
 
 def test_rules(_close):

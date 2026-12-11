@@ -3,6 +3,22 @@
 
 ## Unreleased
 
+- **Chapter 4 figures: fixes after the first real run, and print size (11 December 2026).** Three errors in the first
+  real run's figures, all in the drawing. Fig 4.8 B and E left out links that are partly open (sigma 0.3 to 0.9), so a
+  latent fed only through one looked fed by nothing: `disrnn.latents.graph_edges(..., partly=)` now adds them, marked
+  in a new `open` column, and `plotting.disrnn.plot_graph` draws them dotted (`edges.csv` is unchanged). Fig 4.8 E
+  drew every round-1 strength; it now draws the chosen one and the two weaker ones (`latents.strengths_below`), as
+  planned. The all-mice network's chosen strength was labelled 'chosen, own' (`plot_sweep`, `plot_open_counts`). Also:
+  every figure is drawn at the text width (`WIDTH`, 6.3 in, in the first cell; they were 9 to 38 in wide) with 6-7 pt
+  text; Fig 4.8 A and E draw only the open latents' rows (`plot_bottlenecks(open_only=True)`), every latent keeping
+  its column; both panels of 4.6 put the mice in one order (`plot_noise_floor(order=, legend=)`); 4.8 D and F have one
+  legend for all four sounds (`plot_update_rule(cmap=, legend=)`, `sound_handles`), in the manuscript's pink and
+  green, so red no longer means both a B sound and an error; the call 'Split' is shown as 'Tied' in the figures and
+  the table (`plotting._style.CALL_NAMES`, `calls_latex(call_names=)`), so that it does not read as split 1 or 2; the
+  split-2 call matrices are lettered and saved as `fig4_5_split2` (was `fig4_5_AB_split2`); the table caption explains
+  the dagger only where a call is contested; cells with no bottleneck are hatched, self-loops visible and latents
+  named L0, L1, ... throughout. `sc-disrnn-latents` printed strengths below 0.0005 as 0 (rounded before formatting);
+  it prints them in full. Nothing a run writes changes.
 - **Chapter 4 figures: notebook 40 (10 December 2026).** `40_chapter4_figures` draws the chapter's figures as PDFs
   in `<results root>/figures/chapter4/` (`nb_setup.save_figure`), panel by panel as agreed on 10 December, from runs
   pinned in its first code cell, so a newer `latest` does not change them. Fig 4.1 C-E: BE and SC on one easy and

@@ -26,6 +26,9 @@ PARAM_LABELS = {
 # without a winner grey.
 CALL_COLOURS = {'BE': COLOURS['BE'], 'SC': COLOURS['SC'], 'Unclear': '#bdbdbd', 'Split': '#6e6e6e'}
 
+# How figures and tables name the calls: 'Split' (votes both ways) would read as split 1 or 2.
+CALL_NAMES = {'BE': 'BE', 'SC': 'SC', 'Unclear': 'Unclear', 'Split': 'Tied'}
+
 # Per-condition colours for the opto / masking session breakdown.
 CONDITION_COLOURS = {
     'baseline': '#1f77b4', 'regular': '#1f77b4', 'masking': '#ff7f0e',

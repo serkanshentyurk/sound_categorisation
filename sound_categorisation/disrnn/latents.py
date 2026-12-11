@@ -12,7 +12,8 @@ Tables from the parameters (numpy and pandas, no JAX):
     latent_table(bottlenecks)       one row per latent: its sigma, open or not, and its signature
     input_table(bottlenecks)        one row per open latent: its own sigma and the sigmas of what can feed it
     graph_edges(bottlenecks)        the bottleneck graph: the library's rule (``bottleneck_graph``) at this threshold,
-                                    with the subject and the sound's own path to the choice
+                                    with the subject and the sound's own path to the choice; ``partly`` adds the
+                                    bottlenecks partly open into and out of the open latents, marked
     open_counts(bottlenecks)        per network, its open latents and open update bottlenecks (the paper's Fig. A3)
     strengths_below(chosen, ...)    per fold, the chosen strength and the next weaker ones (the paper's Fig. 6)
 
@@ -208,27 +209,44 @@ def input_table(bottlenecks: pd.DataFrame, threshold: float = DISRNN_OPEN_SIGMA)
     return pd.DataFrame(rows, columns=ids + list(INPUT_COLUMNS))
 
 
-def graph_edges(bottlenecks: pd.DataFrame, threshold: float = DISRNN_OPEN_SIGMA) -> pd.DataFrame:
+def graph_edges(bottlenecks: pd.DataFrame, threshold: float = DISRNN_OPEN_SIGMA,
+                partly: float | None = None) -> pd.DataFrame:
     """The bottleneck graph as edges (``source``, ``target``), by the library's rule (``bottleneck_graph.
     get_bottleneck_graph``: only open latents, each with its own loop) at ``threshold``, plus what the library's
     graph does not know: the sound's path to the choice (always open, no bottleneck) and, for the all-mice network,
-    the subject embedding (its dimensions that pass its own bottleneck and then the next one)."""
-    b = bottlenecks
+    the subject embedding (its dimensions that pass its own bottleneck and then the next one).
+
+    With ``partly`` (a sigma above ``threshold``), the bottlenecks partly open (``threshold`` to ``partly``) into and
+    out of the open latents are edges too, and the table gains ``open`` (False for them): a latent whose input sits
+    just above the threshold is not drawn as fed by nothing. The latents drawn stay those open at ``threshold``."""
+    edges = _edges(bottlenecks, threshold, threshold)
+    if partly is None:
+        return edges
+    if partly <= threshold:
+        raise ValueError(f'partly ({partly}) is a sigma above the threshold ({threshold})')
+    strict = set(zip(edges['source'], edges['target']))
+    wider = _edges(bottlenecks, threshold, partly)
+    return wider.assign(open=[pair in strict for pair in zip(wider['source'], wider['target'])])
+
+
+def _edges(b: pd.DataFrame, threshold: float, edge: float) -> pd.DataFrame:
+    """``graph_edges``' edges: the latents open at ``threshold``, the bottlenecks into and out of them below
+    ``edge``."""
     open_latents = set(b[(b['bottleneck'] == 'latent') & (b['sigma'] < threshold)]['latent'])
-    subjects = _open_subjects(b, threshold)
+    subjects = _open_subjects(b, edge)
     edges = []
     for j in sorted(open_latents):
         target = latent_name(j)
         here = b[b['latent'] == j]
-        edges += [(name, target) for name in _open(here, 'update_input', threshold)['source']]
-        if subjects & set(_open(here, 'update_subject', threshold)['source']):
+        edges += [(name, target) for name in _open(here, 'update_input', edge)['source']]
+        if subjects & set(_open(here, 'update_subject', edge)['source']):
             edges.append(('subject', target))
-        edges += [(name, target) for name in _open(here, 'update_latent', threshold)['source']
+        edges += [(name, target) for name in _open(here, 'update_latent', edge)['source']
                   if int(name.split()[-1]) in open_latents]
         edges.append((target, target))
-        if _open(here, 'choice', threshold).shape[0]:
+        if _open(here, 'choice', edge).shape[0]:
             edges.append((target, 'choice'))
-    if subjects & set(_open(b, 'choice_subject', threshold)['source']):
+    if subjects & set(_open(b, 'choice_subject', edge)['source']):
         edges.append(('subject', 'choice'))
     edges.append((FEATURES[0], 'choice'))
     return pd.DataFrame(edges, columns=['source', 'target'])

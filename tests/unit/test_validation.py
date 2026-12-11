@@ -158,3 +158,6 @@ def test_calls_latex():
     assert r' & 2 & -- & -- & -- & -- & -- & -- & -- \\' in lines                             # no split-2 result
     assert lines.count(r'\addlinespace') == 1
     assert 'Mouse & Run &' in V.calls_latex({'a': one}, label_header='Run')
+    tied = _calls([('M3', 'Split', False, ('SC', 0.01, 0.030, 0.020), ('BE', 0.04, 0.025, 0.028))])
+    assert r'0.040 & Tied \\' in V.calls_latex({'2': tied}, call_names={'Split': 'Tied'})   # beside the splits
+    assert r'0.040 & Split \\' in V.calls_latex({'2': tied})

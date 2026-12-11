@@ -28,14 +28,18 @@ import numpy as np
 import pandas as pd
 from matplotlib import cm
 from matplotlib.colors import Normalize
+from matplotlib.lines import Line2D
+from matplotlib.patches import Rectangle
 
 from sound_categorisation.disrnn.choose import likelihood_at_step
+from sound_categorisation.disrnn.sweep import ALL
 from sound_categorisation.plotting.noise_floor import STYLE
 from sound_categorisation.settings import DISRNN_OPEN_SIGMA as OPEN_SIGMA
+from sound_categorisation.settings import DISRNN_RULE_STIMULI
 
 __all__ = ['plot_sweep', 'plot_open_counts', 'plot_bottlenecks', 'plot_graph', 'plot_update_rule',
            'plot_choice_rule', 'plot_likelihoods', 'plot_by_strength', 'plot_by_model', 'plot_tracking',
-           'plot_towards_choice', 'plot_after_error_matrix', 'plot_latent_session']
+           'plot_towards_choice', 'plot_after_error_matrix', 'plot_latent_session', 'sound_handles']
 
 DISRNN_COLOUR, GRU_COLOUR = STYLE['disrnn own']['color'], STYLE['gru own']['color']
 NODE_NAMES = {'stimulus': 'sound', 'prev_stimulus': 'prev. sound', 'prev_choice': 'prev. choice',
@@ -43,6 +47,7 @@ NODE_NAMES = {'stimulus': 'sound', 'prev_stimulus': 'prev. sound', 'prev_choice'
 INPUT_ORDER = ('stimulus', 'prev_stimulus', 'prev_choice', 'prev_outcome', 'subject')
 SOUNDS = cm.coolwarm
 SHOWN_SIGMA = 0.9                       # plot_bottlenecks writes the value of every cell below this
+BOTTLENECK_CMAP = plt.get_cmap('Greys_r').with_extremes(bad='w')        # bad (no bottleneck): white, hatched
 COUNT_LABELS = {'latents': f'open latents (sigma < {OPEN_SIGMA})',
                 'updates': f'open update bottlenecks (sigma < {OPEN_SIGMA})',
                 'gap': 'likelihood per trial, disRNN - best GRU'}
@@ -53,6 +58,18 @@ def _strength_margins(ax, values):
     values = np.asarray([v for v in values if v > 0], dtype=float)
     if values.size:
         ax.set_xlim(values.min() / 2, values.max() * 2)
+
+
+def _network_title(network: str) -> str:
+    return 'all mice' if network == ALL else network
+
+
+def _mark_chosen(ax, picks: pd.DataFrame, network: str):
+    """The chosen strengths (``chosen.csv`` rows of one network and fold) as vertical lines: a mouse's ``own``
+    (solid) and ``common`` (dotted) picks, labelled so; the all-mice network's one pick, labelled 'chosen'."""
+    for rule, ls in (('own', '-'), ('common', ':')):
+        for value in picks.loc[picks['rule'] == rule, 'value']:
+            ax.axvline(value, color='k', ls=ls, lw=0.8, label='chosen' if network == ALL else f'chosen, {rule}')
 
 
 def plot_sweep(curves: pd.DataFrame, chosen: pd.DataFrame, network: str, *, fold: int = 0, ax=None):
@@ -77,12 +94,10 @@ def plot_sweep(curves: pd.DataFrame, chosen: pd.DataFrame, network: str, *, fold
         ax.axhline(value, color=GRU_COLOUR, ls='--', lw=0.8, alpha=0.4 + 0.6 * (k + 1) / len(gru),
                    label=f'GRU {int(size)}')
     picks = chosen[(chosen['network'] == network) & (chosen['fold'] == fold) & (chosen['kind'] == 'disrnn')]
-    for rule, ls in (('own', '-'), ('common', ':')):
-        for value in picks.loc[picks['rule'] == rule, 'value']:
-            ax.axvline(value, color='k', ls=ls, lw=0.8, label=f'chosen, {rule}')
+    _mark_chosen(ax, picks, network)
     ax.set_xlabel('bottleneck strength')
     ax.set_ylabel('held-back likelihood per trial')
-    ax.set_title(f'{network}, fold {fold}', fontsize=9)
+    ax.set_title(f'{_network_title(network)}, fold {fold}', fontsize=9)
     ax.spines[['top', 'right']].set_visible(False)
     ax.legend(frameon=False, fontsize=7)
     return ax
@@ -107,16 +122,14 @@ def plot_open_counts(counts: pd.DataFrame, network: str, *, what: str = 'latents
     ax.plot(mean.index, mean.values, '-', color=DISRNN_COLOUR, lw=1.2)
     if chosen is not None:
         picks = chosen[(chosen['network'] == network) & (chosen['fold'] == fold) & (chosen['kind'] == 'disrnn')]
-        for rule, ls in (('own', '-'), ('common', ':')):
-            for value in picks.loc[picks['rule'] == rule, 'value']:
-                ax.axvline(value, color='k', ls=ls, lw=0.8, label=f'chosen, {rule}')
+        _mark_chosen(ax, picks, network)
         if not picks.empty:
             ax.legend(frameon=False, fontsize=7)
     ax.set_xscale('log')
     _strength_margins(ax, d['value'])
     ax.set_xlabel('bottleneck strength')
     ax.set_ylabel(COUNT_LABELS[what])
-    ax.set_title(f'{network}, fold {fold}', fontsize=9)
+    ax.set_title(f'{_network_title(network)}, fold {fold}', fontsize=9)
     ax.spines[['top', 'right']].set_visible(False)
     return ax
 
@@ -126,20 +139,30 @@ def _latent_order(rows: pd.DataFrame) -> list:
     return [int(j) for j in own['latent']]
 
 
-def plot_bottlenecks(bottlenecks: pd.DataFrame, *, ax=None):
+def plot_bottlenecks(bottlenecks: pd.DataFrame, *, open_only: bool = False, colourbar: bool = True, ax=None):
     """One network's bottlenecks (``bottlenecks.csv`` rows of one task): a row per latent, most open first; columns
     the latent's own, each input into its update network, the mouse (all-mice network), each other latent into it,
-    and the choice network reading it. Colour: sigma (dark = open); every cell below 0.9 carries its value, so a
-    bottleneck partly open (0.3 to 0.9, closed by the 0.3 threshold) shows as such. Returns the axes."""
+    and the choice network reading it. Colour: sigma (dark = open; hatched where there is no bottleneck, a latent into
+    itself); every cell below 0.9 carries its value (without the leading 0), so a bottleneck partly open (0.3 to
+    0.9, closed by the 0.3 threshold) shows as such. ``open_only=True`` keeps only the open latents' rows (own sigma
+    below 0.3) and gives every latent a column in index order, so that networks of one size share their columns
+    (draw them one under another); it raises ValueError where no latent is open. ``colourbar=False`` leaves the
+    colour bar to the caller (the image is ``ax.images[0]``). Returns the axes."""
     ax = ax if ax is not None else plt.gca()
     b = bottlenecks
     order = _latent_order(b)
+    rows, others = order, order
+    if open_only:
+        own = b[b['bottleneck'] == 'latent'].set_index('latent')['sigma']
+        rows, others = [j for j in order if own[j] < OPEN_SIGMA], sorted(order)
+        if not rows:
+            raise ValueError(f'no open latent (sigma < {OPEN_SIGMA}): nothing to draw with open_only')
     inputs = [s for s in INPUT_ORDER if s in set(b.loc[b['bottleneck'] == 'update_input', 'source'])]
     columns = (['own'] + [NODE_NAMES.get(s, s) for s in inputs]
                + (['mouse'] if (b['bottleneck'] == 'update_subject').any() else [])
-               + [f'L{j}' for j in order] + ['choice'])
-    grid = np.full((len(order), len(columns)), np.nan)
-    for r, j in enumerate(order):
+               + [f'L{j}' for j in others] + ['choice'])
+    grid = np.full((len(rows), len(columns)), np.nan)
+    for r, j in enumerate(rows):
         here = b[b['latent'] == j]
         grid[r, 0] = here.loc[here['bottleneck'] == 'latent', 'sigma'].iloc[0]
         for c, s in enumerate(inputs, start=1):
@@ -148,21 +171,25 @@ def plot_bottlenecks(bottlenecks: pd.DataFrame, *, ax=None):
         if 'mouse' in columns:
             grid[r, c] = here.loc[here['bottleneck'] == 'update_subject', 'sigma'].min()
             c += 1
-        for k, i in enumerate(order):
+        for k, i in enumerate(others):
             if i != j:
                 grid[r, c + k] = here.loc[(here['bottleneck'] == 'update_latent')
                                           & (here['source'] == f'latent {i}'), 'sigma'].iloc[0]
         grid[r, -1] = here.loc[here['bottleneck'] == 'choice', 'sigma'].iloc[0]
-    image = ax.imshow(np.clip(grid, 0, 1), cmap='Greys_r', vmin=0, vmax=1, aspect='auto')
+    image = ax.imshow(np.clip(grid, 0, 1), cmap=BOTTLENECK_CMAP, vmin=0, vmax=1, aspect='auto',
+                      interpolation='nearest')
     for (r, c), v in np.ndenumerate(grid):
-        if np.isfinite(v) and v < SHOWN_SIGMA:
-            ax.text(c, r, f'{v:.2f}', ha='center', va='center', fontsize=6, color='w' if v < 0.5 else 'k')
+        if not np.isfinite(v):
+            ax.add_patch(Rectangle((c - 0.5, r - 0.5), 1, 1, fill=False, hatch='////', edgecolor='0.7', lw=0))
+        elif v < SHOWN_SIGMA:
+            ax.text(c, r, f'{v:.2f}'.lstrip('0'), ha='center', va='center', fontsize=6, color='w' if v < 0.5 else 'k')
     ax.set_xticks(range(len(columns)))
     ax.set_xticklabels(columns, rotation=60, ha='right', fontsize=7)
-    ax.set_yticks(range(len(order)))
-    ax.set_yticklabels([f'L{j}' for j in order], fontsize=7)
+    ax.set_yticks(range(len(rows)))
+    ax.set_yticklabels([f'L{j}' for j in rows], fontsize=7)
     ax.set_xlabel('bottleneck into (columns) the latent (rows)', fontsize=7)
-    plt.colorbar(image, ax=ax, fraction=0.04, label='sigma (clipped at 1)')
+    if colourbar:
+        plt.colorbar(image, ax=ax, fraction=0.04, label='sigma (clipped at 1)')
     return ax
 
 
@@ -171,9 +198,10 @@ def _node_name(node: str) -> str:
 
 
 def plot_graph(edges: pd.DataFrame, *, ax=None):
-    """One network's bottleneck graph (``edges.csv`` rows of one task): the inputs on the left, the open latents in
-    the middle (a loop marks a latent that keeps its own value), the choice on the right. The sound reaches the
-    choice directly, without a bottleneck (dashed, over the top). Returns the axes."""
+    """One network's bottleneck graph (``edges.csv`` rows of one task, or ``latents.graph_edges``): the inputs on the
+    left, the open latents in the middle (a loop marks a latent that keeps its own value), the choice on the right.
+    The sound reaches the choice directly, without a bottleneck (dashed, over the top). Where ``edges`` has ``open``
+    (``graph_edges(..., partly=...)``), a bottleneck only partly open is dotted. Returns the axes."""
     ax = ax if ax is not None else plt.gca()
     nodes = set(edges['source']) | set(edges['target'])
     inputs = [n for n in INPUT_ORDER if n in nodes]
@@ -182,17 +210,21 @@ def plot_graph(edges: pd.DataFrame, *, ax=None):
     place.update({n: (1.0, y) for n, y in zip(latents, np.linspace(1, 0, len(latents))
                                                 if len(latents) > 1 else [0.5])})
     place['choice'] = (2.0, 0.5)
-    for source, target in zip(edges['source'], edges['target']):
+    is_open = edges['open'] if 'open' in edges else pd.Series(True, index=edges.index)
+    for source, target, full in zip(edges['source'], edges['target'], is_open):
         if source == target:
             x, y = place[source]
-            ax.annotate('', xy=(x + 0.02, y + 0.05), xytext=(x - 0.02, y + 0.05),
-                        arrowprops=dict(arrowstyle='->', color='0.4', lw=0.8, connectionstyle='arc3,rad=-2.5'))
+            ax.annotate('', xy=(x + 0.07, y + 0.07), xytext=(x - 0.07, y + 0.07),
+                        arrowprops=dict(arrowstyle='->', color='0.4', lw=0.8, shrinkA=0, shrinkB=0,
+                                        connectionstyle='arc3,rad=-1.6'))
             continue
         direct = source == 'stimulus'                       # the sound's own path, no bottleneck: over the top
         rad = -0.45 if direct else (0.35 if source.startswith('latent ') and target.startswith('latent ') else 0.0)
+        style = '--' if direct else ('-' if full else ':')
         ax.annotate('', xy=place[target], xytext=place[source],
-                    arrowprops=dict(arrowstyle='->', color=DISRNN_COLOUR if direct else '0.3', lw=0.9, shrinkA=14,
-                                    shrinkB=14, ls='--' if direct else '-', connectionstyle=f'arc3,rad={rad}'))
+                    arrowprops=dict(arrowstyle='->', color=DISRNN_COLOUR if direct else ('0.3' if full else '0.5'),
+                                    lw=0.9 if full else 0.8, shrinkA=14, shrinkB=14, ls=style,
+                                    connectionstyle=f'arc3,rad={rad}'))
     for node, (x, y) in place.items():
         if node in nodes:
             colour = DISRNN_COLOUR if node.startswith('latent ') else ('0.85' if node != 'choice' else '0.6')
@@ -204,13 +236,17 @@ def plot_graph(edges: pd.DataFrame, *, ax=None):
     return ax
 
 
-def plot_update_rule(rules: pd.DataFrame, animal: str, *, choice: int, outcome: int, ax=None):
+def plot_update_rule(rules: pd.DataFrame, animal: str, *, choice: int, outcome: int, cmap=None, legend: bool = True,
+                     ax=None):
     """One panel of the update rules as Miller et al. (2023) draw them: a latent's value after the trial against its
     value before, after one previous choice (``choice``: -1 A, +1 B) with one outcome (``outcome``: +1 correct, -1
     error), a line per previous sound (its colour) and the identity line (dashed; a curve above it moves the latent
     up). ``rules``: ``rules.csv`` rows of one latent per network; several networks (the copies) are drawn over each
-    other, thinner. Orient them first (``disrnn.latents.orient``) so that copies read alike. Returns the axes."""
+    other, thinner. Orient them first (``disrnn.latents.orient``) so that copies read alike. ``cmap`` colours the
+    sounds (default ``SOUNDS``); ``legend=False`` leaves the legend to the caller (``sound_handles``, every sound in
+    one legend). Returns the axes."""
     ax = ax if ax is not None else plt.gca()
+    colours = cmap if cmap is not None else SOUNDS
     d = rules[(rules['animal'] == animal) & (np.sign(rules['prev_choice']) == np.sign(choice))
               & (np.sign(rules['prev_outcome']) == np.sign(outcome))]
     what = f'after {"B" if choice > 0 else "A"}, {"correct" if outcome > 0 else "error"}'
@@ -222,7 +258,7 @@ def plot_update_rule(rules: pd.DataFrame, animal: str, *, choice: int, outcome: 
     drawn = set()
     for key, curve in d.groupby(['prev_stimulus'] + keys):
         s = key[0]
-        ax.plot(curve['state'], curve['state'] + curve['delta'], color=SOUNDS(norm(s)), lw=0.8 if several else 1.3,
+        ax.plot(curve['state'], curve['state'] + curve['delta'], color=colours(norm(s)), lw=0.8 if several else 1.3,
                 alpha=0.7 if several else 1.0, label=None if s in drawn else f'{s:+.2f}')
         drawn.add(s)
     low, high = d['state'].min(), d['state'].max()
@@ -231,8 +267,17 @@ def plot_update_rule(rules: pd.DataFrame, animal: str, *, choice: int, outcome: 
     ax.set_ylabel('value after')
     ax.set_title(f'{animal}: {what}', fontsize=9)
     ax.spines[['top', 'right']].set_visible(False)
-    ax.legend(frameon=False, fontsize=6, title='prev. sound', title_fontsize=6)
+    if legend:
+        ax.legend(frameon=False, fontsize=6, title='prev. sound', title_fontsize=6)
     return ax
+
+
+def sound_handles(cmap=None) -> list:
+    """Legend handles for the previous sounds the update rules are drawn at (``DISRNN_RULE_STIMULI``), in
+    ``plot_update_rule``'s colours (``cmap``, default ``SOUNDS``): one legend for several panels, each of which draws
+    only the sounds its choice and outcome allow."""
+    colours, norm = (cmap if cmap is not None else SOUNDS), Normalize(-1, 1)
+    return [Line2D([], [], color=colours(norm(s)), lw=1.3, label=f'{s:+.2f}') for s in DISRNN_RULE_STIMULI]
 
 
 def plot_choice_rule(choice_rules: pd.DataFrame, latent: int, animal: str, *, ax=None):
@@ -352,7 +397,7 @@ def plot_tracking(trace: pd.DataFrame, *, ax=None):
         r = np.corrcoef(trace[column], trace['true'])[0, 1] if trace[column].std() > 0 else 0.0
         sign = -1.0 if r < 0 else 1.0
         ax.plot(trace['trial'], sign * z(trace[column]), '-', lw=1, color=cm.tab10(k % 10),
-                label=f"{column}{' (-)' if sign < 0 else ''}, r = {abs(r):.2f}")
+                label=f"{_node_name(column)}{' (-)' if sign < 0 else ''}, r = {abs(r):.2f}")
     ax.set_xlabel('trial')
     ax.set_ylabel('z-scored')
     ax.spines[['top', 'right']].set_visible(False)
@@ -369,7 +414,8 @@ def plot_towards_choice(by_mouse: pd.DataFrame, *, models=('mouse', 'BE (SBI poo
     """The after-errors check's number, one column per model (``disrnn.score.towards_by_mouse``: one row per mouse):
     each mouse a point, its points joined by a thin grey line, each model's median a bar; 0 dashed. Above 0 the next
     choice leans towards the previous choice, below 0 (after errors) towards the previous category. Models the table
-    lacks are skipped. Returns the axes."""
+    lacks are skipped; each column is named by its style's label ('disrnn all': 'disRNN, all mice'). Returns the
+    axes."""
     ax = ax if ax is not None else plt.gca()
     present = [m for m in models if m in by_mouse and by_mouse[m].notna().any()]
     if not present:
@@ -386,8 +432,9 @@ def plot_towards_choice(by_mouse: pd.DataFrame, *, models=('mouse', 'BE (SBI poo
         ax.plot(np.full(len(v), k), v, ls='', zorder=2, **style)
         ax.plot([k - 0.25, k + 0.25], [v.median()] * 2, '-', color=style.get('color', 'k'), lw=2, zorder=3)
     ax.axhline(0, color='k', lw=0.8, ls='--')
+    names = {m: TOWARDS_STYLE.get(m, STYLE.get(m, {})).get('label', m) for m in present}
     ax.set_xticks(x)
-    ax.set_xticklabels([f'{m}\n(n={d[m].notna().sum()})' for m in present], fontsize=7)
+    ax.set_xticklabels([f'{names[m]}\n(n={d[m].notna().sum()})' for m in present], fontsize=7)
     ax.set_xlim(-0.6, len(present) - 0.4)
     ax.set_ylabel('P(B | prev. B) - P(B | prev. A)')
     ax.spines[['top', 'right']].set_visible(False)

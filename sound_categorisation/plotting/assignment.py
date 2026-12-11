@@ -29,7 +29,7 @@ from behav_utils.plotting import COLOURS
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
-from sound_categorisation.plotting._style import CALL_COLOURS
+from sound_categorisation.plotting._style import CALL_COLOURS, CALL_NAMES
 
 BE_COL = COLOURS['BE']
 SC_COL = COLOURS['SC']
@@ -321,7 +321,7 @@ def plot_call_shares(shares: pd.DataFrame, ax: plt.Axes | None = None) -> plt.Ax
     """The share of animals given each call, with its interval, as the manuscript's Fig 4E draws the share of
     subjects each model fits best (``validation.call_shares``: one row per label and call). One group of bars per
     call, one bar per label (e.g. split 1, split 2; the first plain, the others hatched), each with its 95 % interval
-    and its count. Returns the axes."""
+    and its count; the calls named by ``CALL_NAMES`` ('Split' as 'Tied'). Returns the axes."""
     ax = ax if ax is not None else plt.gca()
     labels = list(dict.fromkeys(shares['label']))
     calls = list(dict.fromkeys(shares['call']))
@@ -340,7 +340,7 @@ def plot_call_shares(shares: pd.DataFrame, ax: plt.Axes | None = None) -> plt.Ax
                              label=f'{label} (n = {int(n[label])})') for j, label in enumerate(labels)],
               frameon=False, fontsize=7, loc='upper right')
     ax.set_xticks(np.arange(len(calls)))
-    ax.set_xticklabels(calls)
+    ax.set_xticklabels([CALL_NAMES.get(c, c) for c in calls])
     ax.set_ylim(0, 1.08)
     ax.set_ylabel('fraction of mice')
     ax.spines[['top', 'right']].set_visible(False)
