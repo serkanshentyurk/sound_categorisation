@@ -168,6 +168,18 @@ def test_scores_and_totals():
     assert missing['n'].tolist() == [0] and missing['crps_sum'].isna().all()     # nothing scored is not a zero
 
 
+def test_totals_cover_the_readouts_every_model_scored():
+    """A readout one model has no score for (all its draws failed) enters no model's total, so the sums compare
+    the same mice."""
+    predicted = pd.concat([_rows('M1', 'BE', [0.5] * 10), _rows('M1', 'SC', [2.0] * 10),
+                           _rows('M2', 'BE', [0.0] * 10)], ignore_index=True)          # M2: nothing from SC
+    observed = pd.DataFrame({'animal': ['M1', 'M2'], 'design': 'blocked', 'level': 'mouse', 'switch_idx': -1,
+                             'direction': '', 'kind': '', 'readout': 'hard_a_minus_hard_b', 'value': [0.5, 0.3]})
+    t = totals(score(predicted, observed, groups={'M1': 'kept', 'M2': 'kept'})).set_index('model')
+    assert t.loc['BE', 'n'] == 1 and t.loc['SC', 'n'] == 1
+    assert t.loc['BE', 'crps_sum'] == pytest.approx(0.0) and t.loc['SC', 'crps_sum'] == pytest.approx(1.5)
+
+
 def test_learning_off_on_laser_trials_matters_only_where_there_are_laser_trials(exp):
     """A blocked mouse has no laser trials: both variants give the same numbers, so it is run with learning on only.
     A daily mouse has laser days: a strong learner that does not learn on laser trials chooses differently."""

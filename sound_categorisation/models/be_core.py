@@ -370,7 +370,8 @@ class BEModel:
         """
         Update boundary belief based on feedback.
 
-        Creates and returns a NEW state - does not mutate input.
+        Creates and returns a NEW state - does not mutate input. The rule is
+        ``_update_belief_inplace``, the one every simulation runs, applied to a copy.
 
         Args:
             s_hat: Perceived stimulus value
@@ -381,27 +382,11 @@ class BEModel:
         Returns:
             New BEState with updated belief
         """
-        # C = +1 for category B, -1 for category A
-        C = 1 if true_category == 1 else -1
-
-        # Learning update (sigmoid)
-        delta_learning = 1 / (1 + np.exp(-params.sigma_boundary * C * (state.x - s_hat)))
-        y_prime = state.boundary_belief - params.eta_learning * delta_learning
-
-        # Relaxation toward uniform density over NOMINAL stimulus range
-        delta_relax = y_prime - state.relax_target
-        y_double_prime = y_prime - params.eta_relax * delta_relax
-
-        # Ensure non-negative
-        min_val = np.min(y_double_prime)
-        if min_val < 0:
-            y_double_prime = y_double_prime + np.abs(min_val)
-
-        # Normalise
-        new_belief = y_double_prime / trapezoid(y_double_prime, state.x)
-
+        belief = state.boundary_belief.copy()
+        BEModel._update_belief_inplace(s_hat, true_category, params, belief, state.x,
+                                       state.x_min, state.x_max, state.relax_target)
         return BEState(
-            boundary_belief=new_belief,
+            boundary_belief=belief,
             s_hat_prev=s_hat,
             x=state.x,
             x_min=state.x_min,
@@ -418,11 +403,8 @@ class BEModel:
         relax_target: float = 0.5,
     ) -> None:
         """
-        Update boundary belief IN-PLACE. For tight simulation loops only.
-
-        The public update_belief() returns a new BEState and is used for
-        external calls. This avoids allocation overhead in simulate_session
-        and compute_log_likelihood.
+        Update boundary belief IN-PLACE: the model's update rule. simulate_session runs it
+        directly; the public update_belief() runs it on a copy and returns a new BEState.
         """
         C = 1 if true_category == 1 else -1
         sigma_boundary = 1.0 / params.sigma_percep
@@ -585,8 +567,10 @@ class BEModel:
         """
         Run burn-in simulation to establish experienced belief state.
 
-        Simulates trials with uniform stimulus distribution to mimic
-        prior experience before the actual session.
+        Simulates trials to mimic prior experience before the actual session. The stimuli are
+        uniform over the state's whole grid (``x_min`` to ``x_max``, the stimulus space widened by
+        perception: a half-width of about 1.3 to 8, set by sigma_percep and A_repulsion), not over
+        the task's -1 to 1. Fits, training simulations and synthetic mice all share this burn-in.
 
         Args:
             params: Model parameters

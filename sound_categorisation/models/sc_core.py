@@ -378,7 +378,8 @@ class SCModel:
                                (clamped non-negative, then renormalised)
 
         Only the distribution corresponding to the CHOSEN category is
-        updated.  The other distribution is unchanged.
+        updated.  The other distribution is unchanged. The rule is
+        ``_update_beliefs_inplace``, the one every simulation runs, applied to copies.
 
         Args:
             s_hat: Perceived stimulus value
@@ -390,34 +391,9 @@ class SCModel:
         Returns:
             New SCState with updated distributions
         """
-        j = np.abs(state.x - s_hat).argmin()
-        g = sp_norm.pdf(state.x, loc=state.x[j], scale=params.sigma_update)
-
         A_new = state.A_distribution.copy()
         B_new = state.B_distribution.copy()
-
-        correct = (choice == true_category)
-
-        if choice == 0:
-            # Update A distribution
-            if correct:
-                A_new = A_new * params.gamma + g * (1 - params.gamma)
-            else:
-                A_new = A_new * params.gamma - g * (1 - params.gamma)
-                min_val = A_new.min()
-                if min_val < 0:
-                    A_new += np.abs(min_val)
-            A_new = A_new / trapezoid(A_new, state.x)
-        else:
-            # Update B distribution
-            if correct:
-                B_new = B_new * params.gamma + g * (1 - params.gamma)
-            else:
-                B_new = B_new * params.gamma - g * (1 - params.gamma)
-                min_val = B_new.min()
-                if min_val < 0:
-                    B_new += np.abs(min_val)
-            B_new = B_new / trapezoid(B_new, state.x)
+        SCModel._update_beliefs_inplace(s_hat, true_category, choice, params, A_new, B_new, state.x)
 
         return SCState(
             A_distribution=A_new,
@@ -439,8 +415,8 @@ class SCModel:
         x: np.ndarray,
     ) -> None:
         """
-        Update A and B distributions IN-PLACE.  For tight simulation
-        loops only — the public update_belief() returns a new SCState.
+        Update A and B distributions IN-PLACE: the model's update rule. simulate_session
+        runs it directly; the public update_belief() runs it on copies and returns a new SCState.
         """
         j = np.abs(x - s_hat).argmin()
         g = sp_norm.pdf(x, loc=x[j], scale=params.sigma_update)
@@ -618,7 +594,10 @@ class SCModel:
         """
         Run burn-in simulation to establish experienced category beliefs.
 
-        Simulates trials with uniform stimulus distribution.
+        The stimuli are uniform over the state's whole grid (``x_min`` to ``x_max``, the stimulus
+        space widened by perception: a half-width of about 1.3 to 8, set by sigma_percep and
+        A_repulsion), not over the task's -1 to 1. Fits, training simulations and synthetic mice all
+        share this burn-in.
         """
         if n_trials == 0:
             return initial_state.copy()

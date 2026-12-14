@@ -17,7 +17,8 @@ command writes carries a `meta.json` (run id, argv, snapshot, config, settings, 
 and dirty flag), and every run folder an `environment.txt`: each installed package with its version, written
 when the run is created. Inputs that are not results — the snapshot, synthetic cohorts, trained SBI networks — live
 under `paths.data_root()` (`<repo>/../../data` on a laptop, `$BEHAV_DATA_DIR/Processed` on the cluster,
-`SC_DATA_ROOT` to override). A network file records the commit and the torch and sbi that trained it (`sc-sbi-check`
+`SC_DATA_ROOT` to override). The cluster is any machine with ceph mounted at `/ceph` (`SC_ON_CLUSTER=1` or `0`
+overrides). A network file records the commit and the torch and sbi that trained it (`sc-sbi-check`
 lists them; files from before 0.8.0 record none), and the thesis networks are kept, unchanged, in
 `snpe_networks/2026-12-thesis/`.
 

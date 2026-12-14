@@ -28,7 +28,7 @@ import numpy as np
 import pandas as pd
 from behav_utils import TrialArrays, compute_delta_stat, compute_interaction, filter_trials, select_sessions
 from behav_utils.analysis import DeltaStats, Interaction
-from behav_utils.readouts import PsychometricCurve, compute_binned_curve, compute_psychometric_curve
+from behav_utils.readouts import PsychometricCurve, compute_psychometric_curve
 from behav_utils.stats import PSYCHOMETRIC, SDT
 
 from sound_categorisation.data.cohort import SITE_TYPE
@@ -64,8 +64,9 @@ class LightArtefact:
 
 def _bin_rows(on: TrialArrays, off: TrialArrays, name: str, n_boot: int, rng, n_bins: int = N_BINS) -> list:
     """P(B) per stimulus bin for on and off trials, with a percentile CI on the per-bin difference from
-    resampling trials within each bin (valid: light was randomised per trial)."""
-    c_on = compute_binned_curve(on, n_bins=n_bins)
+    resampling trials within each bin (valid: light was randomised per trial). The bins hold equal numbers of the
+    pooled on and off trials, so a Hard session's sparse outer bins are not left nearly empty; ``centre`` is the
+    mean stimulus of a bin's trials, where its P(B) is drawn."""
     v_on, v_off = on.valid(), off.valid()
     edges = np.quantile(np.concatenate([v_on.stimulus, v_off.stimulus]), np.linspace(0, 1, n_bins + 1))
 
@@ -75,13 +76,15 @@ def _bin_rows(on: TrialArrays, off: TrialArrays, name: str, n_boot: int, rng, n_
     rows = []
     for b in range(n_bins):
         lo, hi, last = edges[b], edges[b + 1], b == n_bins - 1
-        ch_on, ch_off = v_on.choice[in_bin(v_on, lo, hi, last)], v_off.choice[in_bin(v_off, lo, hi, last)]
+        m_on, m_off = in_bin(v_on, lo, hi, last), in_bin(v_off, lo, hi, last)
+        ch_on, ch_off = v_on.choice[m_on], v_off.choice[m_off]
+        stimuli = np.concatenate([v_on.stimulus[m_on], v_off.stimulus[m_off]])
         diff = float(ch_on.mean() - ch_off.mean()) if len(ch_on) and len(ch_off) else np.nan
         ci_lo = ci_hi = np.nan
         if n_boot and len(ch_on) >= 5 and len(ch_off) >= 5:
             d = (rng.choice(ch_on, (n_boot, len(ch_on))).mean(1) - rng.choice(ch_off, (n_boot, len(ch_off))).mean(1))
             ci_lo, ci_hi = (float(x) for x in np.percentile(d, [2.5, 97.5]))
-        rows.append({'set': name, 'bin': b, 'centre': float(c_on.centres[b]) if b < c_on.n_bins else np.nan,
+        rows.append({'set': name, 'bin': b, 'centre': float(stimuli.mean()) if len(stimuli) else np.nan,
                      'n_on': int(len(ch_on)), 'n_off': int(len(ch_off)),
                      'p_on': float(ch_on.mean()) if len(ch_on) else np.nan,
                      'p_off': float(ch_off.mean()) if len(ch_off) else np.nan,

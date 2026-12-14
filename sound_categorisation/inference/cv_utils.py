@@ -10,6 +10,7 @@ only handles the CV-specific operations.
 
 """
 
+import os
 import pickle
 from collections import namedtuple
 from collections.abc import Mapping
@@ -202,8 +203,14 @@ def save_cv_result(
         'posterior': posterior,
         'metadata': metadata or {},
     }
-    with open(path, 'wb') as f:
-        pickle.dump(payload, f)
+    tmp = path.with_name(path.name + '.part')         # a job killed mid-write leaves no half file
+    try:
+        with open(tmp, 'wb') as f:
+            pickle.dump(payload, f)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
 
 
 class _Placeholder:

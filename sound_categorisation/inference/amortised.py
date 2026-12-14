@@ -25,6 +25,7 @@ This module is the engine only. Model selection lives in
 ``inference.selection`` (held-out UM/CP CV, the same protocol as grid_search).
 """
 
+import os
 import pickle
 from pathlib import Path
 from typing import Any, Dict, List, Sequence, Union
@@ -392,8 +393,14 @@ class AmortisedSBI:
             'written_with': written_with(),
             '_version': 8,
         }
-        with open(path, 'wb') as f:
-            pickle.dump(save_data, f)
+        tmp = path.with_name(path.name + '.part')     # a job killed mid-write leaves no half file
+        try:
+            with open(tmp, 'wb') as f:
+                pickle.dump(save_data, f)
+            os.replace(tmp, path)
+        except BaseException:
+            tmp.unlink(missing_ok=True)
+            raise
 
     @classmethod
     def load(cls, path) -> 'AmortisedSBI':

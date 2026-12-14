@@ -46,7 +46,7 @@ from sound_categorisation.settings import (
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent   # <repo>/sound_categorisation/data/paths.py
 
-_CLUSTER_HOST_MARKERS = ('hpc', 'gpu', 'enc', 'sgw')
+_CLUSTER_MOUNT = Path('/ceph')            # mounted on every SWC cluster node; on no laptop
 
 # How sc-fetch and sc-daily-tracker reach ceph from a laptop: through the SWC gateway to a login node, as
 # $SWC_USER. The node is hpc-gw2 unless SWC_NODE names another (hpc-gw1 when hpc-gw2 does not answer).
@@ -60,7 +60,12 @@ def swc_node() -> str:
 
 
 def _on_cluster() -> bool:
-    return any(x in socket.gethostname() for x in _CLUSTER_HOST_MARKERS)
+    """On the SWC cluster: ceph is mounted at /ceph. ``SC_ON_CLUSTER=1`` or ``0`` overrides the check, for a
+    machine where it is wrong."""
+    value = os.environ.get('SC_ON_CLUSTER')
+    if value is not None:
+        return value.strip() == '1'
+    return _CLUSTER_MOUNT.is_dir()
 
 
 def ceph_root() -> Path:

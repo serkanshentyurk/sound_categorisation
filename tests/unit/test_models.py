@@ -159,3 +159,25 @@ def test_the_models_choices_are_what_they_were(core, params_type, mid):
     first, n_b, p5 = PINNED[params_type.__name__]
     assert ''.join(str(int(c)) for c in choices[:60]) == first
     assert int(choices.sum()) == n_b and float(p_B[:5].sum()) == pytest.approx(p5, abs=1e-12)
+
+
+def test_the_public_update_is_the_simulations_rule():
+    """update_belief (Fig 4.1 C-D) applies the in-place rule every simulation runs, to a copy: the same numbers as
+    that rule, and the state it is given untouched."""
+    be, sc = BEParams(**BE_MID), SCParams(**SC_MID)
+    be_state = BEModel.create_initial_state(burn_in=200, params=be, seed=3)
+    sc_state = SCModel.create_initial_state(burn_in=200, params=sc, seed=3)
+    for s_hat, category, choice in ((-0.3, 0, 0), (0.05, 1, 0), (0.6, 1, 1), (-0.02, 0, 1)):
+        before = be_state.boundary_belief.copy()
+        after = BEModel.update_belief(s_hat, category, be, be_state)
+        expected = before.copy()
+        BEModel._update_belief_inplace(s_hat, category, be, expected, be_state.x, be_state.x_min,
+                                       be_state.x_max, be_state.relax_target)
+        assert np.array_equal(after.boundary_belief, expected) and np.array_equal(be_state.boundary_belief, before)
+
+        a0, b0 = sc_state.A_distribution.copy(), sc_state.B_distribution.copy()
+        after = SCModel.update_belief(s_hat, category, choice, sc, sc_state)
+        a1, b1 = a0.copy(), b0.copy()
+        SCModel._update_beliefs_inplace(s_hat, category, choice, sc, a1, b1, sc_state.x)
+        assert np.array_equal(after.A_distribution, a1) and np.array_equal(after.B_distribution, b1)
+        assert np.array_equal(sc_state.A_distribution, a0) and np.array_equal(sc_state.B_distribution, b0)

@@ -31,6 +31,13 @@ def test_synthetic_cohort_records_and_table(cohort):
     assert table.groupby('animal_id').session_idx.apply(list).map(lambda x: x == [0, 1, 2, 3, 4]).all()
 
 
+def test_a_synthetic_cohort_named_like_a_real_one_is_refused(cohort, tmp_path):
+    cfg = tmp_path / 'config.yaml'
+    cfg.write_text(f'cohorts:\n  {cohort}: [SS01, SS02]\n')
+    with pytest.raises(ValueError, match='both a synthetic cohort'):
+        select_animals(cohort, config_path=cfg)
+
+
 def test_min_sessions_drops_and_lists(cohort):
     records, table = select_animals(cohort, min_sessions=6)
     assert records == []

@@ -258,9 +258,14 @@ def select_animals(cohort, config_path=None, preset='model_id_uniform', experime
     ``cohort`` is either a synthetic cohort (``sc-make-synthetic-cohort``; truth populated) or a
     cohort name from ``config.yaml`` (real animals, sessions selected with ``preset``, their aborted
     trials dropped with ``filter_trials(trial_type='all')``; no-response trials stay, choice NaN).
+    A name that is both raises.
     """
     import pandas as pd
     if is_synthetic_cohort(cohort):
+        cfg = Path(config_path) if config_path else REPO_ROOT / 'config.yaml'
+        if cfg.exists() and cohort in load_cohorts(cfg):
+            raise ValueError(f'{cohort!r} is both a synthetic cohort ({cohort_path(cohort)}) and a cohort in {cfg}: '
+                             'rename the synthetic one, so that the real mice are not silently replaced')
         all_records = _synthetic_records(cohort)
     else:
         all_records = _real_records(cohort, config_path=config_path, preset=preset, experiment=experiment)

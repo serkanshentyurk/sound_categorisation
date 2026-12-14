@@ -195,7 +195,7 @@ def _animal_summary(sw: pd.DataFrame, bias: pd.DataFrame, pre_post: pd.DataFrame
         rows.append(row)
     out = pd.DataFrame(rows)
     biased = bias.groupby('animal')['biased_animal'].first().astype(bool) if len(bias) else pd.Series(dtype=bool)
-    out['biased_animal'] = out['animal'].map(biased).fillna(False).astype(bool)
+    out['biased_animal'] = out['animal'].isin(biased.index[biased.to_numpy()])
     return out[cols]
 
 

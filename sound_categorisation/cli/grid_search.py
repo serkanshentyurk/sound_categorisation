@@ -180,8 +180,9 @@ def missing_task_ids(out_dir, records, n_seeds, base_seed=BASE_SEED):
 
 
 def gather_results(out_dir, distribution, n_seeds=None, split='session'):
-    """Concatenate partials/ into FINAL {animal}_{model}.pkl per (animal, model). With
-    ``n_seeds`` given, every (animal, model) short of it is listed as a warning."""
+    """Concatenate partials/ into FINAL {animal}_{model}.pkl per (animal, model). Seeds that stopped with an
+    error (NaN in the results, ``error_msg`` set) are listed as a warning, and with ``n_seeds`` given, so is
+    every (animal, model) short of it."""
     out_dir = Path(out_dir)
     pdir = out_dir / 'partials'
     if not pdir.exists():
@@ -210,6 +211,12 @@ def gather_results(out_dir, distribution, n_seeds=None, split='session'):
         out_paths.append(out_path)
 
     print(f'Gathered {n_partials} partials -> {len(out_paths)} finals in {out_dir}')
+    failed = [(a, m, r['rep'], r['error_msg']) for (a, m), g in sorted(groups.items())
+              for r in g['results'] if r.get('error_msg')]
+    if failed:
+        print(f'WARNING: {len(failed)} seeds stopped with an error and are NaN in the results: '
+              + ', '.join(f'{a}/{m}/seed{s}' for a, m, s, _ in failed[:10]) + (' ...' if len(failed) > 10 else ''))
+        print(f'  first error: {failed[0][3]}')
     if n_seeds:
         short = {k: len(g['results']) for k, g in groups.items() if len(g['results']) < n_seeds}
         if short:

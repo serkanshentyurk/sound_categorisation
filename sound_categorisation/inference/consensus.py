@@ -33,6 +33,8 @@ Consensus rule (configurable):
 With the default min_significant_votes=1 this calls the model with more significant votes
 (at least one). A call made with a significant vote against it (2 vs 1) stands but is
 flagged ``contested``; the counts behind every call are kept (``n_sig_BE``, ``n_sig_SC``).
+With the two DEFAULT_METHODS voters no call can be contested (one vote each way is 'Split'):
+the flag needs three or more voters, as when the moments representation voted.
 The thesis reports this rule and min_significant_votes=2 side by side.
 
 Each method's vote is the manuscript's model selection (Methods, "Model selection"): repeated

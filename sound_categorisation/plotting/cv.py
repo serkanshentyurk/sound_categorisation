@@ -62,9 +62,10 @@ def plot_cv_comparison(
 
     Args:
         long_df: DataFrame with columns animal_id, model, seed, avg_test_error.
-                 From compute_cv_dataframes().
+                 From compare_models().
         comparison_df: DataFrame with animal_id, winner, p_value, be_mean, sc_mean.
-                       From compute_cv_dataframes().
+                       From compare_models(); its test is drawn, never redone here. An animal it
+                       lacks is drawn without a verdict.
         animal_id: Which animal to plot.
         fit_target: Label for y-axis (e.g. 'UM', 'CP').
         suptitle: Override figure title. Default: '{animal_id} — CV — {fit_target}'.
@@ -73,8 +74,6 @@ def plot_cv_comparison(
     Returns:
         Figure.
     """
-    from scipy.stats import wilcoxon
-
     sub = long_df[long_df['animal_id'] == animal_id]
     be_sub = sub[sub['model'] == 'BE'].sort_values('seed').reset_index(drop=True)
     sc_sub = sub[sub['model'] == 'SC'].sort_values('seed').reset_index(drop=True)
@@ -97,32 +96,25 @@ def plot_cv_comparison(
     be_p = np.array([be_paired[s] for s in paired_seeds])
     sc_p = np.array([sc_paired[s] for s in paired_seeds])
 
-    # Get stats from comparison_df
+    # the test is compare_models' (seeds paired by their number); the plotter only reports it
     row = comparison_df[comparison_df['animal_id'] == animal_id]
-    if len(row) > 0:
-        p_val = row.iloc[0]['p_value']
-        winner = row.iloc[0]['winner']
+    if len(row) == 0:
+        verdict = 'not in the comparison table'
     else:
-        n_paired = min(len(be_vals), len(sc_vals))
-        try:
-            _, p_val = wilcoxon(be_vals[:n_paired], sc_vals[:n_paired])
-        except ValueError:
-            p_val = np.nan
-        winner = 'BE' if np.mean(be_vals) < np.mean(sc_vals) else 'SC'
-
-    p_str = f'p={p_val:.2e}' if p_val < 0.001 else f'p={p_val:.3f}'
+        p_val, winner = row.iloc[0]['p_value'], row.iloc[0]['winner']
+        p_str = f'p={p_val:.2e}' if p_val < 0.001 else f'p={p_val:.3f}'
+        if p_val < 0.05:
+            verdict = f'{p_str}, winner={winner}'
+        elif p_val < 0.1:
+            verdict = f'{p_str}, marginal {winner}'
+        else:
+            verdict = f'{p_str}, inconclusive'
 
     # ── Figure ────────────────────────────────────────────────────────────
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=figsize)
 
     _draw_split_violins(ax1, be_vals, sc_vals, be_p, sc_p)
     ax1.set_ylabel(f'Test {fit_target} MSE', fontsize=11)
-    if p_val < 0.05:
-        verdict = f'{p_str}, winner={winner}'
-    elif p_val < 0.1:
-        verdict = f'{p_str}, marginal {winner}'
-    else:
-        verdict = f'{p_str}, inconclusive'
     ax1.set_title(verdict, fontsize=11)
 
     _draw_paired_scatter(ax2, be_p, sc_p)

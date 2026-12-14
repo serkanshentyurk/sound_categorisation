@@ -1,6 +1,32 @@
 
 # Changelog — sound_categorisation
 
+## Unreleased
+
+- **Small fixes from the code review (11 December 2026).** No chapter 3 or 4 number changes.
+  - Light artefact: each bin's P(B) was drawn at an equal-width bin centre, but the bins hold equal numbers of
+    trials, so in a Hard session the outer points sat at the wrong stimulus. `centre` is now the mean stimulus of the
+    bin's trials: the points move sideways, their P(B) and intervals do not.
+  - `plot_cv_comparison` no longer runs its own Wilcoxon test for an animal missing from `compare_models`'s table
+    (it paired seeds by position, not by number); such an animal is drawn without a verdict.
+  - `hard_predictions.totals` sums only the readouts that every model scored, so the BE and SC sums cover the same
+    mice and switches. Totals change only where one model lacks a score that another has.
+  - `sc-grid-search --gather` lists the seeds that stopped with an error (NaN in the results) instead of passing
+    over them.
+  - Network files and cross-validation results are written to a `.part` file and renamed into place, so a job
+    killed mid-write leaves no truncated pickle.
+  - The cluster is any machine with ceph mounted at `/ceph` (`SC_ON_CLUSTER=1` or `0` overrides). It was any host
+    whose name contains `hpc`, `gpu`, `enc` or `sgw`, which takes a laptop named, say, Lawrence's MacBook for the
+    cluster.
+  - `select_animals` refuses a synthetic cohort named like a cohort in `config.yaml`, which would have replaced
+    the real mice.
+  - BE's and SC's `update_belief` (the public update, on a copy of the state) call the in-place rule that the
+    simulations use, instead of repeating its arithmetic; a test checks the two agree. `run_burn_in`'s docstrings
+    say that burn-in stimuli are uniform over the model's whole grid, not over -1 to 1.
+  - `reports.switches` sets `biased_animal` with `isin`, not `map(...).fillna(False)` on an object column (deprecated
+    in pandas 2.2); same values.
+  - The consensus docstring says that no call can be contested with the two default voters.
+
 ## 0.8.0 — 2026-12 (the thesis analyses)
 
 - **Versions pinned, networks record what wrote them, `latest` moves only for a new run (11 December 2026).** sbi

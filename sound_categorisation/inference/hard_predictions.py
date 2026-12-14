@@ -402,11 +402,16 @@ def score(predicted: pd.DataFrame, observed: pd.DataFrame, groups: Dict[str, str
 
 def totals(scores: pd.DataFrame) -> pd.DataFrame:
     """The CRPS summed per model and laser variant over the mice (and, for blocks, their switches), per readout,
-    the mice the bias check keeps and flags apart; daily readouts per kind of day. ``n`` counts the scores that
-    entered. Columns ``TOTAL_COLUMNS``."""
+    the mice the bias check keeps and flags apart; daily readouts per kind of day. Only readouts that every model
+    scored enter, so the models' sums cover the same mice and switches; ``n`` counts them. Columns
+    ``TOTAL_COLUMNS``."""
     if not len(scores):
         return pd.DataFrame(columns=TOTAL_COLUMNS)
-    s = scores.assign(kind=np.where(scores['design'] == 'daily', scores['kind'], ''))
+    scored = np.isfinite(scores['crps'].astype(float))
+    by_every_model = (scored.groupby([scores[c] for c in KEY + ['laser_learning']], dropna=False).transform('sum')
+                      == scores['model'].nunique())
+    s = scores.assign(kind=np.where(scores['design'] == 'daily', scores['kind'], ''),
+                      crps=scores['crps'].where(by_every_model))
     keys = ['design', 'level', 'kind', 'readout', 'group', 'model', 'laser_learning']
     g = s.groupby(keys, dropna=False)['crps']
     out = pd.concat([g.count().rename('n'), g.sum(min_count=1).rename('crps_sum'), g.mean().rename('crps_mean')],

@@ -50,6 +50,21 @@ def test_cluster_paths_hang_off_behav_data_dir(tmp_path, monkeypatch):
     assert results_root() == tmp_path / 'Processed' / 'results'
 
 
+def test_the_cluster_is_where_ceph_is_mounted(tmp_path, monkeypatch):
+    """Not the host name, which counted any machine with 'enc' in its name (Lawrence, Spencer) as the cluster."""
+    monkeypatch.delenv('SC_ON_CLUSTER', raising=False)
+    monkeypatch.setattr(paths.socket, 'gethostname', lambda: 'Lawrences-MacBook-Pro')
+    monkeypatch.setattr(paths, '_CLUSTER_MOUNT', tmp_path / 'ceph')
+    assert not paths._on_cluster()
+    (tmp_path / 'ceph').mkdir()
+    assert paths._on_cluster()
+    monkeypatch.setenv('SC_ON_CLUSTER', '0')
+    assert not paths._on_cluster()
+    monkeypatch.setattr(paths, '_CLUSTER_MOUNT', tmp_path / 'nowhere')
+    monkeypatch.setenv('SC_ON_CLUSTER', '1')
+    assert paths._on_cluster()
+
+
 def test_cluster_stops_without_behav_data_dir(monkeypatch):
     """No fallback to someone else's folder: an unset BEHAV_DATA_DIR stops with a message."""
     monkeypatch.delenv('SC_DATA_ROOT', raising=False)
