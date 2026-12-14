@@ -13,7 +13,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-fit = ["torch", "sbi", "hmmlearn"]
+# torch and sbi pinned to the cluster environment of the thesis runs (environment.lock.yml): a trained network is a
+# pickled sbi object, which only the sbi that wrote it is sure to read, and sbi 0.28 removed the SNPE that training uses.
+fit = ["torch==2.14.1", "sbi==0.26.1", "hmmlearn"]
 # Thesis analysis 5 (disRNN and the GRU), in its own environment (SETUP.md). Pinned, unlike the rest: networks
 # trained on one machine are read on the other, and disentangled-rnns 0.2.0 renamed the saved parameters.
 disrnn = ["disentangled-rnns==0.2.0", "jax==0.10.2", "dm-haiku==0.0.17"]

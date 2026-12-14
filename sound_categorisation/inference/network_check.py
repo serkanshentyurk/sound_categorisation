@@ -6,7 +6,8 @@ network, so a mismatch is reported rather than raised. Three groups of rows per 
     config        stored mode, N, T, burn-in, statistics, design features, prior variant,
                   accuracy rule, simulation count, training seed and distribution against
                   settings (SBI_REPRESENTATIONS, SBI_BURN_IN, SBI_STATS, SBI_DESIGN_FEATURES,
-                  SBI_PRIOR, BASE_SEED) and the file name
+                  SBI_PRIOR, BASE_SEED) and the file name; the torch and sbi that wrote the file
+                  against those installed (files from before 0.8.0 record none)
     parameters    stored parameter names against the model's current order, and the prior the
                   network was trained on against the bounds of the prior in use
     fingerprint   ``n_draws`` fresh draws from the network's own prior through the CURRENT
@@ -32,7 +33,12 @@ from typing import Any, Dict, List
 import numpy as np
 import pandas as pd
 
-from sound_categorisation.inference.amortised import network_prior, read_network_file, trained_prior_bounds
+from sound_categorisation.inference.amortised import (
+    network_prior,
+    public_version,
+    read_network_file,
+    trained_prior_bounds,
+)
 from sound_categorisation.inference.representation import compute_feature_medians, feature_names
 from sound_categorisation.inference.simulator import (
     accuracy_rule,
@@ -87,6 +93,7 @@ def _row(network: str, group: str, check: str, stored, current, ok=None, z=np.na
 
 def config_rows(data: Dict[str, Any], network: str) -> List[Dict[str, Any]]:
     """Stored training configuration against the current settings."""
+    from sound_categorisation.data.paths import library_versions
     from sound_categorisation.inference.constants import SBI_STATS
     from sound_categorisation.settings import (
         BASE_SEED,
@@ -98,6 +105,8 @@ def config_rows(data: Dict[str, Any], network: str) -> List[Dict[str, Any]]:
     spec = SBI_REPRESENTATIONS[name['rep']]
     meta = data.get('training_metadata') or {}
     design = data.get('design_features')
+    written = (data.get('written_with') or {}).get('versions') or {}
+    here = library_versions()
     try:
         rule = accuracy_rule(name['rep'], name['distribution'])
     except ValueError:                       # no session preset for this distribution
@@ -118,6 +127,9 @@ def config_rows(data: Dict[str, Any], network: str) -> List[Dict[str, Any]]:
         _row(network, 'config', 'design_features', list(design or ()), list(SBI_DESIGN_FEATURES)),
         _row(network, 'config', 'n_simulations', meta.get('n_simulations'), spec['n_simulations']),
         _row(network, 'config', 'training seed', meta.get('seed'), BASE_SEED),
+        *(_row(network, 'config', f'{lib} that wrote the file',
+               public_version(written[lib]) if lib in written else None, public_version(here.get(lib)))
+          for lib in ('torch', 'sbi')),
     ]
 
 

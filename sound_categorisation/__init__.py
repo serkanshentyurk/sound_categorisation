@@ -16,4 +16,4 @@ Layered on ``behav_utils`` (the generic 2-AFC library). Subpackages follow the a
                  each one does)
 """
 
-__version__ = '0.7.0'   # the one place the version is set (pyproject reads it)
+__version__ = '0.8.0'   # the one place the version is set (pyproject reads it)

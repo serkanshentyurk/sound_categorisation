@@ -366,7 +366,9 @@ class AmortisedSBI:
     # ── Save / Load ──────────────────────────────────────────────────────────
 
     def save(self, path):
-        """Save trained posterior + config. Simulator/prior rebuilt on load."""
+        """Save trained posterior + config. Simulator/prior rebuilt on load. The file also records what wrote
+        it (``written_with``: the commit and the library versions, torch and sbi included), because the
+        posterior is a pickled sbi object that only the sbi which wrote it is sure to read."""
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         if self._trained_posterior is None:
@@ -387,7 +389,8 @@ class AmortisedSBI:
             'trained_posterior': self._trained_posterior,
             'training_metadata': self._training_metadata,
             'feature_medians': self._feature_medians,
-            '_version': 7,
+            'written_with': written_with(),
+            '_version': 8,
         }
         with open(path, 'wb') as f:
             pickle.dump(save_data, f)
@@ -398,9 +401,16 @@ class AmortisedSBI:
         accuracy rule the file records (a file from before they existed: ``manuscript``, no rule).
 
         Raises if the saved parameter names differ from the model's current order: the
-        network's output columns would otherwise be relabelled silently.
+        network's output columns would otherwise be relabelled silently. Warns if the file was written
+        with another torch or sbi (``library_changes``).
         """
         data = read_network_file(path)
+        changed = library_changes(data)
+        if changed:
+            import warnings
+            warnings.warn(f'{path}: written with {", ".join(changed)}. The posterior is a pickled sbi object '
+                          'and may not sample the same way under other versions: install the [fit] pins.',
+                          stacklevel=2)
         obj = cls(
             model=data['model'],
             dist_schedule=data['dist_schedule'],
@@ -571,6 +581,30 @@ def read_network_file(path) -> Dict[str, Any]:
     """
     with open(path, 'rb') as f:
         return pickle.load(f)
+
+
+def written_with() -> Dict[str, Any]:
+    """What a network file records about the code and libraries that wrote it: the git state and the
+    versions of the key libraries (``paths.library_versions``)."""
+    # imported here, not at the top: data.paths imports from inference when it loads
+    from sound_categorisation.data.paths import git_state, library_versions
+    return {'git': git_state(), 'versions': library_versions()}
+
+
+def public_version(version) -> str:
+    """'2.14.1+cu130' -> '2.14.1': the CUDA and CPU builds of one torch release are the same release."""
+    return str(version).split('+')[0]
+
+
+def library_changes(data: Dict[str, Any]) -> List[str]:
+    """torch and sbi as recorded in a saved network against the versions installed here, e.g.
+    ``['sbi 0.26.1 (here 0.28.0)']``; empty when they match or the file records none (saved before
+    0.8.0)."""
+    from sound_categorisation.data.paths import library_versions
+    saved = (data.get('written_with') or {}).get('versions') or {}
+    here = library_versions()
+    return [f'{k} {saved[k]} (here {here.get(k)})' for k in ('torch', 'sbi')
+            if k in saved and public_version(saved[k]) != public_version(here.get(k))]
 
 
 def network_prior(data: Dict[str, Any]) -> str:

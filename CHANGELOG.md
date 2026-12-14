@@ -1,8 +1,19 @@
 
 # Changelog — sound_categorisation
 
-## Unreleased
+## 0.8.0 — 2026-12 (the thesis analyses)
 
+- **Versions pinned, networks record what wrote them, `latest` moves only for a new run (11 December 2026).** sbi
+  0.28.0 (5 December) removed `SNPE`, which training imports, so the unpinned `[fit]` extra broke every new install
+  and CI's fit job from 6 December: `[fit]` pins `torch==2.14.1` and `sbi==0.26.1`, the versions of
+  `environment.lock.yml`, and CI installs that torch. `AmortisedSBI.save` writes `written_with` into the network file
+  (the git state and the library versions, torch and sbi included; file version 8), `load` warns when the file was
+  written with another torch or sbi release, and `sc-sbi-check` lists both against the installed ones (a file from
+  before this records none). `environment.disrnn.lock.yml` is the cluster's `sound_cat_disrnn` after analysis 5's
+  final runs (SETUP.md §7). `paths.start_run` points `latest` at a run only when it creates it: reopening one (a
+  Slurm array task, `--gather`, `--print-missing`, a later step of the same run) moved it, so the commands and
+  notebooks that read `latest` then read that run. `paths._get_versions` is `paths.library_versions`. No result
+  changes.
 - **Bottleneck graphs: no link hidden under the boxes (11 December 2026).** `plotting.disrnn.plot_graph` stopped each
   link 14 pt from the centres of its two boxes, so in a narrow panel, as in the three graphs of Fig 4.8 E, a link
   between a wide box and a near one ran under the boxes: the real run's chosen strength showed no link from the

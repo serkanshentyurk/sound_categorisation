@@ -127,8 +127,10 @@ SC_NB_SYNTHETIC=1 SC_RESULTS_ROOT=/tmp/sc_results SC_DATA_ROOT=/tmp/sc_data jupy
 ## 7. Which environment made a result
 
 Every run folder holds `environment.txt`, the installed packages and their versions at the time the run was
-created; nothing needs doing for that. `pyproject.toml` does not pin versions, so the cluster environment of the
-thesis's final runs is committed as `environment.lock.yml`: the export of 26 November 2026, at 2e52ece. Its header
+created, and every network file the commit and the torch and sbi that trained it; nothing needs doing for either.
+`pyproject.toml` pins only torch and sbi (to the versions the thesis networks were trained with) and the disRNN stack,
+so the cluster environment of the thesis's final runs is committed as `environment.lock.yml`: the export of 26
+November 2026, at 2e52ece. Its header
 says what was edited so that it rebuilds: the `prefix:` line removed, behav_utils pinned to its git tag (v1.2.0 since 9 December 2026; the export had v1.1.0,
 and 1.2.0 only adds the post-error update matrix),
 the sound-categorisation line removed (this checkout is installed instead) and ssm kept as a comment (no final run
@@ -147,8 +149,14 @@ For a later set of final runs, export again and make the same edits:
 conda env export -n sound_cat --no-builds > environment.lock.yml
 ```
 
-The disRNN environment gets its own lock, `environment.disrnn.lock.yml`, exported from the cluster the same way when
-analysis 5's final runs are made.
+The disRNN environment has its own lock, `environment.disrnn.lock.yml`, exported from the cluster's
+`sound_cat_disrnn` after analysis 5's final runs, with the same edits. It rebuilds the same way:
+
+```bash
+conda env create -f environment.disrnn.lock.yml
+conda activate sound_cat_disrnn
+pip install -e . --no-deps
+```
 
 ## Troubleshooting
 

@@ -63,6 +63,24 @@ def test_config_reports_the_prior_and_the_accuracy_rule():
     assert rows.loc['min_accuracy (accuracy rule)', 'ok'] and rows.loc['N (sessions)', 'ok']
 
 
+def test_config_reports_the_libraries_that_wrote_the_file(monkeypatch):
+    """torch's build label (+cu130 on the cluster, +cpu in CI) is not a change, another release is, and a file
+    from before 0.8.0 records nothing (ok None)."""
+    from sound_categorisation.data import paths
+    from sound_categorisation.inference.amortised import library_changes
+    monkeypatch.setattr(paths, 'library_versions', lambda: {'torch': '2.14.1+cpu', 'sbi': '0.26.1'})
+
+    def written(torch, sbi):
+        return dict(_network(), written_with={'git': {}, 'versions': {'torch': torch, 'sbi': sbi}})
+
+    rows = pd.DataFrame(config_rows(written('2.14.1+cu130', '0.28.0'), 'snpe_pooled_BE_uniform.pkl')).set_index('check')
+    assert rows.loc['torch that wrote the file', 'ok'] and not rows.loc['sbi that wrote the file', 'ok']
+    assert library_changes(written('2.14.1+cu130', '0.28.0')) == ['sbi 0.28.0 (here 0.26.1)']
+    assert library_changes(written('2.14.1+cu130', '0.26.1')) == []
+    rows = pd.DataFrame(config_rows(_network(), 'snpe_pooled_BE_uniform.pkl')).set_index('check')
+    assert rows.loc['sbi that wrote the file', 'ok'] is None and library_changes(_network()) == []
+
+
 def test_fingerprint_draws_follow_the_networks_prior_and_rule():
     """Fresh draws come from the prior the file names and pass its accuracy rule, as in training."""
     data = dict(_network(design=SBI_DESIGN_FEATURES), prior='learning', min_accuracy=0.62)

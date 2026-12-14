@@ -122,6 +122,27 @@ class TestSaveLoad:
         assert out['posterior_samples'].shape == (100, len(loaded.param_names))
 
 
+    def test_the_file_records_what_wrote_it(self, trained_net, tmp_path):
+        """A network file names the commit and the torch and sbi that wrote it; one written with another sbi
+        still loads, with a warning that names both versions."""
+        import pickle
+
+        import sbi
+        from sound_categorisation.inference.amortised import read_network_file
+        path = tmp_path / 'net.pkl'
+        trained_net.save(path)
+        data = read_network_file(path)
+        assert data['_version'] == 8
+        assert data['written_with']['versions']['sbi'] == sbi.__version__
+        assert data['written_with']['versions']['torch'] == str(torch.__version__)
+        assert set(data['written_with']['git']) == {'sha', 'short', 'dirty'}
+        data['written_with']['versions']['sbi'] = '0.0.1'
+        with open(path, 'wb') as f:
+            pickle.dump(data, f)
+        with pytest.warns(UserWarning, match=rf'sbi 0\.0\.1 \(here {sbi.__version__}\)'):
+            AmortisedSBI.load(path)
+
+
 class TestDesignFeaturesAndFiles:
 
     def test_saved_and_restored(self, trained_net, tmp_path):
@@ -222,7 +243,7 @@ class TestPriorVariantAndAccuracyRule:
         ruled_net.save(path)
         data = read_network_file(path)
         assert network_prior(data) == 'learning' and data['min_accuracy'] == self.RULE
-        assert data['log_uniform'] == ['eta_learning', 'eta_relax'] and data['_version'] == 7
+        assert data['log_uniform'] == ['eta_learning', 'eta_relax'] and data['_version'] == 8
         loaded = AmortisedSBI.load(path)
         assert loaded.prior_name == 'learning' and loaded.min_accuracy == self.RULE
         out = loaded.condition(_be_sessions(seed0=30), n_samples=100)

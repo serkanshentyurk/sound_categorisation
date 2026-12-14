@@ -110,6 +110,16 @@ def test_latest_moves_with_each_start(tmp_path):
     assert latest_run('opto_contrasts', 'coh', root=tmp_path) == a
 
 
+def test_reopening_a_run_leaves_latest_alone(tmp_path):
+    """Only a new run becomes `latest`: a Slurm array task, --gather or a later step that reopens an earlier run
+    does not move it."""
+    a = start_run('opto_contrasts', 'coh', '2026-01-01_0000000', root=tmp_path)
+    b = start_run('opto_contrasts', 'coh', '2026-01-02_0000000', root=tmp_path)
+    assert start_run('opto_contrasts', 'coh', a.name, root=tmp_path) == a
+    assert latest_run('opto_contrasts', 'coh', root=tmp_path) == b
+    assert (b.parent / 'latest.txt').read_text().strip() == b.name
+
+
 def test_latest_falls_back_to_txt_then_newest_dir(tmp_path):
     a = start_run('switch_adaptation', 'coh', '2026-01-01_0000000', root=tmp_path)
     b = start_run('switch_adaptation', 'coh', '2026-01-03_0000000', root=tmp_path)

@@ -9,12 +9,17 @@ the cluster, `SC_RESULTS_ROOT` to override) as
 <results root>/<report>/<cohort>/latest          → the newest run (symlink; latest.txt holds the id)
 ```
 
+`latest` moves when a run is created (`sc-new-run`, or a command started without `--run-id`), never when one is
+reopened (`--run-id`: a Slurm array task, `--gather`, a later step of the same run).
+
 `run_id` = `YYYY-MM-DD_HHMM_<git sha7>`, plus `_fast` for reduced runs and an optional label. Every folder a
 command writes carries a `meta.json` (run id, argv, snapshot, config, settings, package versions, git sha
 and dirty flag), and every run folder an `environment.txt`: each installed package with its version, written
 when the run is created. Inputs that are not results — the snapshot, synthetic cohorts, trained SBI networks — live
 under `paths.data_root()` (`<repo>/../../data` on a laptop, `$BEHAV_DATA_DIR/Processed` on the cluster,
-`SC_DATA_ROOT` to override).
+`SC_DATA_ROOT` to override). A network file records the commit and the torch and sbi that trained it (`sc-sbi-check`
+lists them; files from before 0.8.0 record none), and the thesis networks are kept, unchanged, in
+`snpe_networks/2026-12-thesis/`.
 
 Three kinds of run, three homes:
 

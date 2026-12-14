@@ -296,16 +296,19 @@ def environment_lines() -> list:
 
 def start_run(report: str, cohort: str, run_id: str | None = None, *, fast: bool = False,
               label: str | None = None, root: Path | None = None) -> Path:
-    """Create (or reopen) a run directory with a logs/ folder and point `latest` at it. A new run also gets
+    """Create a run directory, or reopen one, with a logs/ folder. A new run becomes `latest` and gets
     ``environment.txt``: every installed package with its version (``environment_lines``), so the environment
-    that produced the run can be rebuilt. Reopening a run leaves the file as it is."""
+    that produced the run can be rebuilt. Reopening a run (a Slurm array task, ``--gather``, a later step of the
+    same run) leaves both as they are, so `latest` moves only when a run is created."""
     rid = run_id or new_run_id(fast=fast, label=label)
     d = run_dir(report, cohort, rid, root)
+    new = not d.exists()
     (d / 'logs').mkdir(parents=True, exist_ok=True)
     env = d / 'environment.txt'
     if not env.exists():
         env.write_text('\n'.join(environment_lines()) + '\n')
-    mark_latest(d)
+    if new:
+        mark_latest(d)
     return d
 
 
@@ -400,13 +403,13 @@ def build_metadata(script_name: str, args: dict, run_id: str | None = None) -> d
             'STAGE': STAGE,
             'BASE_SEED': BASE_SEED,
         },
-        'versions': _get_versions(),
+        'versions': library_versions(),
         'git_sha': g['sha'],
         'git_dirty': g['dirty'],
     }
 
 
-def _get_versions() -> dict:
+def library_versions() -> dict:
     """Version info for key libraries, as plain strings. Silent on failure. ``torch.__version__`` is a str subclass
     defined in torch: stored as it is, a result pickled with it can be read only where torch is installed."""
     versions = {}
