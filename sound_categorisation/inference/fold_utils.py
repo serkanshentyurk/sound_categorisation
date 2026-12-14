@@ -8,8 +8,8 @@ the grid search, the SBI conditioning (``selection.fold_sessions``), the noise f
 
     session  the two-fold session split (``split_folds_by_block``): the first sessions against the last, then the
              other way round
-    last     every session but the last against the last (split 2, from 7 December 2026: the fits on the sessions
-             before it, the last held out)
+    last     every session but the last against the last (split 2: the fits on the sessions before it, the last
+             held out)
 
 Usage:
     from sound_categorisation.inference.fold_utils import split_masks

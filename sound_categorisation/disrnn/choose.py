@@ -4,8 +4,8 @@ by the held-back sessions' log-likelihood. Tables only: numpy and pandas, no JAX
 For each fold, network and setting, the held-back trials' log-likelihoods are averaged over the copies, and the
 setting is taken at one step (``chosen_step``): a disRNN at the end of training, where Miller et al. (2023) read
 theirs, after the bottleneck penalty has closed what it can; a GRU at its best step, as the reference for the best
-fit a history model reaches. (Until 6 December 2026 the disRNNs too were taken at their best step; the synthetic
-check found 40 % of them peaking at the first checkpoint, before their bottlenecks had closed.) Then the
+fit a history model reaches. (Taken at their best step, 40 % of the synthetic check's disRNNs would be read at the
+first checkpoint, before their bottlenecks had closed.) Then the
 one-standard-error rule: of the settings whose mean is within one standard error of the best one's (that error: of
 the best setting's mean, across its held-back trials), the strongest bottleneck, or the smallest GRU. Two rules:
 
@@ -21,8 +21,8 @@ each step.
 
 A round-1 network that could not be trained to the end leaves no output: one that diverged in every attempt (its
 first key and ``training.RETRIES`` fresh ones), or one still unfinished after two 12 h time limits.
-``sc-disrnn-choose --skip`` leaves it out, and its setting is averaged over the other copies (agreed 7 December 2026:
-on the synthetic check, 2 of its 2172 round-1 disRNNs diverged and 1 was unfinished). The list is saved in the split
+``sc-disrnn-choose --skip`` leaves it out, and its setting is averaged over the other copies (on the synthetic
+check, 2 of its 2172 round-1 disRNNs diverged and 1 was unfinished). The list is saved in the split
 directory as ``skipped.json`` (``write_skipped``, ``read_skipped``), so ``sc-disrnn-latents`` leaves out the same
 tasks.
 """
@@ -130,8 +130,8 @@ def likelihood_at_step(curves: pd.DataFrame) -> pd.DataFrame:
     its mean held-back log-likelihood) at the step ``choose`` takes the setting at (``chosen_step``)."""
     rows = []
     for (kind, value), d in curves.groupby(['kind', 'value']):
-        mean = d.groupby('step')['held_back'].mean()
-        step = int(mean.index.max()) if kind == 'disrnn' else int(mean.idxmax())
+        mean = d.groupby('step')['held_back'].mean()          # the copies' mean per step, steps in order
+        step = int(mean.index[chosen_step(kind, mean.to_numpy()[:, None])])
         at = d[d['step'] == step]
         rows += [{'kind': kind, 'value': value, 'copy': c, 'step': step, 'likelihood': float(np.exp(h))}
                  for c, h in zip(at['copy'], at['held_back'])]

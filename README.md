@@ -20,27 +20,15 @@ repository.
 
 ```
 sound_categorisation/                 ← repo root (pyproject.toml, config.yaml)
-├── sound_categorisation/             project package
-│   ├── settings.py                   constants: distributions, model types, fit sizes, thresholds, seeds
-│   ├── data/                         cohort (experiment, genotypes, session sets, AnimalRecord),
-│   │                                 snapshot (export/load, behav_utils store), stimuli (Hard-A/B densities,
-│   │                                 RigDistribution, normative PSE), paths
-│   ├── behaviour/                    contrasts (OptoContrasts, ppc/alm_contrasts), adaptation (switches, trajectory, bias check)
-│   ├── models/                       BE and SC generative models (also as behav_utils models), perception,
-│   │                                 simulation, traces
-│   ├── inference/                    amortised SBI (+ saved training sets), simulator, representation, selection, grid_search,
-│   │                                 cv_utils, fold_utils, consensus, tasks (TaskGrid for every SLURM array)
-│   ├── features/                     SBI feature-selection diagnostics
-│   ├── reports/                      compute → tables → figures → PDF → summary (+ README, CLI)
-│   ├── plotting/                     project plotters (CV, opto swarms, assignment, SBI diagnostics)
-│   └── cli/                          the sc-* commands (export_snapshot, update, fetch, new_run, sbi_train,
-│                                     sbi_condition, sbi_sbc, grid_search, consensus, feature_selection, ...)
+├── sound_categorisation/             the project package, one folder per stage of the pipeline
 ├── slurm/                            env.sh (the cluster environment), job scripts, submit.sh
 ├── notebooks/                        the story, one notebook per chapter (notebooks/README.md); nb_setup.py
-├── tests/                            unit/ (fast) · e2e/ (report pipeline on synthetic data, pinned reference) · fit/ (torch)
+├── tests/                            unit/ (fast) · e2e/ (report pipeline on synthetic data) · fit/ (torch) · disrnn/ (JAX)
 ├── docs/                             runs.md (every command and where it writes), results_guide.md
 └── config.yaml                       cohorts, column mappings, session_presets, session_types
 ```
+
+What each module of the package does: [ARCHITECTURE.md](ARCHITECTURE.md) (the project layer).
 
 ## Quick start
 

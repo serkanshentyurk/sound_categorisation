@@ -14,7 +14,7 @@ SC model mechanics:
 Components:
     SCParams:  Immutable parameter container
     SCState:   Model state (two category distributions + previous stimulus)
-    SCModel:   Stateless operations (simulate, log-likelihood, etc.)
+    SCModel:   Stateless operations (perceive, update, simulate a session, burn-in)
 
 The public interface mirrors BEModel exactly so that the SBI pipeline,
 summary statistics, and analysis code can swap between models
@@ -337,25 +337,6 @@ class SCModel:
         return perceive_stimulus(
             s_t, params.sigma_percep, params.A_repulsion, s_hat_prev, rng,
         )
-
-    @staticmethod
-    def get_choice_probability(s_hat: float, state: SCState) -> float:
-        """
-        Compute P(choose B) given perceived stimulus.
-
-        P(B) = B(s_hat) / (A(s_hat) + B(s_hat))
-
-        Falls back to 0.5 if both densities are ≤0 at s_hat (can happen
-        in tails of the grid).
-        """
-        j = np.abs(state.x - s_hat).argmin()
-        a_val = state.A_distribution[j]
-        b_val = state.B_distribution[j]
-        denom = a_val + b_val
-        if denom <= 0:
-            return 0.5
-        p_B = b_val / denom
-        return float(np.clip(p_B, 1e-10, 1 - 1e-10))
 
     @staticmethod
     def update_belief(

@@ -56,7 +56,7 @@ def to_stat_vector(
             2 sessions.
     """
     if stat_names is None:
-        from sound_categorisation.inference.constants import SBI_STATS
+        from sound_categorisation.settings import SBI_STATS
         stat_names = list(SBI_STATS)
     stat_names = list(stat_names)
     design_features = _check_design_features(design_features)

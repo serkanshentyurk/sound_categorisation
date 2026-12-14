@@ -18,7 +18,7 @@ candidate stat on each, and scores:
     *.png                   one plot per table; meta.json
 
 The moments representation uses the same stats (mean and variance of each across sessions), so
-one selection serves both networks. ``SBI_STATS`` in ``inference/constants.py`` is set by hand
+one selection serves both networks. ``SBI_STATS`` in ``settings.py`` is set by hand
 after reading these outputs.
 
     sc-feature-selection                       # 2,000 BE + 2,000 SC x 2,500 trials, ~20-30 min
@@ -45,8 +45,7 @@ from sound_categorisation.features.feature_diagnostics import (
     stat_correlation,
     stat_individual_power,
 )
-from sound_categorisation.inference.constants import SBI_STATS
-from sound_categorisation.settings import DISTRIBUTIONS
+from sound_categorisation.settings import DISTRIBUTIONS, SBI_STATS
 
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt  # noqa: E402

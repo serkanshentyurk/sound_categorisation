@@ -27,7 +27,7 @@ in the summary are. On the last split the saved posterior is conditioned on the 
 matrices over a group of mice (e.g. those given one call). ``floor_view`` puts the summary in the shape of
 ``noise_floor.floor_ratios``, for ``plot_noise_floor``.
 
-The after-errors check (agreed 9 December 2026) reads the same plays a second way. Every matrix above is
+The after-errors check reads the same plays a second way. Every matrix above is
 post-correct, where the previous choice is the previous category, so a trace of the choices and BE's learning predict
 a shift towards the same side. After an error they part: a choice trace leans towards the side just chosen, BE (which
 learns the true category) towards the other. ``towards_choice`` is one number per draw of choices: after errors (and,
@@ -40,8 +40,7 @@ the following at their fits, not against 0. A criterion that drifts slowly, with
 gives a number above 0 after errors (an error on an A sound is likelier while the criterion leans B, and so is the
 next B choice). Both models' repulsion from the previous percept, on its own, gives a number below 0 after correct
 trials and above 0 after errors. Where each model ends up depends on its parameters: over the priors BE's learning
-can outweigh the repulsion by far, while at the real mice's fits (10 December 2026) BE sat near 0 after errors and SC
-below it. A number above the models' says that the mice repeat their previous choice after an error more than the
+can outweigh the repulsion by far, so the models are read at the mice's own fits. A number above the models' says that the mice repeat their previous choice after an error more than the
 models do, not why: a habit of repeating choices and a slowly drifting side bias give the same number. The same
 number from further back (lags) would tell them apart; it is not computed here.
 """

@@ -33,7 +33,9 @@ pip install -e ".[dev]"
 ```
 
 `[dev]` adds pytest and ruff; `[fit]` adds torch and sbi, which only the cluster needs (model
-identification). `pip install -e .` installs the `sc-*` commands and `behav_utils` at the tag pinned in
+identification), at the versions the thesis networks were trained with. The rest is whatever is newest; to
+rebuild the environment of the thesis's final runs package for package, use the lock files instead
+([section 7](#7-which-environment-made-a-result)). `pip install -e .` installs the `sc-*` commands and `behav_utils` at the tag pinned in
 `pyproject.toml`, with its `store` extra (pyarrow), which the snapshot needs. Keep the `-e`: the code finds
 `config.yaml`, the data and the results from the repository.
 

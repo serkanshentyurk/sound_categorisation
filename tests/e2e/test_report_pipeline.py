@@ -168,7 +168,8 @@ def test_switches_pipeline(exp, tmp_path):
     import matplotlib
     matplotlib.use('Agg')
     from sound_categorisation.behaviour.adaptation import bias_sessions, compute_switches
-    from sound_categorisation.reports.switches import compute_switches_cohort, run_switches, switch_tables
+    from sound_categorisation.behaviour.switches import compute_switches_cohort, switch_tables
+    from sound_categorisation.reports.switches import run_switches
     res = compute_switches(exp.animals['SB00'], min_block_trials=300, max_trials=800)
     assert [r.to_distribution for r in res] == ['Hard-B', 'Hard-A', 'Hard-B', 'Hard-A']
     assert [r.transition for r in res] == ['first', 'novel', 'return', 'return']
@@ -231,7 +232,7 @@ def test_bias_rule_flags_distribution_independent_bias():
 
 
 def test_phase_psychometrics_tables(exp):
-    from sound_categorisation.reports.switches import compute_switches_cohort, switch_tables
+    from sound_categorisation.behaviour.switches import compute_switches_cohort, switch_tables
     g = compute_switches_cohort(exp, ['SB00'], cohort='synthetic', min_block_trials=300, max_trials=800)
     T = switch_tables(g)
     P = T['psychometrics']

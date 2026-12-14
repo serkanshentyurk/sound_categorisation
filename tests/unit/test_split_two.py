@@ -9,10 +9,11 @@ import pytest
 from behav_utils.data import session_from_arrays
 from sound_categorisation.data.cohort import AnimalRecord
 from sound_categorisation.data.stimuli import sample_distribution
-from sound_categorisation.inference.types import ModelType, get_default_param_configs
+from sound_categorisation.inference.types import ModelType
+from sound_categorisation.models.priors import prior_bounds
 from sound_categorisation.models.simulate import simulate_choices
 
-BE = {n: 0.5 * (c.bounds[0] + c.bounds[1]) for n, c in get_default_param_configs(ModelType.BE).items()}
+BE = {n: 0.5 * (lo + hi) for n, (lo, hi) in prior_bounds(ModelType.BE).items()}
 
 
 def _record(n_sessions=5, n_trials=300):

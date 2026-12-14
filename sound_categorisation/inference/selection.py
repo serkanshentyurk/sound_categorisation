@@ -2,13 +2,13 @@
 
 ``condition_sbi(sessions, net, model)`` produces ONE model's held-out MSE
 results -- a list of per-rep ``{rep, test_error, best_params[, fold_errors | n_valid]}`` entries
--- ready for ``utils.cv_utils.save_cv_result``. It conditions a pre-trained net
+-- ready for ``cv_utils.save_cv_result``. It conditions a pre-trained net
 and scores held-out matrices; it never trains and never picks a winner.
 ``condition_posterior(sessions, net)`` is the one all-session conditioning whose
 samples are SAVED (intervals, narrowing, the example posterior); its median is
 also the ``best_params`` every CV rep carries. The
-BE-vs-SC decision is ``utils.cv_utils.compare_models`` (method-agnostic, shared
-with grid_search); the cross-method consensus is ``analysis.consensus``.
+BE-vs-SC decision is ``cv_utils.compare_models`` (method-agnostic, shared
+with grid_search); the cross-method consensus is ``consensus``.
 
 Two rep paths, chosen by the net's session count:
 

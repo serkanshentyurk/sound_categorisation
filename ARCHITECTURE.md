@@ -11,6 +11,8 @@ in the library. When in doubt: if a new function needs the word `masking` or `Ha
 
 ## The project layer
 
+The one description of the package, module by module (the README and the package docstring point here).
+
 ```
 settings.py          constants: DISTRIBUTIONS, MODEL_TYPES, FIT_TARGETS, GS_*/SBI_*/SYNTH_*/SMOKE_* sizes,
                      expert-selection thresholds, BASE_SEED
@@ -23,9 +25,11 @@ data/
   paths.py           every path: on the cluster all under $BEHAV_DATA_DIR (Raw, Processed, Processed/results),
                      on a laptop <repo>/../../data and <repo>/results; run ids, latest, build_metadata;
                      raw_source (local folder or ssh), raw_mirror_dir, daily_tracker_dir
+  stimulus_check.py  was each trial's sound sent? read from the rig's Bonsai logs (snapshot.py attaches it)
   raw_mirror.py      the daily tracker's copy of Trial_Summary and Session_Parameters only: from the local
                      folder or over ssh (find + tar), shown animals' whole history, timestamps kept
-  synthetic.py       synthetic ExperimentData with the real designs' shape (the e2e tests' data)
+  synthetic.py       synthetic ExperimentData with the real designs' shape (the e2e tests' and the synthetic
+                     runs' data)
 behaviour/
   light_artefact.py  LightArtefact: light-on − light-off per light-carrying session set (ppc_opto, ppc_sham,
                      alm_uni, alm_bi) with the SDT view, P(B) per bin, the ppc_sham − alm site interaction
@@ -54,6 +58,9 @@ behaviour/
                      session in order (the battery); compute_switches / SwitchResult: every switch into a Hard
                      distribution, a block of days or one day of the alternation (hard_design decides;
                      the switch report); BiasRule, bias_sessions: the one bias check every report uses
+  switches.py        every animal's switches and the switch tables (compute_switches_cohort, switch_tables;
+                     t_interval, pooled_curve, block_table): what the switch report draws and the Hard
+                     predictions are measured with
   daily_tracker.py   DailyTracker: per-day rows, condition summaries (pooled and mean, light separately),
                      flags, move-on marks; settings from config.yaml's custom.daily_tracker block
 models/              BE (boundary-estimation) and SC (statistical-categorisation) generative models;
@@ -75,11 +82,18 @@ inference/           amortised SBI (types, simulator, representation, selection,
                      hard_predictions (each animal's fitted models run continuously from its fitted Uniform
                      sessions through its Hard sessions, measured by the switch report like the animal; scored
                      by percentile and CRPS)
+disrnn/              disRNN and the GRU (analysis 5; training needs JAX, in sound_cat_disrnn): data (the fits'
+                     sessions as plain arrays, the one module that reads behav_utils), networks, training,
+                     sweep (which network on which sessions, where the results go), choose (strength or size
+                     from round 1), score (beside BE and SC, and the after-errors check), latents (read as
+                     Miller et al. 2023 read theirs), agent (a network playing sessions itself), synthetic
+                     (the synthetic check)
 features/            feature_diagnostics: which summary statistics carry BE/SC identity and parameters
 reports/             compute.py  AnimalResult / GroupResult / Settings (no matplotlib)
                      tables.py   to_tables, group_tables, readout_arrays, write_result / read_result
                      figures.py  one function per page; pdf.py  per-animal and group PDFs
-                     summary.py  the four-page summary; switches.py  the switch-adaptation report (both designs)
+                     summary.py  the four-page summary; switches.py  the switch-adaptation report's pages and
+                                 run (both designs; the tables come from behaviour/switches.py)
                      light_artefact.py  the light-artefact report (tables, per-animal + group PDFs, fold)
                      daily_tracker.py   the daily tracker's self-contained HTML page
                      readme.py   the generated results README
@@ -90,9 +104,15 @@ cli/                 entry points (pyproject [project.scripts]): sc-reports, sc-
                      sc-fetch, sc-make-synthetic-cohort, sc-make-synthetic-run, sc-new-run, sc-smoke, sc-sbi-train,
                      sc-sbi-condition, sc-sbi-sbc, sc-sbi-check, sc-sbi-range, sc-grid-search, sc-consensus,
                      sc-validation-tables, sc-noise-floor, sc-blocked-update, sc-hard-predictions,
-                     sc-feature-selection, sc-daily-tracker
+                     sc-feature-selection, sc-daily-tracker, sc-disrnn-train, sc-disrnn-choose,
+                     sc-disrnn-score, sc-disrnn-latents (docs/runs.md says what each does and writes);
+                     make_synthetic_run.py also writes the synthetic runs for the notebooks and CI
 slurm/               env.sh (module, conda env, threads; sourced by every job and by load-env), the job
                      scripts, submit.sh (array size from inference/tasks.py)
+notebooks/           the story, one notebook per chapter (notebooks/README.md); nb_setup.py
+tests/               unit/ (fast) · e2e/ (report pipeline on synthetic data, pinned reference) · fit/ (torch) ·
+                     disrnn/ (JAX)
+docs/                runs.md (every command and where it writes), results_guide.md, prior_variants.md
 ```
 
 ## Runs: one root, one layout, one id
@@ -168,18 +188,18 @@ six laser sessions alternating Hard-A/Hard-B daily, then six masking sessions wi
 Each Hard session is therefore one switch, and the trajectory is per session, not per block.
 
 ## Notebooks
-`00` data & task · `10` expert behaviour · `11` model identification · `12` switch adaptation · `20` opto
-experts (PPC, light-only control, ALM, WT vs HET) · `21` opto Hard (+ session trajectory) · `90` SBI feature
-selection (appendix) · `91` SBI validation (appendix). Each says what produced its tables and how to run that, reads the run `latest` points at
-(`notebooks/nb_setup.py: open_run`), and walks one animal through the library pipeline before showing the
-cohort. CI executes them (`nbmake`) against `sc-make-synthetic-run` output with `SC_NB_SYNTHETIC=1`. A
-future `40` would cross opto effects with the BE/SC calls once the real consensus run exists.
+`notebooks/README.md` lists them, what each reads and how to run them. Each says what produced its tables and
+how to run that, reads the run `latest` points at (`notebooks/nb_setup.py: open_run`; `40` pins its runs in its
+first code cell instead), and walks one animal through the library pipeline before showing the cohort. CI
+executes `00`, `10` to `13`, `20` and `21` (`nbmake`) against `sc-make-synthetic-run` output with
+`SC_NB_SYNTHETIC=1`; `14`, `15` and `40` need the disRNN environment and `90` and `91` the SBI runs, so CI does
+not run them.
 
 ## Conventions
 - Verbs: `load_`, `select_`, `filter_`, `compute_`, `plot_`; results are typed; plotters draw only.
 - CSV/JSON on disk for anything a human or notebook reads; the snapshot is a behav_utils store (Parquet);
   pickle only for networks and model-identification results.
-- British English; line length 110; `ruff` clean; CI runs `tests/unit`, `tests/e2e`, `tests/fit` and the notebooks
-  on synthetic runs; the library's own CI runs in its repository.
+- British English; line length 110; `ruff` clean; CI runs `tests/unit`, `tests/e2e`, `tests/fit`, `tests/disrnn` and
+  the notebooks on synthetic runs; the library's own CI runs in its repository.
 - Tests live in `tests/{unit,e2e,fit}` and write only to `tmp_path`; validation runs (synthetic cohorts,
   recovery) are analyses and go through the same `sc-*` commands as real data.

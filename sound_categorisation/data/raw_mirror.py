@@ -209,23 +209,24 @@ def _copy_ssh(host: str, raw: str, dest: Path, files: list) -> None:
         return
     wanted = {f.relpath for f in files}
     remote = f'tar -C {shlex.quote(raw)} -cf - -T -'
-    proc = subprocess.Popen(_ssh_command(host, remote), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE)
-    proc.stdin.write(('\n'.join(sorted(wanted)) + '\n').encode())
-    proc.stdin.close()
     kwargs = {'filter': 'data'} if hasattr(tarfile, 'data_filter') else {}
     got = set()
-    with tarfile.open(fileobj=proc.stdout, mode='r|') as tar:
-        for member in tar:
-            if member.isfile() and member.name in wanted:
-                target = dest / member.name
-                target.parent.mkdir(parents=True, exist_ok=True)
-                tar.extract(member, path=dest, **kwargs)
-                got.add(member.name)
-    err = proc.stderr.read().decode(errors='replace')
-    if proc.wait() != 0 or got != wanted:
+    with subprocess.Popen(_ssh_command(host, remote), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE) as proc:          # closes the pipes and waits, also on an error
+        proc.stdin.write(('\n'.join(sorted(wanted)) + '\n').encode())
+        proc.stdin.close()
+        with tarfile.open(fileobj=proc.stdout, mode='r|') as tar:
+            for member in tar:
+                if member.isfile() and member.name in wanted:
+                    target = dest / member.name
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    tar.extract(member, path=dest, **kwargs)
+                    got.add(member.name)
+        err = proc.stderr.read().decode(errors='replace')
+        code = proc.wait()
+    if code != 0 or got != wanted:
         missing = sorted(wanted - got)[:5]
-        raise RuntimeError(f'fetching from {host}:{raw} failed (exit {proc.returncode}); '
+        raise RuntimeError(f'fetching from {host}:{raw} failed (exit {code}); '
                            f'missing {len(wanted - got)} files, e.g. {missing}\n{err.strip()}')
 
 

@@ -7,7 +7,6 @@ returns prior=None, so these tests assert only on sim_fn / param_names.
 
 import numpy as np
 import pytest
-from sound_categorisation.inference.constants import SBI_STATS
 from sound_categorisation.inference.simulator import (
     build_simulator,
     get_bounds_arrays,
@@ -15,6 +14,7 @@ from sound_categorisation.inference.simulator import (
     theta_to_params,
 )
 from sound_categorisation.inference.types import ModelType
+from sound_categorisation.settings import SBI_STATS
 
 
 def _mid(model):

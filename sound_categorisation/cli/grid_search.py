@@ -10,7 +10,7 @@ Three entry points share the per-seed unit (_gs_seed):
   - main() --gather:  concatenate partials into the FINAL neutral pickle.
 
 Output: <results root>/model_identification/<cohort>/<run_id>/grid_search/<fit_target>/<distribution>/
-(``paths.model_id_dir``; run_sbi writes ``sbi/...`` into the same run, consensus reads both).
+(``paths.model_id_dir``; sc-sbi-condition writes ``sbi/...`` into the same run, sc-consensus reads both).
   finals:   {animal}_{model}.pkl
   partials: partials/{animal}_{model}_seed{seed}.pkl
 <cohort> is a synthetic cohort or a config.yaml cohort; the kind is detected from the name.
@@ -240,7 +240,7 @@ def main(argv=None):
     p.add_argument('--distribution', default=None, choices=list(DISTRIBUTIONS),
                    help='Phase to fit (required). Selects the sessions (real: '
                         'model_id_<distribution> unless --preset) and the output '
-                        'subdir, matching run_sbi. Fit one phase per launch.')
+                        'subdir, matching sc-sbi-condition. Fit one phase per launch.')
     p.add_argument('--config', default=None, help='real: config.yaml path')
     p.add_argument('--preset', default=None,
                    help='real: session-selection preset '

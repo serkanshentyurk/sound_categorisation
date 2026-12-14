@@ -18,7 +18,7 @@ The splits are the ones the fits are scored on:
     session  the two-fold session split (``selection.fold_sessions``: the first three of five sessions against the
              last two), the pooled network's and the grid search's. Their error is the mean over the two folds;
              so is a score here.
-    last     split 2 (from 7 December 2026): the sessions before the last against the last, the pooled network's
+    last     split 2: the sessions before the last against the last, the pooled network's
              and the grid search's with ``--split last``. One direction only, as the fits are scored: no history and
              the true model are fitted on the sessions before the last and scored on the last. Four sessions
              against one is not symmetric, so a correct model does not land at 1 times the floor here; where it

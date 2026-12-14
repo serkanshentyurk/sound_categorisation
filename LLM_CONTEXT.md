@@ -117,7 +117,7 @@ Two packages, imports one way: `sound_categorisation` (project) → `behav_utils
 pip installed (`pip install -e .`, which pulls `behav_utils[store]` from its tagged release and installs the
 `sc-*` commands); nothing in the packages manipulates `sys.path`. Import library names from their public
 homes (`behav_utils.data`, `.stats`, `.readouts`, `.models`, …), never from module paths below them. Layout
-and module roles: `README.md`, `ARCHITECTURE.md`. Installing: `SETUP.md`. Data folders and routines:
+and module roles: `ARCHITECTURE.md`. Installing: `SETUP.md`. Data folders and routines:
 `START_HERE.md`.
 
 Paths: every path comes from `data/paths.py`. On the cluster all of them hang off `BEHAV_DATA_DIR` (raw
@@ -155,8 +155,6 @@ cluster folders to the same place on a laptop.
 - BE/SC as behav_utils models (for `simulate`, `simulate_responses`, the synthetic generators) →
   `models/simulate.py` (`make_model`); the rig's distributions as a `StimulusDistribution` →
   `data/stimuli.RigDistribution`
-- what behav_utils 1.0 could change on our data → `sc-export-snapshot`'s table, stored in the snapshot's
-  metadata as `changes_since_0_10` (`snapshot.read_snapshot_metadata`)
 
 ## Traps
 - Uniform ran masking block *then* laser block; Hard ran laser sessions *then* masking sessions. Any
@@ -211,27 +209,28 @@ cluster folders to the same place on a laptop.
   of Hard trials may still be silent (the unchecked end of each run, and 13 Hard sessions with no check).
 - `*.egg-info`, `build/`, `__pycache__` are build artefacts; they must not be tracked.
 
-## Open work (2 December 2026)
-The thesis data are the snapshot of 14 November 2026, frozen: no new data, no re-export. The final runs of model
-identification (networks retrained Uniform only under the `learning` prior, `settings.SBI_PRIOR`, with the number
-of sessions and valid trials as inputs; pooled votes with grid search, single is listed beside them; rerun without
-aborted trials on 30 November and 1 December), the opto battery and the analyses above are done; the thesis plan,
-kept outside the repository, holds the run behind each figure. Primary consensus rule: more significant votes
-(≥ 1), contested calls flagged; the two-vote rule alongside. Still to do: disRNN (JAX in its own environment; the
-networks train, are scored beside BE and SC and have their latents read, `sc-disrnn-*` in `docs/runs.md`, notebook
-14; the synthetic check, notebook 15 on `synthetic_uniform_learning_k100_first20`, set the rules on 6 December
-2026 from its round 1: disRNNs read at the end of training, the latents read on the all-mice network, the one-mouse
-disRNNs for fit only; from 9 December the latents are read as Miller et al. (2023) read theirs, by their sigmas and
-update rules (`latents.input_table`, `orient`, `rule_split`), with no count across copies; both cohorts' runs on the
-session split are done, split 2 is next; from 9 December `sc-disrnn-score` also writes the after-errors check,
-`after_errors.csv` and `matrices_post_error.csv`, where a choice trace and BE's learning predict opposite shifts,
-read against the models' plays since drift and repulsion move the number too; result 10 December: after an error the
-mice repeat their previous choice more than BE and SC at their fits (+0.06 against about 0 and -0.07) and less than
-the all-mice network (+0.10), which a habit and a slowly drifting side bias both explain; the lag analysis that would
-separate them is not run for the thesis), the figures (chapter 4: notebook 40, from the runs pinned in its first cell) and the writing. Dropped on 29 November:
-the direct model classifier, whose message the noise floor, the range check's separability and the confusion matrix
-already carry. The thesis claims follow what this cohort shows; the PhD proposal's predictions are background and
-future work, not its frame.
+## Open work (14 December 2026)
+The thesis data are the snapshot of 14 November 2026, frozen: no new data, no re-export. Every analysis of the
+thesis is done, and so are the figures of chapters 3 and 4, all but Fig 4.1 A-B (drawings, adapted from the lab's
+manuscript); what is left is the writing. Done: the opto battery; model identification (networks retrained Uniform
+only under the `learning` prior, `settings.SBI_PRIOR`, with the number of sessions and valid trials as inputs; pooled
+votes with grid search, single is listed beside them; rerun without aborted trials on 30 November and 1 December);
+the noise floor; disRNN (JAX in its own environment; `sc-disrnn-*` in
+`docs/runs.md`, notebooks 14 and 15): disRNNs read at the end of training, the latents read on the all-mice network
+as Miller et al. (2023) read theirs, by their sigmas and update rules, the one-mouse disRNNs for fit only, and the
+after-errors check; all of it on split 1 and again on split 2 (the last session held out), a robustness check.
+Notebook 40 draws chapter 4's figures from the runs pinned in its first cell. The thesis plan, kept outside the
+repository, holds the run behind each figure. Primary consensus rule: more significant votes (≥ 1), contested calls
+flagged (only possible with three or more voters); the two-vote rule alongside. Split 1's calls favour BE; split 2
+does not confirm them and cannot rank the models, so the calls are tentative.
+After an error the mice repeat their previous choice more than BE and SC at their fits (+0.06 against about 0 and
+-0.07) and less than the all-mice network (+0.10) on split 1; on split 2 the mice show about 0, so the reading rests on
+split 1. A habit and a slowly drifting side bias both explain it; the lag analysis that would separate them is not
+run for the thesis.
+Not in the thesis: the disRNN across the Hard blocks, and a fix for the GRU's overfitting (the thesis states that it
+overfits); the direct model classifier, dropped on 29 November, whose message the noise floor, the range check's
+separability and the confusion matrix already carry. The thesis claims follow what this cohort shows; the PhD
+proposal's predictions are background and future work, not its frame.
 Optional: the learning phase (state-space models). Not planned: Hard-distribution and moments networks (both
 still train by name, e.g. `sc-sbi-train --rep moments`).
 Next-cohort design (blocked distributions, interleaved session types, opsin-negative light control at

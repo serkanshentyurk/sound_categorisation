@@ -86,7 +86,7 @@ Common options: `--cohort` (default `opto1-cohort`), `--snapshot`, `--config`, `
 |---|---|---|---|---|
 | `sc-feature-selection [--distribution uniform] [--stats …] [--n-sims N] [--n-trials T] [--scorer hgb] [--fast]` | which summary stats the SBI networks should see: per-stat BE-vs-SC CV AUC, per-stat per-parameter CV R², stat–stat correlations, a forward-selection curve and a proposed set; the simulated cohort is saved so every table and plot can be remade | the models (prior draws, one long session per simulated animal) | `feature_selection/<distribution>/<run_id>/{identity_auc, recovery_r2*, stat_correlation_*, forward_selection}.{csv,png}`, `proposed_stats.txt`, `cohort.pkl`, `meta.json` | ~15–30 min (full), ~2 min (`--fast`) |
 
-`SBI_STATS` (`inference/constants.py`) is set by hand from these outputs; the networks are trained on that vector.
+`SBI_STATS` (`settings.py`) is set by hand from these outputs; the networks are trained on that vector.
 
 ## Model identification (cluster; one phase per launch, one run id per chain)
 

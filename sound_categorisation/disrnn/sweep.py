@@ -57,8 +57,8 @@ SCORE_COLUMNS = ('fold', 'network', 'kind', 'value', 'step')
 @dataclass(frozen=True)
 class Plan:
     """The settings of a sweep: the disRNN strengths, the GRU sizes, the copies of each, the schedule, and whether
-    only the all-mice network is trained (``all_mice_only``: on split 2, from 7 December 2026, since the one-mouse
-    networks overfit on split 1)."""
+    only the all-mice network is trained (``all_mice_only``: as on split 2, since the one-mouse networks overfit on
+    split 1)."""
 
     strengths: tuple
     gru_sizes: tuple

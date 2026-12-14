@@ -16,7 +16,7 @@ mouse without laser trials in its span is run with learning on only. The models 
 sessions run back to back. The choices go into copies of the real sessions (``with_choices``), which keep their
 dates, types and distributions.
 
-The mouse and every copy then go through the switch report's own computation (``reports.switches``), so data and
+The mouse and every copy then go through the switch report's own computation (``behaviour.switches``), so data and
 model are measured the same way. Which sessions enter is fixed to the mouse's: the Uniform reference (the shape of
 the Uniform phase and the sigma behind the normative criterion) is one fit on the fitted Uniform sessions, for the
 mouse and its copies alike, where the switch report uses the last five expert-Uniform sessions. Observed values can
@@ -69,9 +69,9 @@ from sound_categorisation.behaviour.adaptation import (
     hard_design,
     phase_shape,
 )
-from sound_categorisation.inference.blocked_update import _draw_seed, session_design
+from sound_categorisation.behaviour.switches import SwitchesResult, animal_switch_result, switch_tables
+from sound_categorisation.inference.blocked_update import draw_seed, session_design
 from sound_categorisation.models import make_model
-from sound_categorisation.reports.switches import SwitchesResult, animal_switch_result, switch_tables
 from sound_categorisation.settings import BASE_SEED, SBI_BURN_IN
 
 __all__ = ['MODELS', 'DRAWS', 'BAND', 'SCORED', 'KEY', 'READOUT_COLUMNS', 'PREDICTED_COLUMNS', 'TRAJECTORY_COLUMNS',
@@ -242,7 +242,8 @@ def measure(animal, design: str, n_uniform: int, **kw) -> Tuple[pd.DataFrame, pd
     traj_cols = _TRAJ_KEY + ['pse']
     if not res:
         return pd.DataFrame(columns=READOUT_COLUMNS), pd.DataFrame(columns=traj_cols)
-    T = switch_tables(SwitchesResult('', {aid: res}, params, curves, pd.DataFrame(), {aid: design}))
+    T = switch_tables(SwitchesResult(cohort='', results={aid: res}, phase_params=params, phase_curves=curves,
+                                     designs={aid: design}))
     by_idx = {r.switch_idx: r for r in res}
     every = TRAJECTORY_EVERY if design == 'blocked' else 1       # a day is short: every window
     rows, traj = [], []
@@ -310,7 +311,7 @@ def animal_predictions(animal, design: str, n_uniform: int, model: str, draws: S
     rows, traj = [], []
     for d, params in enumerate(draws):
         agent = make_model(model, params, burn_in=burn_in, laser_blocks_update=not laser_learning)
-        copy = run_animal(animal, continuous_run(agent, animal.sessions, np.random.default_rng(_draw_seed(seed, aid, d))))
+        copy = run_animal(animal, continuous_run(agent, animal.sessions, np.random.default_rng(draw_seed(seed, aid, d))))
         try:
             r, t = measure(copy, design, n_uniform, **kw)
         except Exception as exc:                          # one degenerate copy must not end the animal

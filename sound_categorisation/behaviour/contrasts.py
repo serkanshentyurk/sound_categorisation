@@ -111,8 +111,8 @@ def _delta(kind, phases, names, reference, n_perm, n_boot, units, seed):
 
 def _reference(sessions, laser_off, trial_class: str):
     """The trials ``trial_class`` is compared with: the laser-off trials, minus the post-opto ones when
-    ``trial_class`` is ``post_opto`` (they are laser-off trials themselves; up to 0.7 they sat on both
-    sides of the contrast, diluting it)."""
+    ``trial_class`` is ``post_opto`` (they are laser-off trials themselves: left in, they would sit on
+    both sides of the contrast and dilute it)."""
     if trial_class != 'post_opto':
         return laser_off
     return filter_trials(sessions, mask_fn=lambda s: build_mask(s.trials) & ~opto_mask(s.trials, delta=1),

@@ -4,11 +4,13 @@ Train once on synthetic curriculum-matched data, condition on many animals.
 
 The observation x is built by ``inference.representation.to_stat_vector`` -- the
 SAME function the simulator uses during training -- so the train and test
-representations cannot diverge. There is deliberately NO test-time imputation
-and NO automatic column dropping: choose ``stat_names`` so the chosen stats stay
-finite at the session length you train/condition at (a systematically bad stat
-shows up as a low valid-row count at train time, i.e. a loud failure, rather
-than being silently dropped).
+representations cannot diverge. A statistic that is not finite (one taken on the
+trials after an error, in a session without errors, say) is filled with its median
+over the training simulations, in training and in conditioning alike: ``train``
+learns the medians and stores them with the network. There is NO automatic column
+dropping: a statistic that is non-finite in every simulation stops training
+(``compute_feature_medians`` raises), so choose ``stat_names`` that stay finite at
+the session length you train and condition at.
 
 A network belongs to a prior variant (``models.priors``; the one in use when it is trained, recorded
 in its file) and, optionally, to the accuracy rule: only simulations whose every session reaches
@@ -38,6 +40,7 @@ try:
 except ImportError:
     TORCH_AVAILABLE = False
 
+from sound_categorisation.data import paths
 from sound_categorisation.inference.representation import feature_names, to_stat_vector
 from sound_categorisation.inference.simulator import build_simulator
 from sound_categorisation.inference.training_sets import config_changes, read_training_set, save_training_set
@@ -96,7 +99,7 @@ class AmortisedSBI:
         self.mode = mode
 
         if stat_names is None:
-            from sound_categorisation.inference.constants import SBI_STATS
+            from sound_categorisation.settings import SBI_STATS
             stat_names = list(SBI_STATS)
         self.stat_names = list(stat_names)
         if design_features is None:
@@ -451,7 +454,7 @@ class AmortisedSBI:
             raise RuntimeError('No trained posterior -- call train() or load().')
         import torch as _torch
 
-        from sound_categorisation.inference.constants import SBI_STATS
+        from sound_categorisation.settings import SBI_STATS
         if list(self.stat_names) != list(SBI_STATS) and not getattr(self, '_warned_stats', False):
             import warnings
             warnings.warn(f'network stat vector {self.stat_names} differs from the current SBI_STATS '
@@ -593,9 +596,7 @@ def read_network_file(path) -> Dict[str, Any]:
 def written_with() -> Dict[str, Any]:
     """What a network file records about the code and libraries that wrote it: the git state and the
     versions of the key libraries (``paths.library_versions``)."""
-    # imported here, not at the top: data.paths imports from inference when it loads
-    from sound_categorisation.data.paths import git_state, library_versions
-    return {'git': git_state(), 'versions': library_versions()}
+    return {'git': paths.git_state(), 'versions': paths.library_versions()}
 
 
 def public_version(version) -> str:
@@ -607,9 +608,8 @@ def library_changes(data: Dict[str, Any]) -> List[str]:
     """torch and sbi as recorded in a saved network against the versions installed here, e.g.
     ``['sbi 0.26.1 (here 0.28.0)']``; empty when they match or the file records none (saved before
     0.8.0)."""
-    from sound_categorisation.data.paths import library_versions
     saved = (data.get('written_with') or {}).get('versions') or {}
-    here = library_versions()
+    here = paths.library_versions()
     return [f'{k} {saved[k]} (here {here.get(k)})' for k in ('torch', 'sbi')
             if k in saved and public_version(saved[k]) != public_version(here.get(k))]
 

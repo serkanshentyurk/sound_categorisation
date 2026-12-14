@@ -9,29 +9,24 @@ in a stateless, functional style that supports:
 Components:
     BEParams: Immutable parameter container
     BEState: Model state (belief distribution, previous stimulus)
-    BEModel: Stateless operations (simulate, compute likelihood, etc.)
+    BEModel: Stateless operations (perceive, update, simulate a session, burn-in)
 
 Usage:
     # Single session simulation
     params = BEParams(sigma_percep=0.15, A_repulsion=0.1,
                       eta_learning=0.35, eta_relax=0.12)
     state = BEState.initial_uniform()
-    choices, p_B, final_state = BEModel.simulate_session(
+    choices, p_B, final_state, _ = BEModel.simulate_session(
         params, state, stimuli, categories, rng
     )
 
-    # Multi-session with state chaining
+    # Multi-session: each session starts from the state the previous one ended in
     state = BEState.initial_uniform()
     for session_idx, (stim, cat) in enumerate(sessions):
         params = params_per_session[session_idx]
-        choices, _, state = BEModel.simulate_session(
+        choices, _, state, _ = BEModel.simulate_session(
             params, state, stim, cat, rng
         )
-
-    # Log-likelihood for inference
-    ll, trial_lls, _ = BEModel.compute_log_likelihood(
-        params, state, stimuli, categories, observed_choices, rng
-    )
 """
 
 from dataclasses import dataclass
@@ -345,24 +340,6 @@ class BEModel:
         return _perceive_stimulus(
             s_t, params.sigma_percep, params.A_repulsion, s_hat_prev, rng,
         )
-
-    @staticmethod
-    def get_choice_probability(s_hat: float, state: BEState) -> float:
-        """
-        Compute P(choose B) given perceived stimulus.
-
-        P(choose B) = P(boundary < s_hat) = CDF of boundary belief at s_hat
-
-        Args:
-            s_hat: Perceived stimulus value
-            state: Current model state
-
-        Returns:
-            P(choose B)
-        """
-        j = np.abs(state.x - s_hat).argmin()
-        p_B = trapezoid(state.boundary_belief[:j+1], state.x[:j+1])
-        return np.clip(p_B, 1e-10, 1 - 1e-10)
 
     @staticmethod
     def update_belief(s_hat: float, true_category: int,

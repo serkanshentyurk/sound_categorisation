@@ -7,7 +7,6 @@ import pandas as pd
 import pytest
 from sound_categorisation.cli.sbi_range import find_run, write_comparison
 from sound_categorisation.data.cohort import AnimalRecord
-from sound_categorisation.inference.constants import SBI_STATS
 from sound_categorisation.inference.prior_range import (
     ANIMAL_COLUMNS,
     COMPARISON_COLUMNS,
@@ -34,7 +33,7 @@ from sound_categorisation.inference.simulator import (
     simulate_sessions,
 )
 from sound_categorisation.models.priors import sample_prior
-from sound_categorisation.settings import SBI_DESIGN_FEATURES, SBI_REPRESENTATIONS
+from sound_categorisation.settings import SBI_DESIGN_FEATURES, SBI_REPRESENTATIONS, SBI_STATS
 
 SMALL = dict(distribution='uniform', T=(40, 60), burn_in=50, stat_names=SBI_STATS,
              design_features=SBI_DESIGN_FEATURES)

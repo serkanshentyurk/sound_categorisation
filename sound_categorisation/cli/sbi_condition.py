@@ -7,7 +7,8 @@ on every animal, writing one neutral-schema pickle per (animal, model) into the
 phase's results directory:
 
     <results root>/model_identification/<cohort>/<run_id>/sbi/<fit_target>/<distribution>/<rep>/<animal>_<model>.pkl
-(``paths.model_id_dir``; run_gs writes ``grid_search/...`` into the same run, consensus reads both).
+(``paths.model_id_dir``; sc-grid-search writes ``grid_search/...`` into the same run, sc-consensus reads
+both).
 
 Each result stamps which network produced it (rep, model, distribution, the net's
 filename and its own stat vector) into the metadata, so a file is self-identifying, and
@@ -25,7 +26,7 @@ fit saw are listed in <run>/sessions/<distribution>.csv.
 Conditioning is cheap (forward passes + held-out simulation), so this runs
 serially -- no partials/gather. The BE-vs-SC winner and recovery come afterwards
 from ``load_cv_results`` + ``compare_models`` (run per rep dir); cross-rep /
-cross-method consensus from ``analysis.consensus``.
+cross-method consensus from ``inference.consensus`` (sc-consensus).
 
 Local (all six (rep, model) on a synthetic uniform cohort; a new run is created)::
 
@@ -113,7 +114,7 @@ def condition_cohort(records, rep, model, distribution, out_dir, fit_target,
     net_path = snpe_net_path(rep, model, distribution)
     if not net_path.exists():
         raise FileNotFoundError(
-            f'No trained net at {net_path}; run train_sbi.py first.')
+            f'No trained net at {net_path}; run sc-sbi-train first.')
     net = AmortisedSBI.load(net_path)
     if net.N == 1 and split != 'session':
         print(f'[sbi] {rep}/{model}/{distribution}: the single-session network splits each session in half, '

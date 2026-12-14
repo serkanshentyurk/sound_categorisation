@@ -33,10 +33,10 @@ from typing import Any, Dict, List
 import numpy as np
 import pandas as pd
 
+from sound_categorisation.data import paths
 from sound_categorisation.inference.amortised import (
     network_prior,
     public_version,
-    read_network_file,
     trained_prior_bounds,
 )
 from sound_categorisation.inference.representation import compute_feature_medians, feature_names
@@ -47,6 +47,13 @@ from sound_categorisation.inference.simulator import (
     get_param_names,
 )
 from sound_categorisation.models import priors
+from sound_categorisation.settings import (
+    BASE_SEED,
+    SBI_BURN_IN,
+    SBI_DESIGN_FEATURES,
+    SBI_REPRESENTATIONS,
+    SBI_STATS,
+)
 
 Z_FLAG = 4.0                    # |z| above this flags a feature median (~6e-5 two-sided per feature)
 FINGERPRINT_DRAWS = 5000
@@ -93,20 +100,12 @@ def _row(network: str, group: str, check: str, stored, current, ok=None, z=np.na
 
 def config_rows(data: Dict[str, Any], network: str) -> List[Dict[str, Any]]:
     """Stored training configuration against the current settings."""
-    from sound_categorisation.data.paths import library_versions
-    from sound_categorisation.inference.constants import SBI_STATS
-    from sound_categorisation.settings import (
-        BASE_SEED,
-        SBI_BURN_IN,
-        SBI_DESIGN_FEATURES,
-        SBI_REPRESENTATIONS,
-    )
     name = parse_network_name(network)
     spec = SBI_REPRESENTATIONS[name['rep']]
     meta = data.get('training_metadata') or {}
     design = data.get('design_features')
     written = (data.get('written_with') or {}).get('versions') or {}
-    here = library_versions()
+    here = paths.library_versions()
     try:
         rule = accuracy_rule(name['rep'], name['distribution'])
     except ValueError:                       # no session preset for this distribution
@@ -214,16 +213,6 @@ def fingerprint_rows(data: Dict[str, Any], network: str, n_draws: int = FINGERPR
         rows.append(_row(network, 'fingerprint', f'median {f}', float(stored[j]),
                          float(current[j]), ok=bool(abs(z) <= Z_FLAG), z=z))
     return rows
-
-
-def check_network(path, n_draws: int = FINGERPRINT_DRAWS, seed: int | None = None,
-                  n_jobs: int = 1) -> pd.DataFrame:
-    """Every check for one network file, as tidy rows."""
-    path = Path(path)
-    data = read_network_file(path)
-    rows = config_rows(data, path.name) + parameter_rows(data, path.name)
-    rows += fingerprint_rows(data, path.name, n_draws=n_draws, seed=seed, n_jobs=n_jobs)
-    return pd.DataFrame(rows)
 
 
 # =============================================================================

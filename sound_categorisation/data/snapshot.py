@@ -13,9 +13,6 @@ every loaded trial, each with its stimulus check in ``trials.extra['stimulus_che
 the trials whose sound was never sent (data/stimulus_check.py; apply_stimulus_check). Removal waits until
 loading because a store rebuilds the lag-1 view from the trials it holds: removed at export, the trial after a
 silent one would get the trial before the silent one as its predecessor instead of no history.
-
-The export also reports where behav_utils 1.0 can give another number than 0.10 did on these data
-(changes_since_0_10); all zero means no statistic moved for those reasons.
 """
 
 import hashlib
@@ -38,8 +35,7 @@ def snapshot_dir(repo_root: Path | None = None) -> Path:
     The snapshot directory, ``<data root>/behaviour/snapshots``.
 
     The data root is ``paths.data_root()``: ``SC_DATA_ROOT`` if set, the ceph Processed folder on the
-    cluster, else ``<repo>/../../data``. (Up to 0.7.0 this function picked ceph whenever the machine
-    ran Linux, so on any other Linux machine it ignored ``SC_DATA_ROOT``.)
+    cluster, else ``<repo>/../../data``.
     """
     from sound_categorisation.data.paths import data_root
     return data_root(repo_root) / 'behaviour' / 'snapshots'
@@ -246,86 +242,6 @@ def remove_silent_trials(experiment, config, verbose: bool = True) -> Dict:
     return summary
 
 
-# ── where behav_utils 1.0 can differ from 0.10 ───────────────────────────────
-
-_CHANGES = {
-    'not_loaded': 'sessions found but not loaded (min_trials_per_file now drops a short only file)',
-    'boundary': 'trials with the stimulus on the boundary (scored by the task)',
-    'nan_stimulus': 'trials with a NaN stimulus (no category, no score)',
-    'after_unscored': 'trials after a trial without a score (prev_correct NaN; was 0 after a no-response)',
-    'recorded_disagrees': "trials where the rig's Correct disagrees with the task's score",
-}
-
-
-def _recorded_disagreements(t) -> int:
-    """Scored trials whose recorded correct column says otherwise (0 when none is mapped)."""
-    import numpy as np
-    import pandas as pd
-    from behav_utils.tasks import Outcome
-
-    recorded = getattr(t, 'correct_recorded', None)
-    if recorded is None or len(recorded) != t.n_trials:
-        return 0
-    recorded = pd.to_numeric(pd.Series(np.asarray(recorded, dtype=object)), errors='coerce')
-    recorded = recorded.to_numpy(dtype=float)
-    codes = np.asarray(t.outcome)
-    scored = (codes == Outcome.CORRECT) | (codes == Outcome.ERROR)
-    known = scored & ~np.isnan(recorded)
-    return int(np.sum(known & ((recorded == 1) != np.asarray(t.correct, dtype=bool))))
-
-
-def changes_since_0_10(experiment, config) -> Dict:
-    """
-    Where behav_utils 1.0 can give another number than 0.10 did on these data (the changes its changelog marks
-    with a triangle): sessions the reader finds but loading drops, trials with the stimulus on the boundary or
-    NaN, trials after a trial without a score, and trials where the rig's recorded score disagrees with the
-    task's. All zero means no statistic can have moved for these reasons.
-
-    Returns the totals (``not_loaded`` lists session ids) and ``per_session`` counts where any is non-zero.
-    """
-    import numpy as np
-    from behav_utils.data import discover_sessions
-
-    loaded = {s.session_id for a in experiment.animals.values() for s in a.sessions}
-    try:
-        found = discover_sessions(config, peek=False)
-        found = found[~found['ignored'].astype(bool)]
-        not_loaded = sorted(set(found['session_id']) - loaded)
-    except Exception as e:                          # listing is a courtesy; the export does not depend on it
-        not_loaded = [f'(could not list the sessions: {type(e).__name__}: {e})']
-    totals = {'boundary': 0, 'nan_stimulus': 0, 'after_unscored': 0, 'recorded_disagrees': 0}
-    per_session = {}
-    for animal in experiment.animals.values():
-        for s in animal.sessions:
-            t = s.trials
-            stimulus = np.asarray(t.stimulus, dtype=float)
-            kept = ~np.asarray(t.abort, dtype=bool)
-            boundary = float(getattr(s.task, 'boundary', 0.0) or 0.0)
-            counts = {
-                'boundary': int(np.sum(kept & (stimulus == boundary))),
-                'nan_stimulus': int(np.sum(kept & np.isnan(stimulus))),
-                'after_unscored': int(np.sum(np.asarray(t.prev_has_prev, dtype=bool)
-                                             & np.isnan(np.asarray(t.prev_correct, dtype=float)))),
-                'recorded_disagrees': _recorded_disagreements(t),
-            }
-            for k, v in counts.items():
-                totals[k] += v
-            if any(counts.values()):
-                per_session[s.session_id] = {k: v for k, v in counts.items() if v}
-    return {'not_loaded': not_loaded, **totals, 'per_session': per_session}
-
-
-def _print_changes(changes: Dict) -> None:
-    print('Where behav_utils 1.0 can differ from 0.10 on these data (0 = it cannot have moved a number):')
-    for key, label in _CHANGES.items():
-        value = changes[key]
-        n = len(value) if isinstance(value, list) else value
-        extra = ''
-        if isinstance(value, list) and value:
-            extra = '  ' + ', '.join(value[:8]) + (' …' if len(value) > 8 else '')
-        print(f'  {n:>7}  {label}{extra}')
-
-
 # ── export and load ──────────────────────────────────────────────────────────
 
 def export_snapshot(
@@ -346,9 +262,6 @@ def export_snapshot(
     config = load_config(str(config_path))
     experiment = load_experiment(config)
     stimulus_check = attach_stimulus_check(experiment, config, verbose=verbose)
-    changes = changes_since_0_10(experiment, config)
-    if verbose:
-        _print_changes(changes)
 
     session_counts = _session_summary(experiment)
     total_trials = sum(s.n_trials for a in experiment.animals.values() for s in a.sessions)
@@ -365,7 +278,6 @@ def export_snapshot(
         'session_counts': session_counts,
         'animal_ids': sorted(experiment.animals.keys()),
         'stimulus_check': stimulus_check,
-        'changes_since_0_10': changes,
     }
     experiment.metadata.update(meta)
     output_path.parent.mkdir(parents=True, exist_ok=True)

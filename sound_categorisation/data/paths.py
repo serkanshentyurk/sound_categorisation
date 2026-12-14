@@ -23,7 +23,6 @@ import socket
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sound_categorisation.inference.constants import SBI_STATS
 from sound_categorisation.settings import (
     BASE_SEED,
     EXPERT_LAST_FRACTION,
@@ -37,6 +36,7 @@ from sound_categorisation.settings import (
     SBI_N_CV_REPEATS,
     SBI_N_GENERIC_TRIALS,
     SBI_N_SIMULATIONS,
+    SBI_STATS,
     STAGE,
 )
 
@@ -142,7 +142,7 @@ def snpe_net_path(rep: str, model: str, distribution: str) -> Path:
     """Explicit per-(rep, model, distribution) network file.
 
     Filename: 'snpe_{rep}_{model}_{distribution}.pkl' (e.g. 'snpe_moments_SC_hard_a.pkl'). Single
-    source of the naming — train_sbi writes it, run_sbi reads it.
+    source of the naming — sc-sbi-train writes it, sc-sbi-condition reads it.
     """
     return snpe_networks_dir() / f'snpe_{rep}_{model}_{distribution}.pkl'
 
@@ -328,8 +328,8 @@ def write_sessions_table(run: Path, distribution: str, table) -> Path:
 
 
 def model_id_dir(run: Path, method: str, fit_target: str, distribution: str, rep: str | None = None) -> Path:
-    """``<run>/<method>/<fit_target>/<distribution>[/<rep>]`` — the one layout shared by run_gs
-    (method='grid_search'), run_sbi (method='sbi', with rep) and consensus (which reads both)."""
+    """``<run>/<method>/<fit_target>/<distribution>[/<rep>]`` — the one layout shared by sc-grid-search
+    (method='grid_search'), sc-sbi-condition (method='sbi', with rep) and sc-consensus (which reads both)."""
     d = Path(run) / method / fit_target / distribution
     return d / rep if rep else d
 

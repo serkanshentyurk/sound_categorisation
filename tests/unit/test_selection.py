@@ -4,7 +4,7 @@ A stub net stands in for a trained AmortisedSBI (returning a fixed point
 estimate), so the conditioning machinery -- fold split, within-session trial
 split, fit_update_matrix, simulate_choices, matrix_error -- is exercised without
 torch. condition_sbi only PRODUCES per-rep MSE results; the BE-vs-SC winner is
-utils.cv_utils.compare_models and is tested there, not here.
+cv_utils.compare_models and is tested there, not here.
 """
 
 import numpy as np
@@ -12,13 +12,13 @@ import pytest
 from behav_utils.data import session_from_arrays
 from sound_categorisation.data.stimuli import sample_distribution
 from sound_categorisation.inference.selection import condition_sbi, fold_sessions
-from sound_categorisation.inference.types import ModelType, get_default_param_configs
+from sound_categorisation.inference.types import ModelType
+from sound_categorisation.models.priors import prior_bounds
 from sound_categorisation.models.simulate import simulate_choices
 
 
 def _mid(m):
-    return {n: 0.5 * (c.bounds[0] + c.bounds[1])
-            for n, c in get_default_param_configs(m).items()}
+    return {n: 0.5 * (lo + hi) for n, (lo, hi) in prior_bounds(m).items()}
 
 
 class _StubNet:

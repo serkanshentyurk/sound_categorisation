@@ -14,10 +14,6 @@ which is what the rig does: ``Sound_Cat_V2.bonsai`` draws an exponential with ra
 snapshot records 2.15329; it puts the mean distance from the boundary at 1/3. (Measured on the
 snapshot after the stable start, the first trials of a session, which play easy sounds: 0.328-0.334.)
 
-Up to 0.7 this module used the legacy density f(d) = λ·exp(-λd) + exp(-λ), λ ≈ 1.841 (mean
-distance 0.378), which is not what this rig plays; normative PSEs computed with it were about
-25 % too small.
-
 Sampling is exact (inverse CDF), so it needs no rejection loop. Every function takes ``rate`` if
 a different rig setting has to be modelled. ``RigDistribution`` is the same three distributions as a
 behav_utils ``StimulusDistribution``, for ``make_design`` and the synthetic generators.

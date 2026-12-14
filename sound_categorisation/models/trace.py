@@ -1,3 +1,8 @@
+"""
+ModelTrace: what BEModel or SCModel computed on every trial of a session (``simulate_session`` with
+``return_history=True``), beside the inputs it was given.
+"""
+
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -12,13 +17,13 @@ class ModelTrace:
     """
     Record of model computation across trials (model output).
 
-    Stores everything the BE model computed for a session, including the
-    input arrays it operated on. Used for post-hoc analysis: update matrices,
-    belief visualisation, model diagnostics.
+    Stores everything the model computed for a session, including the
+    input arrays it operated on. ``models.simulate`` reads the beliefs from it
+    (the models' log-odds at the boundary).
 
-    This is MODEL OUTPUT â€” created by BEModel.simulate_session or
-    BEModel.compute_log_likelihood. For experimental INPUT data, see
-    Data.structures.TrialData.
+    This is MODEL OUTPUT — created by BEModel.simulate_session or
+    SCModel.simulate_session with ``return_history=True``. The mouse's trials
+    are behav_utils' ``TrialArrays``.
 
     Attributes:
         # Input arrays (what the model received)
@@ -35,13 +40,10 @@ class ModelTrace:
         x: (n_points,) discretisation grid for beliefs
 
     Usage:
-        # After simulation
         choices, p_B, final_state, trace = BEModel.simulate_session(
             params, state, stimuli, categories, rng, return_history=True
         )
-
-        # Compute update matrix
-        update_matrix = compute_model_update_matrix(trace, method='deterministic')
+        trace.belief_means          # the mean of the boundary belief before each trial
     """
     # Input arrays
     stimuli: np.ndarray

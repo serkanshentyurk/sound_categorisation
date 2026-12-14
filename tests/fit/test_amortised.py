@@ -18,7 +18,8 @@ from behav_utils.data import session_from_arrays  # noqa: E402
 from sound_categorisation.data.stimuli import sample_distribution  # noqa: E402
 from sound_categorisation.inference import AmortisedSBI  # noqa: E402
 from sound_categorisation.inference.training_sets import read_training_set  # noqa: E402
-from sound_categorisation.inference.types import ModelType, get_default_param_configs  # noqa: E402
+from sound_categorisation.inference.types import ModelType  # noqa: E402
+from sound_categorisation.models.priors import prior_bounds  # noqa: E402
 from sound_categorisation.models.simulate import simulate_choices  # noqa: E402
 
 # Small, fast configuration for the test run.
@@ -28,8 +29,7 @@ BE_NAMES = ['sigma_percep', 'A_repulsion', 'eta_learning', 'eta_relax']
 
 
 def _mid(model):
-    return {n: 0.5 * (c.bounds[0] + c.bounds[1])
-            for n, c in get_default_param_configs(model).items()}
+    return {n: 0.5 * (lo + hi) for n, (lo, hi) in prior_bounds(model).items()}
 
 
 def _be_sessions(n=N, t=T, seed0=0):

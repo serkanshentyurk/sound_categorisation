@@ -98,8 +98,8 @@ def representation_changes(path, rep, distribution):
     """Fields of the network at ``path`` that differ from what training ``rep`` on
     ``distribution`` would now produce (empty: same representation)."""
     from sound_categorisation.inference.amortised import network_prior, read_network_file
-    from sound_categorisation.inference.constants import SBI_STATS
     from sound_categorisation.models.priors import current
+    from sound_categorisation.settings import SBI_STATS
     cfg = SBI_REPRESENTATIONS[rep]
     now = {'dist_schedule': distribution, 'N': cfg['N'], 'T': cfg['T'], 'burn_in': SBI_BURN_IN,
            'mode': cfg['mode'], 'stat_names': list(SBI_STATS),

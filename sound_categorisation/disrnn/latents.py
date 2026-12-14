@@ -32,8 +32,8 @@ A latent is open when its bottleneck's sigma is below ``settings.DISRNN_OPEN_SIG
 Its signature names what passes that threshold into it: the inputs open into its update network (``subject`` for the
 all-mice network's subject embedding), ``latents`` if another open latent feeds it, and ``choice`` if it reaches the
 choice, e.g. ``prev_choice+prev_outcome|-|choice``. The paper reads its networks by eye (bottleneck heatmaps, graphs,
-update rules) and mentions the consistency of its three copies only in passing; from 9 December 2026 so do we. The
-signature is reported, no longer used to count latents across copies: an input at sigma 0.3-0.4, partly open, flips
+update rules) and mentions the consistency of its three copies only in passing, and so does this module. The
+signature is reported, not used to count latents across copies: an input at sigma 0.3-0.4, partly open, flips
 it between copies of one latent (the synthetic check's latent, in every copy), so the sigmas are given as numbers
 (``input_table``). The thesis reads the all-mice network: round 2 at the chosen strength, and round 1 at that strength
 and the next weaker ones, as the paper reads its rats across strengths; the one-mouse disRNNs overfit at these data

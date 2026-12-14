@@ -1,4 +1,4 @@
-"""Tests for analysis.consensus: the majority-vote rule and the per-animal
+"""Tests for inference.consensus: the majority-vote rule and the per-animal
 × per-method assignment table."""
 
 import numpy as np

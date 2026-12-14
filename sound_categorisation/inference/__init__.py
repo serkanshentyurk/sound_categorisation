@@ -19,18 +19,16 @@ The parameter ranges are a prior variant of models/priors.py (settings.SBI_PRIOR
 use); a network records its variant and, when it has one, its accuracy rule.
 
 Module structure:
-    types.py          -- ModelType, ParamConfig, get_default_param_configs
-    constants.py      -- SBI_STATS
-    representation.py  -- to_stat_vector (pooled / moments), the shared x-builder
-    simulator.py      -- build_simulator, theta_to_params, get_param_names,
-                          get_bounds_arrays, wrap_for_sbi
+    types.py          -- ModelType
+    representation.py -- to_stat_vector (pooled / moments), the shared x-builder (its statistics:
+                          settings.SBI_STATS)
+    simulator.py      -- build_simulator, theta_to_params, get_param_names, get_bounds_arrays
     amortised.py      -- AmortisedSBI (SNPE engine)
     training_sets.py  -- a network's simulations on disk (the restart point; no torch)
     selection.py      -- condition_sbi (held-out CV; comparison in cv_utils)
 """
 
 from sound_categorisation.inference.amortised import AmortisedSBI
-from sound_categorisation.inference.constants import SBI_STATS
 from sound_categorisation.inference.representation import to_stat_vector
 from sound_categorisation.inference.selection import condition_sbi
 from sound_categorisation.inference.simulator import (
@@ -38,20 +36,14 @@ from sound_categorisation.inference.simulator import (
     get_bounds_arrays,
     get_param_names,
     theta_to_params,
-    wrap_for_sbi,
 )
-from sound_categorisation.inference.types import (
-    ModelType,
-    ParamConfig,
-    get_default_param_configs,
-)
+from sound_categorisation.inference.types import ModelType
 
 __all__ = [
-    'ModelType', 'ParamConfig', 'get_default_param_configs',
-    'SBI_STATS',
+    'ModelType',
     'to_stat_vector',
     'build_simulator', 'theta_to_params',
-    'get_param_names', 'get_bounds_arrays', 'wrap_for_sbi',
+    'get_param_names', 'get_bounds_arrays',
     'AmortisedSBI',
     'condition_sbi',
 ]

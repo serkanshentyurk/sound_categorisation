@@ -3,13 +3,13 @@ on a session whose choices are known, as the log-odds of B at the category bound
 
 import numpy as np
 import pytest
-from sound_categorisation.inference.types import ModelType, get_default_param_configs
+from sound_categorisation.inference.types import ModelType
+from sound_categorisation.models.priors import prior_bounds
 from sound_categorisation.models.simulate import _core, boundary_log_odds, simulate_choices
 
 
 def _mid(model):
-    return {n: 0.5 * (c.bounds[0] + c.bounds[1])
-            for n, c in get_default_param_configs(model).items()}
+    return {n: 0.5 * (lo + hi) for n, (lo, hi) in prior_bounds(model).items()}
 
 
 def _stim(n=300, seed=0):

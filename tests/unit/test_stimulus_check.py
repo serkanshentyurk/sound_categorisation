@@ -15,7 +15,6 @@ from behav_utils.config import load_config
 from behav_utils.data import load_experiment
 from sound_categorisation.data.snapshot import (
     SNAPSHOT_FORMAT_VERSION,
-    changes_since_0_10,
     export_snapshot,
     load_snapshot,
     remove_silent_trials,
@@ -247,23 +246,6 @@ def test_a_pickle_snapshot_is_refused(tmp_path):
         load_snapshot(old)
     with pytest.raises(ValueError, match='pickle snapshot'):
         export_snapshot(tmp_path / 'config.yaml', output_path=old, verbose=False)
-
-
-def test_the_export_counts_where_1_0_can_differ(tmp_path):
-    rows = {'Trial_Number': [1, 2, 3, 4, 5, 6], 'Stim_Relative': [-0.5, 0.0, 0.5, np.nan, 0.3, -0.3],
-            'Choice': [0, 1, -1, 1, 1, 0]}
-    for day, n in (('23', 6), ('24', 2)):              # the 24th: one row left once the last is dropped
-        folder = tmp_path / 'data' / 'A1' / f'SOUND_CAT_A1_2026_5_{day}'
-        folder.mkdir(parents=True)
-        pd.DataFrame({k: v[:n] for k, v in rows.items()}).to_csv(folder / 'Trial_Summary_1.csv', index=False)
-    config = load_config(_write_config(tmp_path))
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore')
-        changes = changes_since_0_10(load_experiment(config), config)
-    assert changes['not_loaded'] == ['A1_20260524']     # min_trials_per_file, now also for one-file sessions
-    assert changes['boundary'] == 1 and changes['nan_stimulus'] == 1
-    assert changes['after_unscored'] == 2                         # after the no-response and the NaN stimulus
-    assert changes['recorded_disagrees'] == 0                     # no recorded correct column mapped
 
 
 def test_csv_fallback_removes_them_too(tmp_path):

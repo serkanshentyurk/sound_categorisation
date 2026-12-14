@@ -48,7 +48,7 @@ from sound_categorisation.models import make_model
 from sound_categorisation.settings import BASE_SEED, EQUIVALENCE_MARGINS, SBI_BURN_IN
 
 __all__ = ['STATS', 'MODELS', 'DRAWS', 'VERDICTS', 'PREDICTED_COLUMNS', 'SUMMARY_COLUMNS', 'SESSION_COLUMNS',
-           'posterior_path', 'posterior_draws', 'session_design', 'animal_predictions', 'blocking_table',
+           'posterior_path', 'posterior_draws', 'draw_seed', 'session_design', 'animal_predictions', 'blocking_table',
            'observed_dod', 'blocking_verdict', 'summarise', 'sessions_table']
 
 STATS = ('recency', 'win_stay', 'lose_shift')
@@ -114,7 +114,7 @@ def _within(sessions, stats: Sequence[str]) -> pd.Series:
     return con['within'].contrasts[con.key].diff.reindex(list(stats)).astype(float)
 
 
-def _draw_seed(seed: int, animal: str, draw: int) -> List[int]:
+def draw_seed(seed: int, animal: str, draw: int) -> List[int]:
     """One random stream per animal and draw, the same for both models and whatever other animals are run."""
     return [int(seed), zlib.crc32(animal.encode()), int(draw)]
 
@@ -127,7 +127,7 @@ def animal_predictions(sessions, model: str, draws: Sequence[Dict[str, float]], 
     designs = [session_design(s) for s in sessions]
     rows = []
     for d, params in enumerate(draws):
-        session_seeds = np.random.default_rng(_draw_seed(seed, animal, d)).integers(0, 2**31 - 1, len(designs))
+        session_seeds = np.random.default_rng(draw_seed(seed, animal, d)).integers(0, 2**31 - 1, len(designs))
         runs = {}
         for blocked in (True, False):
             agent = make_model(model, params, burn_in=burn_in, laser_blocks_update=blocked)

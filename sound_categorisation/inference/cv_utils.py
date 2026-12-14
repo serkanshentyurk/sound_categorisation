@@ -1,13 +1,14 @@
 """
-Grid-Search Cross-Validation Utilities
+Cross-validation results of model identification, grid search and SBI alike
 
 Shared helpers for the BE/SC model comparison pipeline:
-- Loading and aggregating cluster CV results into tidy DataFrames
+- One schema on disk for both methods (save_cv_result, read_cv_result)
+- Loading and aggregating a run's CV results into tidy DataFrames (load_cv_results, posterior_medians)
+- The BE-vs-SC call per animal: a paired Wilcoxon over seeds or repeats (compare_models)
 - Compact parameter formatting for plot labels
 
 Session selection is handled by behav_utils.data.selection — this module
 only handles the CV-specific operations.
-
 """
 
 import os
@@ -101,8 +102,7 @@ def compare_models(
     load_cv_results passes; the rep is the grid-search seed or the SBI repeat), or sequences
     whose position is the rep. The models are compared on the reps where both have a finite
     error; a NaN or a missing rep on either side drops that pair and never shifts the others.
-    (Up to 0.7.0 the NaNs were dropped from each list separately and the rest paired by
-    position, so one failed seed misaligned every later pair.) Winner = the lower mean over
+    Winner = the lower mean over
     those pairs; p_value = paired Wilcoxon over them (NaN when it cannot be computed, e.g.
     all differences zero); n_pairs = how many pairs that was.
 
@@ -151,10 +151,6 @@ def compare_models(
         'be_mean': be_mean, 'sc_mean': sc_mean, 'n_pairs': len(reps),
     }])
     return long_df, comparison_df
-
-
-# Back-compat alias (notebooks import compute_cv_dataframes).
-compute_cv_dataframes = compare_models
 
 
 # =============================================================================

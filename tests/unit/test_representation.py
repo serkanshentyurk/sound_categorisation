@@ -8,13 +8,13 @@ import numpy as np
 import pytest
 from behav_utils.data import TrialArrays, filter_trials
 from behav_utils.stats import compute_stats
-from sound_categorisation.inference.constants import SBI_STATS
 from sound_categorisation.inference.representation import (
     _nan_moments,
     compute_feature_medians,
     impute_with_medians,
     to_stat_vector,
 )
+from sound_categorisation.settings import SBI_STATS
 
 
 class TestToStatVectorPooled:

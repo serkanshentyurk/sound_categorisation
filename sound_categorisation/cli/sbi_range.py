@@ -153,8 +153,8 @@ def main(argv=None):
     args = p.parse_args(argv)
 
     from sound_categorisation.data.cohort import preset_min_accuracy, select_animals
-    from sound_categorisation.inference.constants import SBI_STATS
     from sound_categorisation.inference.prior_range import RANGE_SEED_OFFSET, range_tables
+    from sound_categorisation.settings import SBI_STATS
 
     # an animal is placed with all its sessions together, which a single-session network never sees
     if args.rep != 'all' and SBI_REPRESENTATIONS[args.rep]['N'] == 1:

@@ -26,6 +26,39 @@
   - `reports.switches` sets `biased_animal` with `isin`, not `map(...).fillna(False)` on an object column (deprecated
     in pandas 2.2); same values.
   - The consensus docstring says that no call can be contested with the two default voters.
+- **Tidying from the code review (step 6).** No number changes. Imports that moved (update your own notebooks):
+  - `SBI_STATS` is in `settings` (`from sound_categorisation.settings import SBI_STATS`); `inference/constants.py`
+    is gone. `data.paths` imported it from `inference`, which ran against the layers.
+  - The switch computation is in `behaviour/switches.py` (`compute_switches_cohort`, `switch_tables`,
+    `SwitchesResult`, `t_interval`, `pooled_curve`, `block_table`; `_wide` is `wide_switches`), where
+    `inference.hard_predictions` takes it from; `reports/switches.py` keeps the pages and `run_switches`.
+  - `write_synthetic_runs` is in `cli/make_synthetic_run.py`, the command it serves; `data/synthetic.py` keeps
+    `synthetic_experiment`.
+  - `blocked_update.draw_seed` (was `_draw_seed`) is public, since `hard_predictions` uses it; `hard_predictions`
+    builds `SwitchesResult` by keyword.
+  - `disrnn.choose.likelihood_at_step` takes each setting's step with `chosen_step`, the rule `choose` uses, instead
+    of a copy of it.
+- **Deleted, with the tests that covered only them** (nothing else used them): `plotting/sbi_posterior.py`;
+  `plot_um_comparison`, `plot_param_distributions` and `plot_recovery` (`plotting/cv.py`); `plot_assignment_strip`
+  (`plotting/assignment.py`); `simulator.wrap_for_sbi`; the `ParamConfig` layer (`inference/types.py` keeps
+  `ModelType`; the simulator takes the parameters' names and bounds from `models.priors`, as `ParamConfig` did);
+  `get_choice_probability` in both model cores; `network_check.check_network`; the `compute_cv_dataframes` alias;
+  `snapshot.changes_since_0_10`, the export's table of where behav_utils 1.0 could differ from 0.10, and its
+  `changes_since_0_10` metadata key; `plot_param_stat_correlations`, `plot_um_scalar_correlation` and
+  `plot_selection_curve` (`plotting/sbi_validation.py`; notebook 90 draws its own figures) and
+  `feature_diagnostics.compute_param_stat_correlations`. The parked `stat_contributions` and
+  `stat_parameter_sensitivity` stay, with their plotters.
+- **Documentation.** The package's layout is described once, module by module, in `ARCHITECTURE.md` (now with
+  `disrnn/` and `behaviour/switches.py`; the notebooks are listed in `notebooks/README.md`); `README.md`, the package
+  docstring and `LLM_CONTEXT.md` point to it. `LLM_CONTEXT.md`'s open work is brought to 14 December. Docstrings no
+  longer name modules and scripts that are gone (`analysis.consensus`, `utils.cv_utils`, `run_gs`, `run_sbi`,
+  `train_sbi`, `compute_model_update_matrix`, `BEModel.compute_log_likelihood`); `amortised.py` says that missing
+  statistics are filled with the training medians; the headers of `cv_utils` and `plotting/cv.py` say they serve
+  grid search and SBI alike; `models/trace.py` has a module docstring and no garbled characters. Notes on what the
+  code did before, and results, are out of the docstrings (the history is in this file); notes on how older runs are
+  read stay. `SETUP.md` §1 points to the lock files.
+- `raw_mirror` closes the ssh pipes of a copy (each copy left two file handles open), and `sbc_summary_table` no
+  longer warns when a network's acceptance rates are all missing.
 
 ## 0.8.0 — 2026-12 (the thesis analyses)
 

@@ -1,9 +1,9 @@
 """
-Grid-Search CV Plotting
+Model-identification CV plotting (grid search and SBI alike)
 
 Pure plotting functions for BE/SC model comparison visualisation.
 All computation (seed error extraction, dataframe building, statistical
-tests) has been moved to utils/cv_utils.py.
+tests) is in inference/cv_utils.py.
 
 Usage:
     from sound_categorisation.inference.cv_utils import compare_models, errors_by_rep
@@ -19,7 +19,7 @@ S4E, from ``cv_utils.posterior_medians``) and ``plot_conditional_curves`` (the c
 update matrix, its S4C-D, e.g. from ``selection.update_matrices``).
 """
 
-from typing import Dict, Tuple
+from typing import Tuple
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -35,11 +35,6 @@ MODEL_COLOURS = {
     'SC': SC_COLOUR,
     'Inconclusive': COLOURS.get('unknown', '#95A5A6'),
 }
-
-
-# =============================================================================
-# HELPERS
-# =============================================================================
 
 
 # =============================================================================
@@ -263,99 +258,12 @@ def plot_update_matrix(
     return ax
 
 
-def plot_um_comparison(
-    emp_um: np.ndarray,
-    model_ums: Dict[str, np.ndarray],
-    model_errors: Dict[str, float],
-    animal_id: str,
-    figsize: Tuple[float, float] | None = None,
-) -> plt.Figure:
-    """Side-by-side empirical vs model update matrices."""
-    n_panels = 1 + len(model_ums)
-    if figsize is None:
-        figsize = (5 * n_panels, 4)
-
-    fig, axes = plt.subplots(1, n_panels, figsize=figsize)
-    if n_panels == 1:
-        axes = [axes]
-
-    # Shared colour scale
-    all_ums = [emp_um] + list(model_ums.values())
-    vmax = max(np.nanmax(np.abs(v)) for v in all_ums)
-    vmin = -vmax
-
-    plot_update_matrix(
-        emp_um, title=f'{animal_id} — Empirical',
-        ax=axes[0], vmin=vmin, vmax=vmax, show_colourbar=False,
-    )
-
-    for idx, (name, um) in enumerate(model_ums.items(), start=1):
-        err = model_errors.get(name, np.nan)
-        plot_update_matrix(
-            um, title=f'{name} (MSE={err:.4f})',
-            ax=axes[idx], vmin=vmin, vmax=vmax,
-            show_colourbar=(idx == n_panels - 1),
-        )
-
-    plt.suptitle(f'{animal_id}: Empirical vs Best-Fit Models', fontsize=13)
-    plt.tight_layout()
-
-    return fig
-
-
-# =============================================================================
-# PARAMETER DISTRIBUTIONS
-# =============================================================================
-
-def plot_param_distributions(
-    param_df,
-    animal_id: str,
-    figsize: Tuple[float, float] = (16, 6),
-) -> plt.Figure:
-    """
-    Parameter histograms across seeds for one animal.
-
-    Top row: BE params. Bottom row: SC params.
-    """
-    sub = param_df[param_df['animal_id'] == animal_id]
-
-    fig, axes = plt.subplots(2, 4, figsize=figsize)
-
-    be_cols = ['sigma_noise', 'A_repulsion', 'eta_learning', 'eta_relax']
-    sc_cols = ['sigma_noise', 'A_repulsion', 'gamma', 'sigma_update']
-
-    be_sub = sub[sub['model'] == 'BE']
-    for ax, col in zip(axes[0], be_cols):
-        vals = be_sub[col].dropna()
-        if len(vals) > 0:
-            ax.hist(vals, bins=15, color=BE_COLOUR, alpha=0.7,
-                    edgecolor='black', linewidth=0.5)
-        ax.set_title(f'BE: {col}', fontsize=9)
-        ax.set_xlabel(col, fontsize=8)
-
-    sc_sub = sub[sub['model'] == 'SC']
-    for ax, col in zip(axes[1], sc_cols):
-        vals = sc_sub[col].dropna()
-        if len(vals) > 0:
-            ax.hist(vals, bins=15, color=SC_COLOUR, alpha=0.7,
-                    edgecolor='black', linewidth=0.5)
-        ax.set_title(f'SC: {col}', fontsize=9)
-        ax.set_xlabel(col, fontsize=8)
-
-    plt.suptitle(
-        f'{animal_id}: Parameter distributions across seeds', fontsize=12,
-    )
-    plt.tight_layout()
-
-    return fig
-
-
 # =============================================================================
 # VALIDATION: MODEL-ID CONFUSION + PARAMETER RECOVERY
 # =============================================================================
 # Draw-only, single-panel, ax-driven — for synthetic cohorts where ground truth
 # is known. Shared by the GS and SBI validation notebooks; both operate on the
-# comparison / recovery frames returned by utils.cv_utils.load_cv_results.
+# comparison / recovery frames returned by cv_utils.load_cv_results.
 
 def plot_confusion(comparison_df, ax: plt.Axes | None = None,
                    labels: Tuple[str, str] = ('BE', 'SC'), call_col: str = 'winner') -> plt.Axes:
@@ -396,40 +304,6 @@ def plot_confusion(comparison_df, ax: plt.Axes | None = None,
     acc = correct / total if total else np.nan
     ax.set_title(f'Model ID: {acc:.0%} ({correct}/{int(total)})'
                  + (f', {n_none} no call' if n_none else ''))
-    return ax
-
-
-def plot_recovery(recovery_df, param: str, ax: plt.Axes | None = None) -> plt.Axes:
-    """True vs recovered scatter for one parameter (true-model fit), identity line."""
-    if ax is None:
-        _, ax = plt.subplots(figsize=(4, 4))
-
-    sub = recovery_df[recovery_df['param'] == param]
-    if sub.empty:
-        ax.text(0.5, 0.5, f'{param}: no data', ha='center', va='center',
-                transform=ax.transAxes)
-        return ax
-
-    for model in ('BE', 'SC'):
-        m = sub['true_model'] == model
-        if m.any():
-            ax.scatter(sub.loc[m, 'true_value'], sub.loc[m, 'recovered_value'],
-                       c=COLOURS.get(model, 'grey'), s=30, alpha=0.8,
-                       edgecolors='none', label=f'true {model}')
-
-    t = sub['true_value'].to_numpy()
-    rec = sub['recovered_value'].to_numpy()
-    lo, hi = float(min(t.min(), rec.min())), float(max(t.max(), rec.max()))
-    pad = 0.05 * (hi - lo + 1e-9)
-    ax.plot([lo - pad, hi + pad], [lo - pad, hi + pad], '--',
-            color='grey', alpha=0.5, linewidth=1)
-
-    rr = np.corrcoef(t, rec)[0, 1] if len(t) > 1 else np.nan
-    ax.set_xlabel(f'true {param}', fontsize=9)
-    ax.set_ylabel(f'recovered {param}', fontsize=9)
-    ax.set_title(f'{param}  (r={rr:.2f})', fontsize=10)
-    ax.spines['top'].set_visible(False)
-    ax.spines['right'].set_visible(False)
     return ax
 
 

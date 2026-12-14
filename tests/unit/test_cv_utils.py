@@ -1,5 +1,5 @@
 """
-Tests for utils/cv_utils.py — the cross-method CV comparator and schema I/O.
+Tests for inference/cv_utils.py — the cross-method CV comparator and schema I/O.
 
 compare_models / save_cv_result / load_cv_results / compute_seed_errors are the
 load-bearing, method-agnostic core shared by grid-search and SBI, so they are

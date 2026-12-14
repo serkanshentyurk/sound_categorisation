@@ -119,7 +119,7 @@ def sbc_summary_table(results: Iterable[Dict]) -> pd.DataFrame:
             rows.append({**_keys(res), 'param': p, 'n_draws': res['n_draws'],
                          'n_used': int(len(res['ranks'])), 'n_skipped': res['n_skipped'],
                          'ks_p': res['ks_pvalues'][j],
-                         'acceptance_median': float(np.nanmedian(acc)) if acc.size else np.nan,
+                         'acceptance_median': float(np.nanmedian(acc)) if np.isfinite(acc).any() else np.nan,
                          'budget_hit_frac': float(hit.mean()) if hit.size else np.nan})
     return pd.DataFrame(rows)
 
