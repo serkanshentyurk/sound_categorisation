@@ -32,6 +32,7 @@ from sound_categorisation.inference.hard_predictions import (
 )
 from sound_categorisation.models import make_model
 from sound_categorisation.models.priors import sample_prior
+from sound_categorisation.plotting.hard_predictions import plot_readout, plot_trajectory
 
 SWITCH_KW = {'min_block_trials': 300, 'max_trials': 800}      # the synthetic blocks are shorter than real ones
 BE_LEARNS = dict(sigma_percep=0.15, A_repulsion=0.0, eta_learning=0.5, eta_relax=0.05)
@@ -226,9 +227,10 @@ def test_jobs_give_the_same_numbers(exp):
     assert set(one[0]['model']) == {'BE', 'SC'}
 
 
-def test_the_command_writes_its_tables(tmp_path, monkeypatch, exp):
+def test_the_command_writes_its_tables(tmp_path, monkeypatch, exp, draws):
     """sc-hard-predictions on the synthetic experiment: posteriors and the fitted-session table from a
-    model-identification run, an animal without fits left out, a wrong cohort refused with the valid ones."""
+    model-identification run, an animal without fits left out, a wrong cohort refused with the valid ones; the
+    tables it writes draw (plotting.hard_predictions)."""
     monkeypatch.setenv('SC_RESULTS_ROOT', str(tmp_path / 'results'))
     from sound_categorisation.cli import hard_predictions as cli
     from sound_categorisation.data.paths import latest_run, start_run
@@ -253,7 +255,10 @@ def test_the_command_writes_its_tables(tmp_path, monkeypatch, exp):
     scores = pd.read_csv(run / 'scores.csv')
     assert set(scores['animal']) == {'ST01'} and set(scores['model']) == {'BE', 'SC'}
     assert set(scores['readout']) == {'convergence_100_300'} and set(scores['laser_learning']) == {True}
-    assert set(pd.read_csv(run / 'trajectories.csv')['source']) == {'observed', 'BE', 'SC'}
+    trajectories = pd.read_csv(run / 'trajectories.csv')
+    assert set(trajectories['source']) == {'observed', 'BE', 'SC'}
     assert (run / 'meta.json').exists()
+    draws(plot_readout, scores, 'convergence_100_300')
+    draws(plot_trajectory, trajectories, 'ST01', int(trajectories['switch_idx'].iloc[0]))
     with pytest.raises(SystemExit, match='cohorts in config.yaml'):
         cli.main(['--fits', 'all-mice/fits', '--cohort', 'nope'])

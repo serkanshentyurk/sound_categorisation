@@ -234,7 +234,7 @@ def main(argv=None):
     except ValueError as e:
         p.error(str(e))
     write_sessions_table(run, args.distribution, sessions_table)
-    meta = build_metadata('run_sbi', vars(args), run_id=run.name)
+    meta = build_metadata('sbi_condition', vars(args), run_id=run.name)
     t0 = time.time()
     for rep, model in jobs:
         out_dir = model_id_dir(run, 'sbi', args.fit_target, args.distribution, rep)

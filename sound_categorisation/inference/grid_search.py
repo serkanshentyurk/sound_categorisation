@@ -12,7 +12,7 @@ Protocol (matching manuscript):
     2. Split by blocks into k folds
     3. For each fold:
         a. Compute empirical update matrix on training data
-        b. Grid search: for each (sigma_percep, A_repulsion, model_param1, model_param2):
+        b. Grid search: for each point of the grid (sigma_percep, A_repulsion and the model's two):
             - Simulate model on training stimuli (with burn-in)
             - Compute model UM on training data
             - MSE between model UM and empirical UM
@@ -34,8 +34,9 @@ Usage:
     print(f"Best params: {results['best_params']}")
 """
 
+import itertools
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Dict, List, Tuple
+from typing import TYPE_CHECKING, Any, Dict, Iterator, List, Tuple
 
 import numpy as np
 from behav_utils.data import pool_arrays
@@ -55,41 +56,45 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class ParameterGrid:
-    """Grid-search parameter ranges for one model."""
-    sigma_percep_values: np.ndarray
-    A_repulsion_values: np.ndarray
-    model_param1_values: np.ndarray   # BE: eta_learning, SC: gamma
-    model_param2_values: np.ndarray   # BE: eta_relax,    SC: sigma_update
-    model_param1_name: str
-    model_param2_name: str
+    """Grid-search values for one model: ``values`` maps each parameter, in theta order (``sigma_percep``,
+    ``A_repulsion``, then the model's own two: BE ``eta_learning``, ``eta_relax``; SC ``gamma``,
+    ``sigma_update``), to the values swept."""
+    values: Dict[str, np.ndarray]
+
+    @property
+    def names(self) -> Tuple[str, ...]:
+        return tuple(self.values)
+
+    @property
+    def shape(self) -> Tuple[int, ...]:
+        return tuple(len(v) for v in self.values.values())
 
     @property
     def n_combinations(self) -> int:
-        return (len(self.sigma_percep_values) *
-                len(self.A_repulsion_values) *
-                len(self.model_param1_values) *
-                len(self.model_param2_values))
+        return int(np.prod(self.shape))
+
+    def points(self) -> Iterator[Tuple[Tuple[int, ...], Dict[str, float]]]:
+        """Every point as ``(index, {parameter: value})``, the last parameter varying fastest."""
+        axes = list(self.values.values())
+        for index in itertools.product(*(range(len(a)) for a in axes)):
+            yield index, {name: float(a[i]) for name, a, i in zip(self.values, axes, index)}
 
 
 # The manuscript's grids: the ranges every grid search before mid-November 2026 swept. They are
 # not the SBI prior of that time (sigma_percep stops at 0.30, SC's gamma runs from 0.1).
 MANUSCRIPT_GRID = {
-    'BE': ParameterGrid(
-        sigma_percep_values=np.linspace(0.05, 0.30, 10),
-        A_repulsion_values=np.linspace(0.0, 0.5, 4),
-        model_param1_values=np.linspace(0.1, 0.9, 20),   # eta_learning
-        model_param2_values=np.linspace(0.05, 0.4, 10),   # eta_relax
-        model_param1_name='eta_learning',
-        model_param2_name='eta_relax',
-    ),
-    'SC': ParameterGrid(
-        sigma_percep_values=np.linspace(0.05, 0.30, 10),
-        A_repulsion_values=np.linspace(0.0, 0.5, 4),
-        model_param1_values=np.linspace(0.1, 1.0, 20),   # gamma
-        model_param2_values=np.linspace(0.1, 1.0, 10),   # sigma_update
-        model_param1_name='gamma',
-        model_param2_name='sigma_update',
-    ),
+    'BE': ParameterGrid({
+        'sigma_percep': np.linspace(0.05, 0.30, 10),
+        'A_repulsion': np.linspace(0.0, 0.5, 4),
+        'eta_learning': np.linspace(0.1, 0.9, 20),
+        'eta_relax': np.linspace(0.05, 0.4, 10),
+    }),
+    'SC': ParameterGrid({
+        'sigma_percep': np.linspace(0.05, 0.30, 10),
+        'A_repulsion': np.linspace(0.0, 0.5, 4),
+        'gamma': np.linspace(0.1, 1.0, 20),
+        'sigma_update': np.linspace(0.1, 1.0, 10),
+    }),
 }
 
 
@@ -100,12 +105,8 @@ def grid_from_prior(model: str, variant: str | None = None, n_points=(10, 4, 20,
     from sound_categorisation.models.priors import log_uniform_params, prior_bounds
     bounds = prior_bounds(model, variant)
     logs = log_uniform_params(model, variant)
-    names = list(bounds)
-    values = [(np.geomspace if name in logs else np.linspace)(*bounds[name], n)
-              for name, n in zip(names, n_points)]
-    return ParameterGrid(sigma_percep_values=values[0], A_repulsion_values=values[1],
-                         model_param1_values=values[2], model_param2_values=values[3],
-                         model_param1_name=names[2], model_param2_name=names[3])
+    return ParameterGrid({name: (np.geomspace if name in logs else np.linspace)(*bounds[name], n)
+                          for name, n in zip(bounds, n_points, strict=True)})
 
 
 # The grids in use: the prior in use (settings.SBI_PRIOR), at the manuscript grids' resolution
@@ -123,22 +124,18 @@ COARSE_GRID = {m: grid_from_prior(m.lower(), SBI_PRIOR, n_points=(4, 3, 8, 4)) f
 # = 9 points (vs COARSE 384, DEFAULT 8000), so a single unit finishes in seconds.
 # NOT for real fits -- the winner is meaningless at this resolution.
 FAST_GRID = {
-    'BE': ParameterGrid(
-        sigma_percep_values=np.linspace(0.10, 0.25, 3),
-        A_repulsion_values=np.array([0.2]),               # pinned
-        model_param1_values=np.linspace(0.3, 0.7, 3),     # eta_learning
-        model_param2_values=np.array([0.2]),              # pinned (eta_relax)
-        model_param1_name='eta_learning',
-        model_param2_name='eta_relax',
-    ),
-    'SC': ParameterGrid(
-        sigma_percep_values=np.linspace(0.10, 0.25, 3),
-        A_repulsion_values=np.array([0.2]),               # pinned
-        model_param1_values=np.linspace(0.3, 0.7, 3),     # gamma
-        model_param2_values=np.array([0.5]),              # pinned (sigma_update)
-        model_param1_name='gamma',
-        model_param2_name='sigma_update',
-    ),
+    'BE': ParameterGrid({
+        'sigma_percep': np.linspace(0.10, 0.25, 3),
+        'A_repulsion': np.array([0.2]),                   # pinned
+        'eta_learning': np.linspace(0.3, 0.7, 3),
+        'eta_relax': np.array([0.2]),                     # pinned
+    }),
+    'SC': ParameterGrid({
+        'sigma_percep': np.linspace(0.10, 0.25, 3),
+        'A_repulsion': np.array([0.2]),                   # pinned
+        'gamma': np.linspace(0.3, 0.7, 3),
+        'sigma_update': np.array([0.5]),                  # pinned
+    }),
 }
 
 
@@ -162,12 +159,7 @@ def simulate_model_matrices(
     categories: np.ndarray,
     no_response: np.ndarray,
     not_blockstart: np.ndarray,
-    sigma_percep: float,
-    A_repulsion: float,
-    param1: float,
-    param2: float,
-    param1_name: str,
-    param2_name: str,
+    params: Dict[str, float],
     seed: int,
     burn_in: int = 1000,
     n_bins: int = 8,
@@ -176,7 +168,8 @@ def simulate_model_matrices(
     """
     Simulate model and compute both update matrix and conditional psychometric matrix.
 
-    ``task`` scores the simulated choices (default: the project's TwoAFC).
+    ``params`` names every parameter of the model (``ParameterGrid.names``). ``task`` scores the simulated
+    choices (default: the project's TwoAFC).
 
     Returns:
         (update_matrix, conditional_matrix): each (n_bins, n_bins)
@@ -186,11 +179,7 @@ def simulate_model_matrices(
     if model_type.upper() == 'BE':
         from sound_categorisation.models.be_core import BEModel, BEParams
 
-        params = BEParams(
-            sigma_percep=sigma_percep,
-            A_repulsion=A_repulsion,
-            **{param1_name: param1, param2_name: param2},
-        )
+        params = BEParams(**params)
         state = BEModel.create_initial_state(
             burn_in=burn_in, params=params, seed=seed,
         )
@@ -204,11 +193,7 @@ def simulate_model_matrices(
     elif model_type.upper() == 'SC':
         from sound_categorisation.models.sc_core import SCModel, SCParams
 
-        params = SCParams(
-            sigma_percep=sigma_percep,
-            A_repulsion=A_repulsion,
-            **{param1_name: param1, param2_name: param2},
-        )
+        params = SCParams(**params)
         state = SCModel.create_initial_state(
             burn_in=burn_in, params=params, seed=seed,
         )
@@ -245,12 +230,7 @@ def _evaluate_single_point(
     no_response: np.ndarray,
     not_blockstart: np.ndarray,
     target_matrix: np.ndarray,
-    sigma_percep: float,
-    A_repulsion: float,
-    param1: float,
-    param2: float,
-    param1_name: str,
-    param2_name: str,
+    params: Dict[str, float],
     seed: int,
     burn_in: int,
     n_bins: int,
@@ -265,8 +245,7 @@ def _evaluate_single_point(
     try:
         um, cm = simulate_model_matrices(
             model_type, stimuli, categories, no_response, not_blockstart,
-            sigma_percep, A_repulsion, param1, param2,
-            param1_name, param2_name, seed, burn_in, n_bins, task=task,
+            params, seed, burn_in, n_bins, task=task,
         )
         if fit_target == 'update_matrix':
             model_matrix = um
@@ -311,52 +290,25 @@ def _grid_sweep(
         {
             'best_params': dict of named parameters,
             'best_error': float,
-            'errors': 4D array (sigma × A × param1 × param2),
+            'errors': array of ``grid.shape`` (one axis per parameter, in ``grid.names`` order),
             'fit_target': str,
         }
     """
-    sp_vals = grid.sigma_percep_values
-    ar_vals = grid.A_repulsion_values
-    p1_vals = grid.model_param1_values
-    p2_vals = grid.model_param2_values
-
-    # Build flat list of all grid points
-    jobs = []
-    for i, sp in enumerate(sp_vals):
-        for j, ar in enumerate(ar_vals):
-            for k, p1 in enumerate(p1_vals):
-                for m, p2 in enumerate(p2_vals):
-                    jobs.append((i, j, k, m, sp, ar, p1, p2))
-
-    # Evaluate in parallel
+    points = list(grid.points())
     results = Parallel(n_jobs=n_jobs)(
         delayed(_evaluate_single_point)(
             model_type, stimuli, categories, no_response, not_blockstart,
-            target_matrix, sp, ar, p1, p2,
-            grid.model_param1_name, grid.model_param2_name,
-            seed, burn_in, n_bins, fit_target, task=task,
+            target_matrix, params, seed, burn_in, n_bins, fit_target, task=task,
         )
-        for _, _, _, _, sp, ar, p1, p2 in jobs
+        for _, params in points
     )
+    errors = np.full(grid.shape, np.nan)
+    for (index, _), error in zip(points, results, strict=True):
+        errors[index] = error
 
-    # Reshape into 4D tensor
-    errors = np.full(
-        (len(sp_vals), len(ar_vals), len(p1_vals), len(p2_vals)),
-        np.nan,
-    )
-    for idx, (i, j, k, m, _sp, _ar, _p1, _p2) in enumerate(jobs):
-        errors[i, j, k, m] = results[idx]
-
-    # Find best
     best_idx = np.unravel_index(np.nanargmin(errors), errors.shape)
     best_error = errors[best_idx]
-
-    best_params = {
-        'sigma_percep': float(sp_vals[best_idx[0]]),
-        'A_repulsion': float(ar_vals[best_idx[1]]),
-        grid.model_param1_name: float(p1_vals[best_idx[2]]),
-        grid.model_param2_name: float(p2_vals[best_idx[3]]),
-    }
+    best_params = {name: float(values[i]) for (name, values), i in zip(grid.values.items(), best_idx, strict=True)}
 
     return {
         'best_params': best_params,
@@ -513,10 +465,7 @@ def compute_grid_search_cv(
             model_type,
             stim[test_mask], cat[test_mask],
             no_resp[test_mask], nbs[test_mask],
-            best['sigma_percep'], best['A_repulsion'],
-            best[grid.model_param1_name], best[grid.model_param2_name],
-            grid.model_param1_name, grid.model_param2_name,
-            seed, burn_in, n_bins, task=task,
+            best, seed, burn_in, n_bins, task=task,
         )
 
         if fit_target == 'update_matrix':

@@ -59,9 +59,9 @@ each draw predicted from folds it was not in); 0.5 is chance. ``recognised_passi
 over the draws that pass the session accuracy rule, where the animals are.
 
 Time: one draw takes about 0.7 s (BE) to 1.4 s (SC); the default 2,000 draws per model take about
-70 minutes on one core per prior, and about 10 on eight (``--n-jobs``, all cores by default);
+70 minutes on one core per prior, and about 10 on eight (``--jobs``, all cores by default);
 ``--prior all`` takes twice that. The passing set of BE is small under the manuscript prior
-(about 3 % of draws): raise ``--n-draws`` for a firmer one.
+(about 3 % of draws): raise ``--draws`` for a firmer one.
 """
 
 from __future__ import annotations
@@ -142,8 +142,9 @@ def main(argv=None):
     p.add_argument('--prior', default=SBI_PRIOR, choices=(*PRIOR_VARIANTS, 'all'),
                    help="prior variant (models/priors.py); 'all' = both, then compared. Default: the "
                         f"prior in use ('{SBI_PRIOR}')")
-    p.add_argument('--n-draws', type=int, default=None, help=f'prior draws per model (default {N_DRAWS})')
-    p.add_argument('--n-jobs', type=int, default=-1,
+    p.add_argument('--draws', '--n-draws', dest='n_draws', type=int, default=None,
+                   help=f'prior draws per model (default {N_DRAWS})')
+    p.add_argument('--jobs', '--n-jobs', dest='n_jobs', type=int, default=-1,
                    help='joblib workers for the simulations (default all cores)')
     p.add_argument('--seed', type=int, default=None, help='default VALIDATION_SEED + 2,000,000')
     p.add_argument('--config', default=None, help='config.yaml path (real cohorts)')

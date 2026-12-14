@@ -38,9 +38,6 @@ from pathlib import Path
 from typing import Dict, List
 
 import matplotlib
-
-matplotlib.use('Agg')
-
 from behav_utils.config import load_cohorts
 from behav_utils.data import ExperimentData
 
@@ -51,7 +48,7 @@ from sound_categorisation.data.cohort import (
     site_label,
     split_site,
 )
-from sound_categorisation.data.paths import REPO_ROOT, git_state, resolve_run, start_run
+from sound_categorisation.data.paths import REPO_ROOT, provenance, resolve_run, start_run
 from sound_categorisation.reports.compute import Settings, compute_animal, compute_group
 from sound_categorisation.reports.pdf import animal_pdf, group_pdf
 from sound_categorisation.reports.tables import group_tables, readout_arrays, to_tables, write_result
@@ -76,8 +73,7 @@ def _condition_dir(run: Path, distribution: str, design: str, site: str | None, 
 
 
 def _meta(a, **extra) -> dict:
-    g = git_state()
-    return {'run_id': a.run_id, 'argv': list(sys.argv), 'git_sha': g['sha'], 'git_dirty': g['dirty'],
+    return {**provenance(a.run_id),
             'snapshot': str(a.snapshot) if a.snapshot else None, 'config': str(a.config) if a.config else None,
             'cohort': a.cohort, 'fast': a.fast, **extra}
 
@@ -330,6 +326,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None):
+    matplotlib.use('Agg')       # the pages go to files; set here, not on import, so a notebook keeps its backend
     a = build_parser().parse_args(argv)
     a.fn(a)
 

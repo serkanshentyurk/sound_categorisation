@@ -21,6 +21,7 @@ from sound_categorisation.inference.blocked_update import (
 )
 from sound_categorisation.inference.cv_utils import save_cv_result
 from sound_categorisation.models.priors import sample_prior
+from sound_categorisation.plotting.blocked_update import plot_blocked_update
 
 BE_LEARNS = dict(sigma_percep=0.15, A_repulsion=0.0, eta_learning=0.5, eta_relax=0.05)
 SC_NEVER_LEARNS = dict(sigma_percep=0.15, A_repulsion=0.0, gamma=1.0, sigma_update=0.2)
@@ -132,9 +133,9 @@ def test_jobs_give_the_same_numbers():
     assert set(one['animal']) == {'T1', 'T2'}
 
 
-def test_the_command_writes_its_tables(tmp_path, monkeypatch):
+def test_the_command_writes_its_tables(tmp_path, monkeypatch, draws):
     """sc-blocked-update on the synthetic experiment: fits from a model-identification run, observations from an
-    opto run, an animal without fits left out."""
+    opto run, an animal without fits left out; the summary draws (plotting.blocked_update)."""
     monkeypatch.setenv('SC_RESULTS_ROOT', str(tmp_path / 'results'))
     from sound_categorisation.cli import blocked_update as cli
     from sound_categorisation.data.paths import latest_run, start_run
@@ -163,3 +164,4 @@ def test_the_command_writes_its_tables(tmp_path, monkeypatch):
     assert summary.loc[summary['animal'] == 'ST00', 'observed'].notna().all()
     assert set(pd.read_csv(run / 'sessions.csv')['animal']) == {'ST00', 'ST01'}
     assert (run / 'meta.json').exists()
+    draws(plot_blocked_update, summary, STATS[0])

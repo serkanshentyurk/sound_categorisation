@@ -59,6 +59,39 @@
   read stay. `SETUP.md` §1 points to the lock files.
 - `raw_mirror` closes the ssh pipes of a copy (each copy left two file handles open), and `sbc_summary_table` no
   longer warns when a network's acceptance rates are all missing.
+- **Names, options and metadata from the code review (step 7).** No number changes: the grid search gives the
+  same errors and best fits as before (checked on a 120-point grid that varies every parameter, BE and SC, both
+  splits).
+  - `ParameterGrid` maps each parameter's name to its values, in theta order
+    (`ParameterGrid({'sigma_percep': ..., 'A_repulsion': ..., 'eta_learning': ..., 'eta_relax': ...})`), in place
+    of the `sigma_percep_values`, `A_repulsion_values`, `model_param1_values`/`_name` and `model_param2_values`/`_name`
+    fields; `names`, `shape`, `n_combinations` and `points()` read it. `simulate_model_matrices` takes
+    `params={name: value}` instead of four values and two names. A grid built by hand needs the new form.
+  - One name for each option across the commands: `--jobs` and `--draws` (`sc-grid-search`, `sc-sbi-check`,
+    `sc-sbi-range`, `sc-sbi-sbc`), as `sc-hard-predictions` and `sc-blocked-update` already had them; and
+    `sc-validation-tables --earlier` / `--earlier-validation`, which say what they compare rather than a month. The
+    old names (`--n-jobs`, `--n-draws`, `--october`, `--october-validation`) still work. `sc-validation-tables`
+    labels the earlier run `earlier` in what it writes (`earlier_rule1` in `real_calls.csv`, run `earlier` in
+    `real_votes.csv` and `call_summary_compare.csv`; was `october`); tables already written keep `october`.
+  - One metadata helper: `paths.provenance()` (run id, command line, time, host, Python, library versions, git
+    state) starts every `meta.json`; `build_metadata` adds the command and its arguments and the
+    model-identification settings, the reports (`write_result`, the light-artefact report) their own settings. The
+    reports' `meta.json` therefore has `timestamp_utc` (was `written_utc`) and the full `versions` (numpy, scipy,
+    pandas, torch, sbi and joblib too; the git state is in `git_sha` and `git_dirty`, no longer inside `versions`).
+    The grid search and the SBI conditioning record their command as `grid_search` and `sbi_condition` (were
+    `run_gs.py` and `run_sbi`, scripts that are gone).
+  - The commands that draw to files (`sc-reports`, `sc-feature-selection`, `sc-make-synthetic-run`) choose the Agg
+    backend in their `main()`. `reports/cli.py`, `reports/light_artefact.py` and `cli/feature_selection.py` chose it
+    when imported, and `run_switches` when called, which switched a notebook that imported them to Agg. The tests
+    set Agg themselves (`tests/conftest.py`).
+  - `hard_predictions.measure` calls its tables `tables` (was `T`).
+  - Every draw-only plotter is now drawn by a test, from the tables its command writes where there is one:
+    `plot_readout`, `plot_trajectory`, `plot_blocked_update`, `plot_towards_choice`, `plot_after_error_matrix`,
+    the feature-selection figures, and `plotting.cv`'s model-identification figures (`plot_cv_comparison`,
+    `plot_winner_summary`, `plot_confusion`, `plot_update_matrix`). The parked `plot_stat_contributions` and
+    `plot_stat_sensitivity` are not. The check found that `plot_readout` and `plot_trajectory` filled empty text
+    columns read from a CSV with `fillna('')` on a float column, which pandas 3 warns will raise; they, and
+    `normalise_site`, which did the same, now map missing values to ''.
 
 ## 0.8.0 — 2026-12 (the thesis analyses)
 

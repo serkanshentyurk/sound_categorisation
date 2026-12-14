@@ -1,5 +1,5 @@
-"""cli.validation_tables.write_tables on fabricated runs: the October tables (real_votes.csv with --real and
---october, call_summary_compare.csv with --october-validation) next to the existing ones."""
+"""cli.validation_tables.write_tables on fabricated runs: the tables of an earlier run (real_votes.csv with --real
+and --earlier, call_summary_compare.csv with --earlier-validation) next to the existing ones."""
 
 import pandas as pd
 from sound_categorisation.cli.validation_tables import write_tables
@@ -40,15 +40,15 @@ def _runs(root):
     return runs
 
 
-def test_october_tables(tmp_path):
+def test_earlier_run_tables(tmp_path):
     runs = _runs(tmp_path)
-    out = write_tables(runs['val'], DIST, real=runs['real'], october=runs['real_oct'],
-                       october_validation=runs['val_oct'])
+    out = write_tables(runs['val'], DIST, real=runs['real'], earlier=runs['real_oct'],
+                       earlier_validation=runs['val_oct'])
     comp = pd.read_csv(out / 'call_summary_compare.csv')
-    assert comp.columns[0] == 'run' and set(comp['run']) == {'current', 'october'}
-    assert 'SBI-moments-UM' in set(comp.loc[comp['run'] == 'october', 'voter'])
+    assert comp.columns[0] == 'run' and set(comp['run']) == {'current', 'earlier'}
+    assert 'SBI-moments-UM' in set(comp.loc[comp['run'] == 'earlier', 'voter'])
     assert 'SBI-moments-UM' not in set(comp.loc[comp['run'] == 'current', 'voter'])
-    oct_sc = comp[(comp['run'] == 'october') & (comp['rule'] == 1) & (comp['voter'] == 'Consensus')
+    oct_sc = comp[(comp['run'] == 'earlier') & (comp['rule'] == 1) & (comp['voter'] == 'Consensus')
                   & (comp['true_model'] == 'SC')].iloc[0]
     assert (oct_sc['wrong'], oct_sc['n']) == (1, 1)                    # scored with today's two voters
     current = comp[comp['run'] == 'current'].drop(columns='run').reset_index(drop=True)
@@ -57,17 +57,26 @@ def test_october_tables(tmp_path):
     votes = pd.read_csv(out / 'real_votes.csv')
     methods = votes.groupby('run')['method'].apply(set).to_dict()
     assert methods == {'current': {'GS-UM', 'SBI-pooled-UM', 'SBI-single-UM'},
-                       'october': {'GS-UM', 'SBI-pooled-UM', 'SBI-moments-UM'}}
+                       'earlier': {'GS-UM', 'SBI-pooled-UM', 'SBI-moments-UM'}}
     listed = votes.loc[~votes['voting'], ['run', 'method']].apply(tuple, axis=1).tolist()
-    assert sorted(listed) == [('current', 'SBI-single-UM'), ('october', 'SBI-moments-UM')]
-    assert (votes.loc[votes['run'] == 'october', 'call'] == 'SC').all()
+    assert sorted(listed) == [('current', 'SBI-single-UM'), ('earlier', 'SBI-moments-UM')]
+    assert (votes.loc[votes['run'] == 'earlier', 'call'] == 'SC').all()
     calls = pd.read_csv(out / 'real_calls.csv').set_index('id')
-    assert calls.loc['R1', 'october_rule1'] == 'SC' and calls.loc['R1', 'current_rule1'] == 'BE'
+    assert calls.loc['R1', 'earlier_rule1'] == 'SC' and calls.loc['R1', 'current_rule1'] == 'BE'
 
 
-def test_without_the_october_options_nothing_new_is_written(tmp_path):
+def test_without_the_earlier_options_nothing_new_is_written(tmp_path):
     runs = _runs(tmp_path)
     out = write_tables(runs['val'], DIST, real=runs['real'])
     assert not (out / 'call_summary_compare.csv').exists()
     votes = pd.read_csv(out / 'real_votes.csv')
     assert set(votes['run']) == {'current'}
+
+
+def test_the_old_option_names_still_work(tmp_path, monkeypatch):
+    import sound_categorisation.cli.validation_tables as vt
+    seen = {}
+    monkeypatch.setattr(vt, 'resolve_run', lambda report, cohort, run_id: tmp_path / cohort / run_id)
+    monkeypatch.setattr(vt, 'write_tables', lambda run, distribution, **kw: seen.update(kw) or tmp_path)
+    vt.main(['--cohort', 'val', '--run-id', 'r', '--october', 'a/1', '--october-validation', 'b/2'])
+    assert seen['earlier'] == tmp_path / 'a' / '1' and seen['earlier_validation'] == tmp_path / 'b' / '2'

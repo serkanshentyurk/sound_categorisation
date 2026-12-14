@@ -16,5 +16,5 @@ source slurm/env.sh
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
 
 echo "=== sbi_check on $(hostname) $(date) ==="
-sc-sbi-check --n-jobs "${SLURM_CPUS_PER_TASK}" "$@"
+sc-sbi-check --jobs "${SLURM_CPUS_PER_TASK}" "$@"
 echo "=== done $(date) ==="

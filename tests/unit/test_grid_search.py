@@ -35,27 +35,25 @@ class TestGridFollowsThePrior:
         for model in ('BE', 'SC'):
             grid, bounds = DEFAULT_GRID[model], prior_bounds(model.lower())
             names = list(bounds)
-            assert (grid.model_param1_name, grid.model_param2_name) == (names[2], names[3])
-            axes = [grid.sigma_percep_values, grid.A_repulsion_values, grid.model_param1_values,
-                    grid.model_param2_values]
-            assert [len(a) for a in axes] == [10, 4, 20, 10] and grid.n_combinations == 8000
-            for name, values in zip(names, axes):
+            assert grid.names == tuple(names)                     # theta order
+            assert grid.shape == (10, 4, 20, 10) and grid.n_combinations == 8000
+            for name, values in grid.values.items():
                 np.testing.assert_allclose([values[0], values[-1]], bounds[name])
                 steps = np.diff(np.log(values)) if name in log_uniform_params(model.lower()) else np.diff(values)
                 np.testing.assert_allclose(steps, steps[0])       # even, in the logarithm where the prior is
 
     def test_be_rates_are_log_spaced_under_learning(self):
         from sound_categorisation.inference.grid_search import GRIDS
-        eta = GRIDS['learning']['BE'].model_param1_values
+        eta = GRIDS['learning']['BE'].values['eta_learning']
         assert eta[0] == 0.005 and np.sum(eta < 0.05) >= 8        # the slow end is searched
 
     def test_manuscript_grid_is_kept_as_it_was(self):
         from sound_categorisation.inference.grid_search import GRIDS
         be, sc = GRIDS['manuscript']['BE'], GRIDS['manuscript']['SC']
-        np.testing.assert_allclose(be.model_param1_values, np.linspace(0.1, 0.9, 20))
-        np.testing.assert_allclose(be.model_param2_values, np.linspace(0.05, 0.4, 10))
-        np.testing.assert_allclose(sc.model_param1_values, np.linspace(0.1, 1.0, 20))
-        np.testing.assert_allclose(be.sigma_percep_values, np.linspace(0.05, 0.30, 10))
+        np.testing.assert_allclose(be.values['eta_learning'], np.linspace(0.1, 0.9, 20))
+        np.testing.assert_allclose(be.values['eta_relax'], np.linspace(0.05, 0.4, 10))
+        np.testing.assert_allclose(sc.values['gamma'], np.linspace(0.1, 1.0, 20))
+        np.testing.assert_allclose(be.values['sigma_percep'], np.linspace(0.05, 0.30, 10))
 
 
 class TestSimulateModelMatrices:
@@ -73,9 +71,7 @@ class TestSimulateModelMatrices:
         not_blockstart = np.ones(500, dtype=bool)
         um, cm = simulate_model_matrices(
             'be', stimuli, categories, no_response, not_blockstart,
-            sigma_percep=0.1, A_repulsion=0.1,
-            param1=0.3, param2=0.1,
-            param1_name='eta_learning', param2_name='eta_relax',
+            {'sigma_percep': 0.1, 'A_repulsion': 0.1, 'eta_learning': 0.3, 'eta_relax': 0.1},
             seed=0, burn_in=50, n_bins=8,
         )
         assert um.shape == (8, 8) and cm.shape == (8, 8)

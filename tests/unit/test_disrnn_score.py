@@ -13,6 +13,7 @@ from sound_categorisation.disrnn.data import cohort_folds
 from sound_categorisation.inference.noise_floor import animal_noise_floor
 from sound_categorisation.inference.selection import empirical_target, fold_sessions
 from sound_categorisation.models.simulate import simulate_choices
+from sound_categorisation.plotting.disrnn import plot_after_error_matrix, plot_towards_choice
 from sound_categorisation.settings import GS_N_BINS, SBI_BURN_IN
 
 
@@ -235,7 +236,7 @@ def test_after_errors_tables(records):
     np.testing.assert_allclose(score.matrix(matrices, record.animal_id, score.MOUSE), mouse['matrix'], equal_nan=True)
 
 
-def test_reading_the_after_errors_tables():
+def test_reading_the_after_errors_tables(draws):
     towards = pd.DataFrame(
         [{'animal': a, 'fold': f, 'model': m, 'after': 'error', 'towards_choice': v + 0.01 * f, 'n_after_a': 50,
           'n_after_b': 50, 'n_draws': 1}
@@ -265,6 +266,8 @@ def test_reading_the_after_errors_tables():
     np.testing.assert_array_equal(pairs, [180.0, 60.0])                     # 3 mice x 2 folds
     with pytest.raises(KeyError, match='after errors'):
         score.cohort_matrix(table, 'gru all')
+    draws(plot_towards_choice, wide)                                        # both tables draw
+    draws(plot_after_error_matrix, average, pairs, title='mice, after errors')
 
 
 def test_fit_readouts_reads_the_saved_fits(records, tmp_path):

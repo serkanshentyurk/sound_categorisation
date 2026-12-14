@@ -9,12 +9,15 @@ Layout:
     tests/disrnn/ needs the [disrnn] extra (JAX);      pytest tests/disrnn -q   (marker: disrnn)
                   skipped without
 
-Nothing here reads or writes a results root: everything goes to pytest's tmp_path.
+Nothing here reads or writes a results root: everything goes to pytest's tmp_path. Figures are drawn off-screen
+(Agg) and closed.
 """
 
 from datetime import date, timedelta
 from pathlib import Path
 
+import matplotlib
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
@@ -25,9 +28,28 @@ from behav_utils.data import register_presets_from_config
 register_presets_from_config(yaml.safe_load((Path(__file__).parent.parent / 'config.yaml').read_text()))
 
 
+def pytest_configure(config):
+    # off-screen on any machine: the commands set Agg in their own main(), not on import, so the tests set it here
+    matplotlib.use('Agg')
+
+
 def pytest_addoption(parser):
     parser.addoption('--regen-reference', action='store_true', default=False,
                      help='rewrite tests/e2e/reference/e2e_contrasts.csv from the current code (deliberate)')
+
+
+@pytest.fixture
+def draws():
+    """A smoke check for a draw-only plotter: ``draws(plot_x, result, ...)`` draws it on a new axes, checks that it
+    returns that axes, renders the figure (some errors show only then) and closes it."""
+    def draw(plot, *args, **kwargs):
+        fig, ax = plt.subplots()
+        try:
+            assert plot(*args, ax=ax, **kwargs) is ax
+            fig.canvas.draw()
+        finally:
+            plt.close(fig)
+    return draw
 
 
 @pytest.fixture

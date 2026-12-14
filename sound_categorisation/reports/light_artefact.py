@@ -22,15 +22,15 @@ where that is separated.
 from __future__ import annotations
 
 import json
-import sys
 from pathlib import Path
 from typing import Dict, Sequence
 
-import matplotlib
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from behav_utils.analysis import collect_rows, compare_groups
 from behav_utils.plotting import plot_psychometric_curve
+from matplotlib.backends.backend_pdf import PdfPages
 
 from sound_categorisation.behaviour.light_artefact import (
     KEY,
@@ -40,11 +40,7 @@ from sound_categorisation.behaviour.light_artefact import (
     compute_light_artefact,
 )
 from sound_categorisation.data.cohort import gather_genotypes
-from sound_categorisation.data.paths import git_state
-
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.backends.backend_pdf import PdfPages  # noqa: E402
+from sound_categorisation.data.paths import provenance
 
 COLUMNS = ['cohort', 'animal', 'genotype', 'distribution', 'kind', 'contrast', 'unit', 'stat', 'diff', 'ci_lo', 'ci_hi',
            'boot_p', 'perm_p', 'n_on', 'n_off', 'n_sessions']
@@ -149,7 +145,7 @@ def run_light_artefact(experiment, animals: Sequence[str], run: Path, cohort: st
     (out / 'group').mkdir(exist_ok=True)
     by_animal, _ = gather_genotypes(experiment)
     n_boot, n_perm = (50, 50) if fast else (1000, 1000)
-    g = git_state()
+    base = provenance(run.name)
     rows = []
     for aid in animals:
         if aid not in experiment.animals:
@@ -165,8 +161,7 @@ def run_light_artefact(experiment, animals: Sequence[str], run: Path, cohort: st
         d.mkdir(exist_ok=True)
         for name, t in tables.items():
             t.to_csv(d / f'{name}.csv', index=False)
-        (d / 'meta.json').write_text(json.dumps({'run_id': run.name, 'argv': list(sys.argv), 'git_sha': g['sha'],
-                                                 'git_dirty': g['dirty'], 'cohort': cohort, 'animal': aid,
+        (d / 'meta.json').write_text(json.dumps({**base, 'cohort': cohort, 'animal': aid,
                                                  'distribution': distribution, 'fast': fast, 'n_boot': n_boot,
                                                  'n_perm': n_perm, 'sets': list(r.contrasts), **(meta or {})},
                                                 indent=2, default=str))

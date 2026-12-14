@@ -12,7 +12,8 @@ On a laptop: data_root() is <repo>/../../data and results_root() is <repo>/resul
 SC_DATA_ROOT / SC_RESULTS_ROOT). ``sc-fetch`` copies cluster folders to the same places on the laptop.
 
 Results are ``<report>/<cohort>/<run_id>/`` (see the RESULTS section). Every producer calls ``start_run``
-and stamps ``build_metadata(...)`` next to what it writes; every consumer finds a run with ``resolve_run``.
+and stamps ``build_metadata(...)`` next to what it writes (the reports stamp ``provenance(...)`` and their own
+settings); every consumer finds a run with ``resolve_run``.
 Constants are in ``sound_categorisation.settings``.
 """
 
@@ -377,21 +378,33 @@ def record_split(run: Path, split: str) -> None:
 # METADATA HELPERS
 # =============================================================================
 
-def build_metadata(script_name: str, args: dict, run_id: str | None = None) -> dict:
-    """Metadata dict to save alongside every result file: command, args, run id, time, host,
-    settings, package versions, git state."""
+def provenance(run_id: str | None = None) -> dict:
+    """Where a result comes from: run id, command line, time, host, Python, library versions and git state. Every
+    ``meta.json`` starts with these: ``build_metadata`` adds the command's arguments and the model-identification
+    settings, the reports their own settings."""
     import sys
 
     g = git_state()
     return {
-        'script': script_name,
-        'argv': list(sys.argv),
-        'args': dict(args),  # shallow copy; caller passes a serialisable dict
         'run_id': run_id,
+        'argv': list(sys.argv),
         'timestamp_utc': datetime.now(UTC).isoformat(),
         'hostname': socket.gethostname(),
         'platform': platform.platform(),
         'python_version': sys.version.split()[0],
+        'versions': library_versions(),
+        'git_sha': g['sha'],
+        'git_dirty': g['dirty'],
+    }
+
+
+def build_metadata(script_name: str, args: dict, run_id: str | None = None) -> dict:
+    """Metadata dict to save alongside every result file of an sc-* command: the command and its arguments,
+    ``provenance`` and the model-identification settings."""
+    return {
+        'script': script_name,
+        'args': dict(args),  # shallow copy; caller passes a serialisable dict
+        **provenance(run_id),
         'settings': {
             'GS_N_FOLDS': GS_N_FOLDS,
             'GS_N_SEEDS': GS_N_SEEDS,
@@ -408,9 +421,6 @@ def build_metadata(script_name: str, args: dict, run_id: str | None = None) -> d
             'STAGE': STAGE,
             'BASE_SEED': BASE_SEED,
         },
-        'versions': library_versions(),
-        'git_sha': g['sha'],
-        'git_dirty': g['dirty'],
     }
 
 

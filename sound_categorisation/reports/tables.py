@@ -23,7 +23,6 @@ today is readable by any code tomorrow.
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Dict, Tuple
 
@@ -32,6 +31,7 @@ import pandas as pd
 
 from sound_categorisation.behaviour.contrasts import equivalence_verdict
 from sound_categorisation.data.cohort import site_label
+from sound_categorisation.data.paths import provenance
 from sound_categorisation.reports.compute import AnimalResult, GroupResult
 
 __all__ = ['to_tables', 'group_tables', 'readout_arrays', 'write_result', 'read_result', 'CONTRAST_COLUMNS',
@@ -174,18 +174,10 @@ def readout_arrays(r: AnimalResult) -> Dict[str, np.ndarray]:
     return out
 
 
-def _versions() -> dict:
-    import behav_utils
-
-    import sound_categorisation
-    v = {'behav_utils': behav_utils.__version__, 'sound_categorisation': sound_categorisation.__version__}
-    try:
-        import subprocess
-        v['git_sha'] = subprocess.check_output(['git', 'rev-parse', 'HEAD'], stderr=subprocess.DEVNULL,
-                                              text=True).strip()
-    except Exception:
-        v['git_sha'] = None
-    return v
+def _text(values: pd.Series) -> pd.Series:
+    """A text column with '' for missing values (an all-empty column comes back from a CSV as floats, which
+    fillna('') would not take)."""
+    return values.map(lambda v: '' if pd.isna(v) else str(v))
 
 
 def normalise_site(df: pd.DataFrame) -> pd.DataFrame:
@@ -196,11 +188,11 @@ def normalise_site(df: pd.DataFrame) -> pd.DataFrame:
         return df
     df = df.copy()
     if 'design' in df:
-        sub = df['site'].fillna('').astype(str) if 'site' in df else ''
+        sub = _text(df['site']) if 'site' in df else ''
         df['site'] = np.where(df['design'].astype(str) == 'alm', 'alm_' + sub, 'ppc')
         df = df.drop(columns=['design'])
     elif 'site' in df:
-        df['site'] = df['site'].fillna('').astype(str).replace({'': 'ppc', 'nan': 'ppc'})
+        df['site'] = _text(df['site']).replace({'': 'ppc'})
     else:
         df['site'] = 'ppc'
     return df
@@ -208,7 +200,8 @@ def normalise_site(df: pd.DataFrame) -> pd.DataFrame:
 
 def write_result(out_dir, tables: Dict[str, pd.DataFrame], readouts: Dict[str, np.ndarray] | None = None,
                  meta: dict | None = None) -> Path:
-    """Write tables as CSV, readouts as npz, and a metadata sidecar. Overwrites."""
+    """Write tables as CSV, readouts as npz, and a metadata sidecar (``meta``, which starts with
+    ``paths.provenance``; added here when ``meta`` lacks it). Overwrites."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     written = []
@@ -219,8 +212,10 @@ def write_result(out_dir, tables: Dict[str, pd.DataFrame], readouts: Dict[str, n
         written.append(name)
     if readouts:
         np.savez_compressed(out_dir / 'readouts.npz', **readouts)
-    m = {'written_utc': datetime.now(UTC).isoformat(), 'versions': _versions(),
-         'tables': sorted(written), 'has_readouts': bool(readouts), **(meta or {})}
+    m = dict(meta or {})
+    if 'versions' not in m:                      # a meta without provenance (a notebook's, a test's)
+        m = {**provenance(), **m}
+    m.update(tables=sorted(written), has_readouts=bool(readouts))
     (out_dir / 'meta.json').write_text(json.dumps(m, indent=2, default=str))
     return out_dir
 

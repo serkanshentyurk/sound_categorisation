@@ -107,7 +107,7 @@ def _save(out_path, animal_id, model, results, fit_target, true_model,
         out_path, animal_id, model, results, fit_target,
         true_model=true_model, true_params=true_params,
         metadata=build_metadata(
-            'run_gs.py',
+            'grid_search',
             {'model': model, 'distribution': distribution,
              'n_results': len(results), 'fit_target': fit_target, 'split': split},
         ),
@@ -257,7 +257,7 @@ def main(argv=None):
                         "'none', and exit (needs --run-id; slurm/submit.sh ... --missing resubmits them)")
     p.add_argument('--count', action='store_true',
                    help='print the array size (n_animals*n_models*n_seeds) and exit')
-    p.add_argument('--n-jobs', type=int, default=1,
+    p.add_argument('--jobs', '--n-jobs', dest='n_jobs', type=int, default=1,
                    help='local run only: parallel (animal, model, seed) fits (-1 = all cores)')
     p.add_argument('--grid', default=None, choices=tuple(GRIDS),
                    help=f"full grid to sweep: the ranges of a prior variant (default: the prior in use, "
@@ -327,10 +327,7 @@ def main(argv=None):
     out_dir = model_id_dir(run, 'grid_search', args.fit_target, args.distribution)
     grid_set = (FAST_GRID if args.fast
                 else (COARSE_GRID if coarse else (GRIDS[args.grid] if args.grid else DEFAULT_GRID)))
-    ng = (len(grid_set['BE'].sigma_percep_values) *
-          len(grid_set['BE'].A_repulsion_values) *
-          len(grid_set['BE'].model_param1_values) *
-          len(grid_set['BE'].model_param2_values))
+    ng = grid_set['BE'].n_combinations
     print(f'=== GS [{run.name}] {label} phase={args.distribution} preset={preset} '
           f'/ {args.fit_target} | split={args.split} | grid={ng} pts x {n_seeds} seeds ===')
     print(f'  {len(records)} animals x {len(MODELS)} models x {n_seeds} seeds, '

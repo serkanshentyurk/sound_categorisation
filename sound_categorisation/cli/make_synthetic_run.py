@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+import matplotlib
 import numpy as np
 
 from sound_categorisation.data.synthetic import synthetic_experiment
@@ -143,6 +144,7 @@ def main(argv=None):
     p.add_argument('--data', type=Path, required=True, help='data root (the synthetic cohort goes here)')
     p.add_argument('--no-model-id', action='store_true', help='skip the synthetic grid search + consensus')
     a = p.parse_args(argv)
+    matplotlib.use('Agg')       # the report pages go to files
     write_synthetic_runs(a.results, a.data, with_model_id=not a.no_model_id)
 
 

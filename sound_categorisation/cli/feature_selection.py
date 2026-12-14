@@ -36,6 +36,7 @@ import pickle
 import time
 
 import matplotlib
+import matplotlib.pyplot as plt
 import pandas as pd
 
 from sound_categorisation.data.paths import build_metadata, start_run
@@ -45,17 +46,13 @@ from sound_categorisation.features.feature_diagnostics import (
     stat_correlation,
     stat_individual_power,
 )
-from sound_categorisation.settings import DISTRIBUTIONS, SBI_STATS
-
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt  # noqa: E402
-
-from sound_categorisation.plotting.sbi_validation import (  # noqa: E402
+from sound_categorisation.plotting.sbi_validation import (
     plot_forward_selection,
     plot_individual_identity,
     plot_individual_recovery,
     plot_stat_correlation,
 )
+from sound_categorisation.settings import DISTRIBUTIONS, SBI_STATS
 
 # Candidate pool: every registry producer that is defined on simulated choices and does not
 # depend on within-session order (no pse_dynamics trajectory, no reaction times, no fit
@@ -128,6 +125,7 @@ def run_feature_selection(out, distribution, pool, n_sims, n_trials, scorer, see
 
 
 def main(argv=None):
+    matplotlib.use('Agg')       # the figures go to files; set here, not on import, so a notebook keeps its backend
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--distribution', default='uniform', choices=list(DISTRIBUTIONS))
     p.add_argument('--stats', nargs='+', default=list(DEFAULT_POOL),

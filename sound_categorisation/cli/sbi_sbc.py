@@ -108,7 +108,7 @@ def main(argv=None):
     p.add_argument('--n-sessions', default='all', choices=(*[str(n) for n in SESSION_COUNTS], 'all'),
                    help='local runs: one session count, or every count of each representation '
                         '(settings.SBC_DRAWS)')
-    p.add_argument('--n-draws', type=int, default=None,
+    p.add_argument('--draws', '--n-draws', dest='n_draws', type=int, default=None,
                    help=f'default per representation and session count: {SBC_DRAWS}')
     p.add_argument('--n-posterior-samples', type=int, default=SBI_N_POSTERIOR_SAMPLES_SAVED)
     p.add_argument('--seed', type=int, default=VALIDATION_SEED)

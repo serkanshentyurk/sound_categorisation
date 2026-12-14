@@ -37,8 +37,8 @@ def _as_bool(values: pd.Series) -> pd.Series:
 
 
 def _text(values: pd.Series) -> pd.Series:
-    """Empty text columns come back from a CSV as NaN."""
-    return values.fillna('').astype(str)
+    """Empty text columns come back from a CSV as NaN (a float column, which fillna('') would not take)."""
+    return values.map(lambda v: '' if pd.isna(v) else str(v))
 
 
 def _variant(d: pd.DataFrame, laser_learning: bool) -> pd.DataFrame:

@@ -89,8 +89,9 @@ def main(argv=None):
     p.add_argument('--real-run', default=None, help='<cohort>/<run_id> of a run whose sessions to re-check')
     p.add_argument('--distribution', default='uniform', choices=DISTRIBUTIONS,
                    help='the phase whose sessions --real-run compares')
-    p.add_argument('--n-draws', type=int, default=None, help='fingerprint draws per network (default 5000)')
-    p.add_argument('--n-jobs', type=int, default=-1)
+    p.add_argument('--draws', '--n-draws', dest='n_draws', type=int, default=None,
+                   help='fingerprint draws per network (default 5000)')
+    p.add_argument('--jobs', '--n-jobs', dest='n_jobs', type=int, default=-1)
     p.add_argument('--seed', type=int, default=None,
                    help='fingerprint seed (default VALIDATION_SEED + 500,000)')
     p.add_argument('--no-fingerprint', action='store_true', help='config and parameter checks only')

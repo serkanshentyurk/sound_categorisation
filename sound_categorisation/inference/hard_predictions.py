@@ -242,8 +242,8 @@ def measure(animal, design: str, n_uniform: int, **kw) -> Tuple[pd.DataFrame, pd
     traj_cols = _TRAJ_KEY + ['pse']
     if not res:
         return pd.DataFrame(columns=READOUT_COLUMNS), pd.DataFrame(columns=traj_cols)
-    T = switch_tables(SwitchesResult(cohort='', results={aid: res}, phase_params=params, phase_curves=curves,
-                                     designs={aid: design}))
+    tables = switch_tables(SwitchesResult(cohort='', results={aid: res}, phase_params=params,
+                                          phase_curves=curves, designs={aid: design}))
     by_idx = {r.switch_idx: r for r in res}
     every = TRAJECTORY_EVERY if design == 'blocked' else 1       # a day is short: every window
     rows, traj = [], []
@@ -258,9 +258,9 @@ def measure(animal, design: str, n_uniform: int, **kw) -> Tuple[pd.DataFrame, pd
         if design == 'daily':
             rows.append(_row(aid, design, 'switch', r.switch_idx, direction, kind, 'convergence_100_300',
                              r.dynamics.get('convergence_100_300', np.nan)))
-    if design == 'blocked' and len(T['pre_post']):
-        pp = T['pre_post']
-        psy = T['psychometrics']
+    if design == 'blocked' and len(tables['pre_post']):
+        pp = tables['pre_post']
+        psy = tables['psychometrics']
         accuracy = dict(zip(psy['order'].astype(int), psy['hard_accuracy'])) if len(psy) else {}
         for p in pp.itertuples(index=False):
             r = by_idx[int(p.switch_idx)]
@@ -274,7 +274,7 @@ def measure(animal, design: str, n_uniform: int, **kw) -> Tuple[pd.DataFrame, pd
         mean = {d: pd.to_numeric(inside.loc[inside['to_distribution'] == d, 'pse_post']).mean() for d in HARD}
         rows.append(_row(aid, design, 'mouse', -1, '', '', 'hard_a_minus_hard_b', mean['Hard-A'] - mean['Hard-B']))
     if design == 'daily':
-        for k in T['animals'].itertuples(index=False):
+        for k in tables['animals'].itertuples(index=False):
             rows.append(_row(aid, design, 'kind', -1, '', k.switch_kind, 'convergence_100_300',
                              k.convergence_100_300))
     trajectory = pd.concat(traj, ignore_index=True) if traj else pd.DataFrame(columns=traj_cols)

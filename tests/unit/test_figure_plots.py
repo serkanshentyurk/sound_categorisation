@@ -1,6 +1,6 @@
 """The chapter-4 figures' plotting functions (draw-only, one panel each): the calls' shares (plotting.assignment),
 a fitted parameter and the conditional psychometric curves (plotting.cv), and the latents over a session
-(plotting.disrnn)."""
+(plotting.disrnn); and the model-identification figures of notebooks 11 and 91 (plotting.cv)."""
 
 import matplotlib
 
@@ -11,11 +11,19 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 from behav_utils.readouts import UpdateMatrix  # noqa: E402
+from sound_categorisation.inference.cv_utils import compare_models  # noqa: E402
 from sound_categorisation.inference.validation import call_shares  # noqa: E402
 from sound_categorisation.plotting import disrnn as plots  # noqa: E402
 from sound_categorisation.plotting._style import CALL_COLOURS  # noqa: E402
 from sound_categorisation.plotting.assignment import plot_call_shares  # noqa: E402
-from sound_categorisation.plotting.cv import plot_conditional_curves, plot_parameter  # noqa: E402
+from sound_categorisation.plotting.cv import (  # noqa: E402
+    plot_conditional_curves,
+    plot_confusion,
+    plot_cv_comparison,
+    plot_parameter,
+    plot_update_matrix,
+    plot_winner_summary,
+)
 
 
 @pytest.fixture
@@ -84,3 +92,23 @@ def test_plot_latent_session(ax):
     assert error[0][0] == 3 and error[0][1] == pytest.approx(0.92)          # trial 3, a B choice, at the top
     with pytest.raises(ValueError, match='no open latent'):
         plots.plot_latent_session(trace[['trial', 'stimulus', 'choice', 'correct']], ax=ax)
+
+
+def test_the_model_identification_plots_draw(ax, draws):
+    """From compare_models' tables (three animals, true model known): the per-animal comparison, the winners and the
+    confusion matrix; and a raw update matrix."""
+    errors = {'A': ([0.10, 0.12, 0.11], [0.30, 0.32, 0.29]),          # BE wins
+              'B': ([0.40, 0.42, 0.41], [0.20, 0.21, 0.19]),          # SC wins
+              'C': ([0.20, 0.21, 0.22], [0.25, 0.26, 0.24])}          # BE wins
+    tables = [compare_models(a, be, sc) for a, (be, sc) in errors.items()]
+    long_df = pd.concat([t[0] for t in tables], ignore_index=True)
+    comparison = pd.concat([t[1] for t in tables], ignore_index=True).assign(true_model=['BE', 'BE', 'SC'])
+    fig = plot_cv_comparison(long_df, comparison, 'A')
+    assert len(fig.axes) == 2 and fig.axes[0].get_title().startswith('p=')
+    plt.close(fig)
+    fig = plot_winner_summary(comparison)
+    assert sorted(b.get_height() for b in fig.axes[0].patches) == [1, 2]
+    plt.close(fig)
+    plot_confusion(comparison, ax=ax)
+    assert ax.get_title() == 'Model ID: 33% (1/3)'                      # A right; B and C wrong
+    draws(plot_update_matrix, np.linspace(-0.2, 0.2, 64).reshape(8, 8), title='update matrix')

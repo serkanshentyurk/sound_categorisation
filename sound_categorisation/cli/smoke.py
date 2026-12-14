@@ -303,16 +303,16 @@ def run(directory, n_simulations: int = 500, n_per_model: int = 2, sbc_draws: in
         _done(t0)
 
         t0 = _stage('sc-grid-search --fast')
-        grid_search.main([*common, '--fit-target', 'update_matrix', '--fast', '--n-jobs', '-1'])
+        grid_search.main([*common, '--fit-target', 'update_matrix', '--fast', '--jobs', '-1'])
         _done(t0)
 
         t0 = _stage(f'sc-sbi-sbc: {sbc_draws} draws per case')
-        sbi_sbc.main([*common, '--n-draws', str(sbc_draws), '--n-posterior-samples', '100'])
+        sbi_sbc.main([*common, '--draws', str(sbc_draws), '--n-posterior-samples', '100'])
         check_sbc(check, run_dir, sbc_draws)
         _done(t0)
 
         t0 = _stage(f'sc-sbi-check: {fingerprint_draws} fingerprint draws per network')
-        sbi_check.main(['--cohort', COHORT, '--run-id', run_dir.name, '--n-draws', str(fingerprint_draws)])
+        sbi_check.main(['--cohort', COHORT, '--run-id', run_dir.name, '--draws', str(fingerprint_draws)])
         check_network_table(check, run_dir)
         _done(t0)
 
@@ -326,7 +326,7 @@ def run(directory, n_simulations: int = 500, n_per_model: int = 2, sbc_draws: in
         two = start_run('model_identification', COHORT, fast=True, label='split2')
         last = ['--cohort', COHORT, '--distribution', DISTRIBUTION, '--run-id', two.name, '--split', 'last']
         sbi_condition.main([*last, '--fast'])
-        grid_search.main([*last, '--fit-target', 'update_matrix', '--fast', '--n-jobs', '-1'])
+        grid_search.main([*last, '--fit-target', 'update_matrix', '--fast', '--jobs', '-1'])
         check_split_two(check, two, n_animals)
         _done(t0)
     finally:

@@ -17,7 +17,6 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Dict, List, Sequence
 
-import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -565,7 +564,6 @@ def run_switches(experiment, animals: Sequence[str], run: Path, cohort: str, met
     """Write the switch report into ``<run>/switches/`` (``run`` is a run directory from ``start_run``).
     ``bias_rule``: the cohort QC (adaptation.BiasRule; default BiasRule()), recorded in meta.json; ``kw`` goes
     to ``compute_switches``."""
-    matplotlib.use('Agg')
     rule = bias_rule if bias_rule is not None else BiasRule()
     g = compute_switches_cohort(experiment, animals, cohort=cohort, bias_rule=rule, **kw)
     out = Path(run) / 'switches'
