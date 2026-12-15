@@ -207,6 +207,9 @@ cluster folders to the same place on a laptop.
   recipe); they say the call is stable under that noise, not that the data favour it.
 - Data before 5 October 2026 carry rig faults (START_HERE.md, caveats); they are kept and stated. About 1 %
   of Hard trials may still be silent (the unchecked end of each run, and 13 Hard sessions with no check).
+- The lab's flat trial CSV (`sc-lab-csv`, `docs/lab_csv.md`) has exactly the 25 columns of the mouse file the lab
+  shares, nothing added (S, 15 December 2026): `block` is the session's number, `choice` the lick side and
+  `choice_cat_int` the category. Light sessions are left out by default because no column can mark them.
 - `*.egg-info`, `build/`, `__pycache__` are build artefacts; they must not be tracked.
 
 ## Open work (14 December 2026)

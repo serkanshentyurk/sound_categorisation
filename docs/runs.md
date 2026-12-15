@@ -75,6 +75,8 @@ Common options: `--cohort` (default `opto1-cohort`), `--snapshot`, `--config`, `
 | command | computes | inputs | writes | time |
 |---|---|---|---|---|
 | `sc-export-snapshot [--check-only]` | the experiment every analysis loads, as a behav_utils store (run it on the cluster); prints where behav_utils 1.0 can give another number than 0.10 on these data | the session CSVs in `$BEHAV_DATA_DIR/Raw`, via `config.yaml` | `<data root>/behaviour/snapshots/sound_cat_store/` | minutes |
+| `sc-lab-csv export [--cohort C] [--preset P] [--include-light] [--output F]` | the cohort's trials as the lab's flat CSV (the format other projects share; columns in `docs/lab_csv.md`), light sessions left out unless asked; then reads the file back and checks it against the snapshot | the snapshot, `config.yaml` | `<data root>/behaviour/lab_csv/sound_cat_<cohort>.csv` | a minute or two |
+| `sc-lab-csv import FILE --output DIR [--overwrite]` | a lab-format CSV (ours or another project's) as a snapshot store, read with `config_lab_csv.yaml` | the CSV | `DIR` (pass it as `snapshot_path`) | seconds |
 | `sc-make-synthetic-cohort --distribution D [--name N] [--n-per-model K]` | a synthetic cohort with known BE/SC ground truth | — | `<data root>/synthetic_cohorts/<name>.pkl` | seconds |
 | `sc-make-synthetic-cohort --subset-of C --n-per-model K [--name N]` | the first K animals of each model of synthetic cohort C, ids, sessions and truths unchanged (so C's validation run covers them): the disRNN synthetic check's 20 + 20 of the k100 cohort | C's pickle | `<data root>/synthetic_cohorts/<C>_first<K>.pkl` | seconds |
 | `sc-new-run --report R --cohort C [--fast] [--label L]` | an empty run directory (+ `logs/`), prints the id | — | `<R>/<C>/<run_id>/` | instant |

@@ -1,0 +1,115 @@
+# =============================================================================
+# The lab's flat trial CSV, read back into an experiment
+# =============================================================================
+# One row per trial, every animal and session in one file: the format the lab shares between projects
+# (the mouse file preprocessedV2_Data_mouse_*.csv). sc-lab-csv export writes this project's mice in it;
+# sound_categorisation.data.lab_csv.load_lab_csv reads any file in it (ours or another project's) with
+# this config. docs/lab_csv.md lists the columns and where each comes from.
+#
+# Read through load_lab_csv, not load_experiment alone: the file has no abort column, so load_lab_csv
+# adds one (_abort) from Trial_Outcome before the table reader sees the table. Columns not mapped here
+# are kept per trial (TrialData.extra); export_lab_csv writes File_ID, block, Cohort_ID, WN_Amp and
+# Trial_End_Time back from there unchanged.
+# =============================================================================
+
+project:
+  name: "Lab trial CSV"
+  description: >
+    The lab's flat trial table of 2-AFC sound categorisation in head-fixed mice: one row per trial.
+
+# One table; a session is one Participant_ID and File_ID. load_lab_csv passes the file it is given,
+# so `path` is only a placeholder.
+reader:
+  type: table
+  path: "lab_trials.csv"
+  animal_column: Participant_ID
+  session_column: File_ID
+  date_column: Date
+
+task:
+  primary_stimulus: stimulus
+  primary_choice: choice
+
+  boundary: 0.0
+  stimulus_range: [-1.0, 1.0]
+  b_side: positive              # category B (1) is Higher; a stimulus on the boundary is A (Lower)
+
+  # choice_cat_int is the choice as a category (0 Lower, 1 Higher); empty where there was no response.
+  choice_mapping:
+    type: "identity"
+    no_response_value: null
+
+columns:
+  trial_number:
+    csv_name: "Trial"
+    dtype: int
+
+  stimulus:
+    csv_name: "stim_relative"
+    dtype: float
+
+  choice:
+    csv_name: "choice_cat_int"
+    dtype: float
+
+  outcome:
+    csv_name: "Trial_Outcome"
+    dtype: str
+
+  correct:
+    csv_name: "correct"
+    dtype: float
+
+  abort:
+    csv_name: "_abort"          # added by load_lab_csv: Trial_Outcome in custom.lab_csv.abort_outcomes
+    dtype: bool
+
+  reaction_time:
+    csv_name: "Response_Latency"
+    dtype: float
+    optional: true
+
+  # The rig's names, as config.yaml maps them; export_lab_csv maps them back.
+  distribution:
+    csv_name: "Distribution"
+    dtype: str
+    optional: true
+    default: "Uniform"
+    mapping:
+      - ["Asym_Right", "Hard-A"]
+      - ["Asym_Left", "Hard-B"]
+
+session_metadata:
+  animal_id:
+    csv_name: "Participant_ID"
+    dtype: str
+
+  protocol:
+    csv_name: "Protocol"
+    dtype: str
+    optional: true
+
+  stage:
+    csv_name: "Stage"
+    dtype: str
+
+  sound_contingency:
+    csv_name: "Sound_Contingency"
+    dtype: str
+
+  stim_type:
+    csv_name: "stim_type"
+    dtype: str
+    optional: true
+
+  sound_duration:
+    csv_name: "Stim_Dur"
+    dtype: str
+    optional: true
+    parse_timespan: true
+
+custom:
+  lab_csv:
+    # Trial_Outcome labels of a trial that ended without a response: 'Abort' (no lick in the response
+    # window) and 'Early' (an early lick). The rig sets its Abort_Trial flag on both.
+    abort_outcomes: ["Abort", "Early"]

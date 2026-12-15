@@ -3,6 +3,13 @@
 
 ## Unreleased
 
+- **The lab's flat trial CSV (15 December 2026).** `sc-lab-csv export` writes the mice as the lab shares trial data
+  between projects: one row per trial, the 25 columns of the shared mouse file in its order, nothing added
+  (`docs/lab_csv.md`). Light sessions are left out unless `--include-light`, since no column can mark them. The
+  command reads the file back and checks it against the snapshot. `sc-lab-csv import` and `load_lab_csv` read any
+  file in the format into an experiment or a snapshot store (`config_lab_csv.yaml`). `data/snapshot.py` gains
+  `snapshot_metadata` and `break_history`, which `export_snapshot` and `apply_stimulus_check` now use; no number
+  changes.
 - **Silent trials for one session folder (15 December 2026).** No number changes. `data/stimulus_check.py`
   gains `find_silent_trials(session_folder, summary=, epochs=, events=)`: every trial of every run in the folder
   with `sound_sent` True / False / NA, from the same check the snapshot uses. Run as a script

@@ -21,6 +21,9 @@ data/
                      collect_sessions_ppc / collect_sessions_alm (the per-animal session sets a design compares),
                      AnimalRecord + load_animals (real or synthetic animals for model identification)
   snapshot.py        export/load the snapshot store; silent trials removed when loading; presets from config
+  lab_csv.py         the lab's flat trial CSV (docs/lab_csv.md): the experiment written in it (export_lab_csv),
+                     a file in it read back (load_lab_csv: behav_utils' table reader + config_lab_csv.yaml),
+                     the check that a written file reads back the same, a store from a file
   stimuli.py         Hard-A / Hard-B densities, normative PSE at a given sigma, stimulus sampling
   paths.py           every path: on the cluster all under $BEHAV_DATA_DIR (Raw, Processed, Processed/results),
                      on a laptop <repo>/../../data and <repo>/results; run ids, latest, build_metadata;
@@ -101,7 +104,7 @@ reports/             compute.py  AnimalResult / GroupResult / Settings (no matpl
                      cli.py      `python -m sound_categorisation.reports` / `sc-reports`
 plotting/            project plotters (CV, opto swarms, assignment, SBI diagnostics, daily tracker, noise floor,
                      blocked update, Hard predictions, disRNN, the models on one trial)
-cli/                 entry points (pyproject [project.scripts]): sc-reports, sc-export-snapshot, sc-update,
+cli/                 entry points (pyproject [project.scripts]): sc-reports, sc-export-snapshot, sc-lab-csv, sc-update,
                      sc-fetch, sc-make-synthetic-cohort, sc-make-synthetic-run, sc-new-run, sc-smoke, sc-sbi-train,
                      sc-sbi-condition, sc-sbi-sbc, sc-sbi-check, sc-sbi-range, sc-grid-search, sc-consensus,
                      sc-validation-tables, sc-noise-floor, sc-blocked-update, sc-hard-predictions,

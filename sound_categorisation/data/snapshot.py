@@ -171,6 +171,23 @@ def attach_stimulus_check(experiment, config, verbose: bool = True) -> Dict:
     return summary
 
 
+PREV_VALUES = ('prev_stimulus', 'prev_choice', 'prev_correct', 'prev_category', 'prev_reaction_time',
+               'prev_opto_on')
+
+
+def break_history(trials, rows) -> None:
+    """Give the trials at ``rows`` (a boolean mask) no lag-1 history, in place: ``prev_has_prev`` False and
+    every ``prev_*`` value NaN, as for a session's first trial."""
+    import numpy as np
+
+    rows = np.asarray(rows, dtype=bool)
+    if not rows.any():
+        return
+    trials.prev_has_prev = np.where(rows, False, trials.prev_has_prev)
+    for name in PREV_VALUES:
+        setattr(trials, name, np.where(rows, np.nan, getattr(trials, name)))
+
+
 def apply_stimulus_check(experiment, verbose: bool = False) -> Dict:
     """
     Remove, in place, every trial whose stored stimulus check says its sound was never sent.
@@ -184,8 +201,6 @@ def apply_stimulus_check(experiment, verbose: bool = False) -> Dict:
     import numpy as np
     from behav_utils.data import filter_trial_data
 
-    prev_values = ('prev_stimulus', 'prev_choice', 'prev_correct', 'prev_category', 'prev_reaction_time',
-                   'prev_opto_on')
     per_session = {}
     for animal in experiment.animals.values():
         for session in animal.sessions:
@@ -204,10 +219,7 @@ def apply_stimulus_check(experiment, verbose: bool = False) -> Dict:
                     continue
                 lose_history[i] = last >= 0 and silent[last]
                 last = i
-            if lose_history.any():
-                t.prev_has_prev = np.where(lose_history, False, t.prev_has_prev)
-                for name in prev_values:
-                    setattr(t, name, np.where(lose_history, np.nan, getattr(t, name)))
+            break_history(t, lose_history)
             session.trials = filter_trial_data(t, ~silent, clear_flags=False)
             per_session[session.session_id] = int(silent.sum())
     summary = {'removed': sum(per_session.values()), 'per_session': per_session}
@@ -244,6 +256,30 @@ def remove_silent_trials(experiment, config, verbose: bool = True) -> Dict:
 
 # ── export and load ──────────────────────────────────────────────────────────
 
+def snapshot_metadata(experiment, config_path: Union[str, Path], data_dir: str, stimulus_check: Dict | None = None,
+                      check_config: bool = True) -> Dict:
+    """What a snapshot store records about itself (``store.json``'s ``experiment_metadata``): format, time,
+    config and its hash, where the data came from, library version and counts. ``check_config=False`` leaves
+    the hash empty, so ``load_snapshot`` does not compare it with config.yaml (a store built from another
+    config, such as a lab CSV's)."""
+    config_path = Path(config_path)
+    session_counts = _session_summary(experiment)
+    return {
+        'format_version': SNAPSHOT_FORMAT_VERSION,
+        'exported_at': datetime.now(UTC).isoformat(),
+        'config_path': str(config_path.resolve()),
+        'config_hash': _config_hash(config_path) if check_config else '',
+        'data_dir': data_dir,
+        'behav_utils_version': _get_behav_utils_version(),
+        'n_animals': experiment.n_animals,
+        'n_sessions_total': sum(session_counts.values()),
+        'n_trials_total': sum(s.n_trials for a in experiment.animals.values() for s in a.sessions),
+        'session_counts': session_counts,
+        'animal_ids': sorted(experiment.animals.keys()),
+        'stimulus_check': stimulus_check,
+    }
+
+
 def export_snapshot(
     config_path: Union[str, Path],
     output_path: Union[str, Path] | None = None,
@@ -263,22 +299,9 @@ def export_snapshot(
     experiment = load_experiment(config)
     stimulus_check = attach_stimulus_check(experiment, config, verbose=verbose)
 
-    session_counts = _session_summary(experiment)
-    total_trials = sum(s.n_trials for a in experiment.animals.values() for s in a.sessions)
-    meta = {
-        'format_version': SNAPSHOT_FORMAT_VERSION,
-        'exported_at': datetime.now(UTC).isoformat(),
-        'config_path': str(config_path.resolve()),
-        'config_hash': _config_hash(config_path),
-        'data_dir': str(config.reader.data_dir),
-        'behav_utils_version': _get_behav_utils_version(),
-        'n_animals': experiment.n_animals,
-        'n_sessions_total': sum(session_counts.values()),
-        'n_trials_total': total_trials,
-        'session_counts': session_counts,
-        'animal_ids': sorted(experiment.animals.keys()),
-        'stimulus_check': stimulus_check,
-    }
+    meta = snapshot_metadata(experiment, config_path, data_dir=str(config.reader.data_dir),
+                             stimulus_check=stimulus_check)
+    total_trials = meta['n_trials_total']
     experiment.metadata.update(meta)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     experiment.save(output_path, overwrite=True)
