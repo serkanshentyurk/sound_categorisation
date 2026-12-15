@@ -7,6 +7,11 @@ and scored on that held-back session (``Fold.held_back``) at each step of the sc
 scores into ``chosen.csv``. Round ``score``: each chosen setting, trained on all the training sessions
 (``Fold.train``) up to its chosen step, in every copy. The test sessions are touched by neither round.
 
+A sweep can train the GRU alone (``--gru-only``: no strengths), as the runs of 15 December 2026 do: the GRU with its
+readout of the sound (``networks.Gru``), beside the disRNN runs trained before, whose GRUs read the sound only
+through their memory. ``plan.json`` records which GRU a run trained (``Plan.gru_readout``), and so does each task's
+output, so a run trained before still loads and scores its own GRUs.
+
     <results root>/disrnn/<cohort>/<run_id>/<split>/
         plan.json             the settings both rounds use, fixed by round 1's first call
         choose/<i>.npz        round 1, task i: the held-back trials' log-likelihoods and the parameters at each step
@@ -42,10 +47,14 @@ from sound_categorisation.settings import (
     FAST_DISRNN_STEPS,
     FAST_DISRNN_STRENGTHS,
     FAST_DISRNN_WARMUP_STEPS,
+    FAST_GRU_STEPS,
+    GRU_STEPS,
 )
 
 ROUNDS = ('choose', 'score')
 KINDS = ('disrnn', 'gru')
+GRU_READOUTS = ('network', 'linear')   # the GRU's readout: a network of its state and the sound (from 15 December
+                                       # 2026), or linear in its state alone (the runs before; networks.Gru)
 ALL = 'all'   # the all-mice network
 CHOICE_FEATURES = ('stimulus',)                                       # straight to the choice network
 MEMORY_FEATURES = ('prev_stimulus', 'prev_choice', 'prev_outcome')     # to the update networks
@@ -56,9 +65,10 @@ SCORE_COLUMNS = ('fold', 'network', 'kind', 'value', 'step')
 
 @dataclass(frozen=True)
 class Plan:
-    """The settings of a sweep: the disRNN strengths, the GRU sizes, the copies of each, the schedule, and whether
-    only the all-mice network is trained (``all_mice_only``: as on split 2, since the one-mouse networks overfit on
-    split 1)."""
+    """The settings of a sweep: the disRNN strengths (none: the GRU alone), the GRU sizes, the copies of each, the
+    schedule, whether only the all-mice network is trained (``all_mice_only``: as on split 2, since the one-mouse
+    networks overfit on split 1), and the GRU's readout (``GRU_READOUTS``: 'network', of its state and the sound,
+    from 15 December 2026; 'linear', of its state alone, in the plans before, which have no such field)."""
 
     strengths: tuple
     gru_sizes: tuple
@@ -67,6 +77,13 @@ class Plan:
     warmup: int
     learning_rate: float
     all_mice_only: bool = False
+    gru_readout: str = 'network'
+
+    def __post_init__(self):
+        if self.gru_readout not in GRU_READOUTS:
+            raise ValueError(f"gru_readout must be one of {GRU_READOUTS}; got {self.gru_readout!r}")
+        if not self.settings:
+            raise ValueError('a plan needs at least one disRNN strength or GRU size')
 
     @property
     def settings(self) -> tuple:
@@ -84,13 +101,20 @@ class Plan:
 
 
 def make_plan(fast: bool = False, strengths=None, gru_sizes=None, copies=None, steps=None,
-              all_mice_only: bool = False) -> Plan:
-    """The settings' defaults (``settings.DISRNN_*``, or ``FAST_DISRNN_*``), with any given value instead."""
+              all_mice_only: bool = False, gru_only: bool = False) -> Plan:
+    """The settings' defaults (``settings.DISRNN_*``, or ``FAST_DISRNN_*``), with any given value instead.
+    ``gru_only``: no disRNN strengths, and the GRU's checkpoints (``GRU_STEPS``, or ``FAST_GRU_STEPS``) unless
+    ``steps`` are given."""
+    if gru_only and strengths:
+        raise ValueError('a GRU-only plan takes no strengths')
+    default_steps = ((FAST_GRU_STEPS if fast else GRU_STEPS) if gru_only
+                     else (FAST_DISRNN_STEPS if fast else DISRNN_STEPS))
     return Plan(
-        strengths=tuple(float(s) for s in (strengths or (FAST_DISRNN_STRENGTHS if fast else DISRNN_STRENGTHS))),
+        strengths=() if gru_only else tuple(float(s) for s in (strengths or (FAST_DISRNN_STRENGTHS if fast
+                                                                            else DISRNN_STRENGTHS))),
         gru_sizes=tuple(int(n) for n in (gru_sizes or (FAST_DISRNN_GRU_SIZES if fast else DISRNN_GRU_SIZES))),
         copies=int(copies or (FAST_DISRNN_COPIES if fast else DISRNN_COPIES)),
-        steps=tuple(int(s) for s in (steps or (FAST_DISRNN_STEPS if fast else DISRNN_STEPS))),
+        steps=tuple(int(s) for s in (steps or default_steps)),
         warmup=FAST_DISRNN_WARMUP_STEPS if fast else DISRNN_WARMUP_STEPS,
         learning_rate=DISRNN_LEARNING_RATE, all_mice_only=bool(all_mice_only))
 
@@ -123,7 +147,8 @@ def read_plan(directory: Path) -> Plan:
     raw = json.loads(path.read_text())
     return Plan(strengths=tuple(raw['strengths']), gru_sizes=tuple(raw['gru_sizes']), copies=int(raw['copies']),
                 steps=tuple(raw['steps']), warmup=int(raw['warmup']), learning_rate=float(raw['learning_rate']),
-                all_mice_only=bool(raw.get('all_mice_only', False)))    # plans before 7 December 2026: every mouse
+                all_mice_only=bool(raw.get('all_mice_only', False)),    # plans before 7 December 2026: every mouse
+                gru_readout=raw.get('gru_readout', 'linear'))           # before 15 December 2026: the linear one
 
 
 def choose_grid(animal_ids, n_folds: int, plan: Plan) -> TaskGrid:
@@ -185,9 +210,10 @@ def network_data(sequences: Sequences, network: str):
     return network_inputs(xs, real, chosen.subjects), ys, chosen.animals
 
 
-def constructors(kind: str, value, n_subjects: int | None):
+def constructors(kind: str, value, n_subjects: int | None, gru_readout: str = 'network'):
     """``(make, make_quiet, loss, strength)`` for ``train``: a disRNN at strength ``value`` and its noiseless twin,
-    or a GRU of ``value`` units; ``n_subjects`` for the all-mice network, None for one mouse."""
+    or a GRU of ``value`` units with its ``gru_readout`` (``Plan.gru_readout``; a trained network's labels carry
+    it); ``n_subjects`` for the all-mice network, None for one mouse."""
     from sound_categorisation.disrnn import networks
     if kind == 'disrnn':
         make = networks.make_disrnn(networks.disrnn_config(MEMORY_FEATURES, n_subjects=n_subjects), CHOICE, MEMORY)
@@ -195,7 +221,12 @@ def constructors(kind: str, value, n_subjects: int | None):
                                      CHOICE, MEMORY)
         return make, quiet, 'penalized_categorical', float(value)
     if kind == 'gru':
-        make = networks.make_gru(len(FEATURES), int(value), n_subjects)
+        if gru_readout == 'network':
+            make = networks.make_gru(len(FEATURES), int(value), n_subjects, CHOICE, MEMORY)
+        elif gru_readout == 'linear':
+            make = networks.make_gru(len(FEATURES), int(value), n_subjects)
+        else:
+            raise ValueError(f'gru_readout must be one of {GRU_READOUTS}; got {gru_readout!r}')
         return make, make, 'categorical', 0.0
     raise ValueError(f'unknown kind {kind!r}; kinds: {list(KINDS)}')
 
@@ -216,11 +247,11 @@ def run_choose_task(task_id: int, task: dict, fit: Sequences, held_back: Sequenc
     held_inputs, held_ys, held_animals = network_data(held_back, network)
     schedule = plan.schedule()
     scored = held_ys[..., 0] != training.NO_TARGET
-    state = _train(task, inputs, ys, schedule, directory, 'choose', task_id, n_subjects,
+    state = _train(task, inputs, ys, schedule, directory, 'choose', task_id, n_subjects, plan.gru_readout,
                    held_back=(held_inputs, held_ys), keep_params=True)
     animals = np.broadcast_to(np.asarray(held_animals)[None, :], scored.shape)[scored]
     training.save_npz(out, dict(
-        _labels(task, kind, value), steps=np.asarray(schedule.steps), train_loss=np.asarray(state.train_loss),
+        _labels(task, kind, value, plan.gru_readout), steps=np.asarray(schedule.steps), train_loss=np.asarray(state.train_loss),
         held_back=np.stack([s[scored] for s in state.held_back]), trial_animal=animals.astype(str),
         retried=training.retried_array(state.retried), **training.stack_params(state.snapshots)))
     state_path(directory, 'choose', task_id).unlink(missing_ok=True)
@@ -239,24 +270,33 @@ def run_score_task(task_id: int, task: dict, row: pd.Series, fit: Sequences, pla
     inputs, ys, _ = network_data(fit, network)
     full = {'fold': int(row['fold']), 'network': network, 'setting': (row['kind'], row['value']),
             'copy': int(task['copy'])}
-    state = _train(full, inputs, ys, plan.schedule(int(row['step'])), directory, 'score', task_id, n_subjects)
-    training.save_npz(out, dict(_labels(full, row['kind'], row['value']), step=np.array(int(row['step'])),
+    state = _train(full, inputs, ys, plan.schedule(int(row['step'])), directory, 'score', task_id, n_subjects,
+                   plan.gru_readout)
+    training.save_npz(out, dict(_labels(full, row['kind'], row['value'], plan.gru_readout),
+                                step=np.array(int(row['step'])),
                                 retried=training.retried_array(state.retried), **training.params_arrays(state.params)))
     state_path(directory, 'score', task_id).unlink(missing_ok=True)
     return out
 
 
-def _labels(task: dict, kind: str, value) -> dict:
+def _labels(task: dict, kind: str, value, gru_readout: str) -> dict:
     return {'fold': np.array(int(task['fold'])), 'network': np.array(str(task['network'])),
             'kind': np.array(kind), 'value': np.array(float(value)), 'copy': np.array(int(task['copy'])),
-            'seed': np.array(seed(task['copy']))}
+            'seed': np.array(seed(task['copy'])), 'gru_readout': np.array(gru_readout)}
 
 
-def _train(task, inputs, ys, schedule, directory, round_name, task_id, n_subjects, held_back=None,
+def _read_labels(f, names) -> dict:
+    """A task file's labels; ``gru_readout`` 'linear' in files written before 15 December 2026, which have none."""
+    labels = {k: f[k].item() for k in names}
+    labels['gru_readout'] = str(f['gru_readout'].item()) if 'gru_readout' in f.files else 'linear'
+    return labels
+
+
+def _train(task, inputs, ys, schedule, directory, round_name, task_id, n_subjects, gru_readout, held_back=None,
            keep_params=False):
     from sound_categorisation.disrnn import training
     kind, value = task['setting']
-    make, quiet, loss, strength = constructors(kind, value, n_subjects)
+    make, quiet, loss, strength = constructors(kind, value, n_subjects, gru_readout)
     saved = state_path(directory, round_name, task_id)
     state = training.load_state(saved, schedule) if saved.exists() else None
     return training.train(make, inputs, ys, loss=loss, strength=strength, schedule=schedule, seed=seed(task['copy']),
@@ -266,7 +306,7 @@ def _train(task, inputs, ys, schedule, directory, round_name, task_id, n_subject
 
 def load_choose(directory: Path, task_id: int, step: int):
     """A round-1 network after ``step`` steps (one of the plan's): ``(params, labels)``, the labels being its fold,
-    network, kind, value, step, copy and seed.
+    network, kind, value, step, copy, seed and GRU readout.
 
     Raises:
         KeyError: ``step`` is not one of the task's steps, or the task file has no parameters (round 1 kept them
@@ -277,15 +317,15 @@ def load_choose(directory: Path, task_id: int, step: int):
         steps = [int(s) for s in f['steps']]
         if int(step) not in steps:
             raise KeyError(f'step {step} is not one of round-1 task {task_id}\'s steps {steps}')
-        labels = {k: f[k].item() for k in ('fold', 'network', 'kind', 'value', 'copy', 'seed')}
+        labels = _read_labels(f, ('fold', 'network', 'kind', 'value', 'copy', 'seed'))
         labels['step'] = int(step)
         return params_at(f, steps.index(int(step))), labels
 
 
 def load_scored(directory: Path, task_id: int):
-    """A round-2 network: ``(params, labels)``, the labels being its fold, network, kind, value, step, copy and
-    seed."""
+    """A round-2 network: ``(params, labels)``, the labels being its fold, network, kind, value, step, copy, seed
+    and GRU readout."""
     from sound_categorisation.disrnn.training import params_from_arrays
     with np.load(task_path(directory, 'score', task_id)) as f:
-        labels = {k: f[k].item() for k in ('fold', 'network', 'kind', 'value', 'step', 'copy', 'seed')}
+        labels = _read_labels(f, ('fold', 'network', 'kind', 'value', 'step', 'copy', 'seed'))
         return params_from_arrays(f), labels

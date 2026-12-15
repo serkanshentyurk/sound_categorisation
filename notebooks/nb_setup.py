@@ -13,6 +13,8 @@ Environment switches:
     SC_NB_SYNTHETIC=1   read the synthetic runs (`sc-make-synthetic-run`) and the in-memory synthetic
                         experiment instead of the real cohorts — what CI uses
     SC_NB_RUN=<id>      a run id instead of 'latest'
+    SC_NB_GRU_RUN=<id>  notebooks 14 and 15: a GRU-only disrnn run (sc-disrnn-train --gru-only) whose GRU replaces
+                        the disrnn run's own (``gru_tables``)
     SC_RESULTS_ROOT / SC_DATA_ROOT   as everywhere else (see sound_categorisation/data/paths.py)
 """
 
@@ -32,6 +34,7 @@ from sound_categorisation.reports.tables import normalise_site
 
 SYNTHETIC = os.environ.get('SC_NB_SYNTHETIC', '') not in ('', '0')
 RUN = os.environ.get('SC_NB_RUN', 'latest')
+GRU_RUN = os.environ.get('SC_NB_GRU_RUN') or None
 
 if SYNTHETIC:
     OPTO_COHORT, SWITCH_COHORT, MODEL_COHORT = 'synthetic', 'synthetic', 'synthetic_uniform'
@@ -232,12 +235,24 @@ def save_figure(fig, name: str) -> Path:
     return path
 
 
+def gru_tables(cohort: str, split: str, tables: dict) -> dict:
+    """``tables`` (file stem -> a disrnn run's table of ``split``, or None) with the GRU of the GRU-only run
+    ``SC_NB_GRU_RUN`` in place of the run's own (``disrnn.score.replace_kind``); as they are without it."""
+    if not GRU_RUN:
+        return tables
+    from sound_categorisation.disrnn.score import replace_kind
+    d = open_run('disrnn', cohort, GRU_RUN) / split
+    print(f'GRU from disrnn/{cohort}/{d.parent.name} (SC_NB_GRU_RUN): its readout reads the sound')
+    return {n: replace_kind(t, pd.read_csv(d / f'{n}.csv')) if t is not None and (d / f'{n}.csv').exists() else t
+            for n, t in tables.items()}
+
+
 def first_animal(df: pd.DataFrame, genotype: str | None = None) -> str:
     sub = df if genotype is None else df[df.genotype == genotype]
     return sorted(sub.animal.unique())[0]
 
 
-__all__ = ['SYNTHETIC', 'RUN', 'OPTO_COHORT', 'SWITCH_COHORT', 'MODEL_COHORT', 'VALIDATION_COHORT', 'REPO_ROOT',
+__all__ = ['SYNTHETIC', 'RUN', 'GRU_RUN', 'gru_tables', 'OPTO_COHORT', 'SWITCH_COHORT', 'MODEL_COHORT', 'VALIDATION_COHORT', 'REPO_ROOT',
            'GENOTYPE_COLOUR', 'COLOURS', 'PALETTE', 'np', 'pd', 'plt', 'Path',
            'banner', 'open_run', 'load_contrasts', 'load_levels', 'load_equivalence', 'load_group', 'load_trajectory', 'condition_dir',
            'load_readouts', 'load_switches', 'load_light_artefact', 'load_consensus', 'load_validation_tables',

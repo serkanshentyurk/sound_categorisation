@@ -230,8 +230,8 @@ After an error the mice repeat their previous choice more than BE and SC at thei
 -0.07) and less than the all-mice network (+0.10) on split 1; on split 2 the mice show about 0, so the reading rests on
 split 1. A habit and a slowly drifting side bias both explain it; the lag analysis that would separate them is not
 run for the thesis.
-Not in the thesis: the disRNN across the Hard blocks, and a fix for the GRU's overfitting (the thesis states that it
-overfits); the direct model classifier, dropped on 29 November, whose message the noise floor, the range check's
+Not in the thesis: the disRNN across the Hard blocks. The GRU was redesigned on 15 December 2026 (its readout reads
+the sound beside its state, as disRNN's choice network does) and trained again in GRU-only runs; the direct model classifier, dropped on 29 November, whose message the noise floor, the range check's
 separability and the confusion matrix already carry. The thesis claims follow what this cohort shows; the PhD
 proposal's predictions are background and future work, not its frame.
 Optional: the learning phase (state-space models). Not planned: Hard-distribution and moments networks (both

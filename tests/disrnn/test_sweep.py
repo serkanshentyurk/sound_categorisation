@@ -57,6 +57,31 @@ def test_all_mice_only(cohort, capsys):
     disrnn_latents.main(ARGS)
     assert set(pd.read_csv(cohort / 'latents' / 'latents.csv')['network']) == {sweep.ALL}
 
+def test_gru_only(cohort, capsys):
+    """A GRU-only run (15 December 2026): the GRU alone through both rounds and the scoring, trained with its
+    readout of the sound; its tables take the place of another run's GRU (``score.replace_kind``)."""
+    args = ARGS + ['--round', 'choose', '--fast', '--gru-only', '--all-mice-only']
+    plan = sweep.make_plan(fast=True, all_mice_only=True, gru_only=True)
+    disrnn_train.main(args + ['--print-array'])
+    n_tasks = len(plan.gru_sizes) * plan.copies
+    assert capsys.readouterr().out.strip().splitlines()[-1] == f'0-{n_tasks - 1}'
+    disrnn_train.main(args + ['--jobs', '2'])
+    assert sweep.read_plan(cohort) == plan and plan.strengths == () and plan.gru_readout == 'network'
+    with pytest.raises(ValueError, match='another plan'):                # --gru-only belongs to the run
+        disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--all-mice-only', '--print-array'])
+    disrnn_choose.main(ARGS)
+    assert set(pd.read_csv(cohort / 'chosen.csv')['kind']) == {'gru'}
+    disrnn_train.main(ARGS + ['--round', 'score', '--jobs', '2'])
+    params, labels = sweep.load_scored(cohort, 0)
+    assert labels['gru_readout'] == 'network' and set(params) == {'gru/~/gru', 'gru/readout'}
+    disrnn_score.main(ARGS + ['--plays', '2'])
+    summary = pd.read_csv(cohort / 'summary.csv')
+    assert set(summary['model']) == {'gru all', 'no history'}
+    base = summary.assign(model=summary['model'].replace({'gru all': 'disrnn all'}))    # as if another run's
+    merged = score.replace_kind(base, summary)
+    assert set(merged['model']) == {'gru all', 'disrnn all', 'no history'}
+
+
 def test_sweep_end_to_end(cohort, capsys):
     plan = sweep.make_plan(fast=True)
     disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--print-array'])

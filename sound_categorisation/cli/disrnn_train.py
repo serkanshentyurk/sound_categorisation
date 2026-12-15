@@ -19,6 +19,12 @@ must give the same, and round 2 reads them from there.
 
     sc-disrnn-train --cohort all-mice --split last --round choose --all-mice-only --jobs 8
 
+``--gru-only``: the GRU alone, no disRNN (round 1; kept in plan.json), its checkpoints ``settings.GRU_STEPS`` unless
+``--steps`` are given. The GRU of 15 December 2026 on reads the sound beside its state (``disrnn/networks.py``); a
+GRU-only run is scored like any other, and the figures take its GRU beside the disRNN of the run trained before:
+
+    sc-disrnn-train --cohort all-mice --split session --round choose --gru-only --all-mice-only --jobs 8
+
 Needs the [disrnn] extra (the sound_cat_disrnn environment) to train; ``--print-array`` and ``--print-missing``
 do not import JAX. Each task runs on one CPU thread, so ``--jobs`` tasks fit ``--jobs`` cores.
 """
@@ -55,10 +61,14 @@ def main(argv=None):
     p.add_argument('--steps', type=int, nargs='+', default=None, help='checkpoint steps, after the warm-up')
     p.add_argument('--all-mice-only', action='store_true',
                    help='round 1: train the all-mice network alone, not the one-mouse ones (kept in plan.json)')
+    p.add_argument('--gru-only', action='store_true',
+                   help='round 1: train the GRU alone, no disRNN strengths (kept in plan.json)')
     p.add_argument('--preset', default='model_id_uniform', help="sessions, as the BE/SC fits'")
     a = p.parse_args(argv)
     if (a.task_id is not None or a.print_array or a.print_missing) and not a.run_id:
         p.error('--task-id, --print-array and --print-missing need --run-id')
+    if a.gru_only and a.strengths:
+        p.error('--gru-only trains no disRNN: give no --strengths')
     for name, value in THREADS.items():
         os.environ.setdefault(name, value)
     run(a)
@@ -83,7 +93,7 @@ def run(a):
     animal_ids = folds[0].train.animal_ids
     if a.round_name == 'choose':
         plan = sweep.fix_plan(directory, sweep.make_plan(a.fast, a.strengths, a.gru_sizes, a.copies, a.steps,
-                                                         a.all_mice_only))
+                                                         a.all_mice_only, a.gru_only))
         grid = sweep.choose_grid(animal_ids, len(folds), plan)
         rows = None
     else:

@@ -32,7 +32,12 @@ Every bottleneck is penalised alike: weight 1 each, one strength for all (the pa
     params, _, losses = rnn_utils.train_network(make, DatasetRNNCategorical(xs_in, ys, ...), None,
                                                 loss='penalized_categorical', loss_param=beta)
 
-The GRU (``make_gru``) has no bottleneck: it reads every feature and is trained with the ``'categorical'`` loss.
+The GRU (``make_gru``) has no bottleneck and is trained with the ``'categorical'`` loss. As the disRNN, it takes the
+``choice`` features (the current sound) beside its memory: the ``memory`` features feed the GRU, and its state goes
+with the ``choice`` features to a readout network the size of disRNN's choice network (the library's ``ResMLP``,
+2 layers of 4 units). With no ``choice`` features it is the GRU of the runs before 15 December 2026: every feature
+through the GRU and a linear readout of its state, so the sound reached the choice only through the recurrence
+(``sweep.GRU_READOUTS``; a run's ``plan.json`` says which it trained).
 """
 
 from __future__ import annotations
@@ -204,37 +209,85 @@ def make_disrnn(config: disrnn.DisRnnConfig, choice: Sequence[int] = (),
     return lambda: DisRnnOne(config, choice, memory)
 
 
-class Gru(hk.RNNCore):
-    """A GRU and a linear readout of the choice logits, reading every feature; with ``n_subjects``, also the subject
-    as a one-hot input (the all-mice GRU)."""
+def _gru_columns(n_features: int, choice: Sequence[int], memory: Sequence[int] | None) -> tuple:
+    """``(choice, memory)`` feature indices of a GRU, checked: ``memory`` None is every feature not in ``choice``."""
+    choice = tuple(int(i) for i in choice)
+    memory = (tuple(i for i in range(n_features) if i not in choice) if memory is None
+              else tuple(int(i) for i in memory))
+    both = sorted(set(choice) & set(memory))
+    if both:
+        raise ValueError(f'a feature cannot go both to the choice and to the memory: {both}')
+    if any(not 0 <= i < n_features for i in choice + memory):
+        raise ValueError(f'feature indices must be in 0-{n_features - 1}; got choice {choice}, memory {memory}')
+    if not memory:
+        raise ValueError('the GRU needs at least one memory feature')
+    return choice, memory
 
-    def __init__(self, n_hidden: int, n_features: int, n_subjects: int | None = None, name: str | None = None):
+
+class Gru(hk.RNNCore):
+    """A GRU and its readout of the choice logits; with ``n_subjects``, the subject as a one-hot input too (the
+    all-mice GRU), to the GRU and to the readout.
+
+    With ``choice`` features: the ``memory`` features feed the GRU, and the readout is a network the size of
+    disRNN's choice network (``SIZES``; the library's ``ResMLP`` and activation) on the GRU's state and the
+    ``choice`` features, so the sound reaches the choice as directly as in disRNN. Without (``choice`` empty and
+    ``memory`` None): every feature feeds the GRU and the readout is linear in its state (the runs before 15
+    December 2026).
+    """
+
+    def __init__(self, n_hidden: int, n_features: int, n_subjects: int | None = None, choice: Sequence[int] = (),
+                 memory: Sequence[int] | None = None, name: str | None = None):
         super().__init__(name=name)
-        self._feature_cols = _layout_columns(range(n_features))
+        choice, memory = _gru_columns(n_features, choice, memory)
+        self._n_features = n_features
+        self._memory_cols = _layout_columns(memory)
+        self._choice_cols = _layout_columns(choice) if choice else np.zeros(0, dtype=np.int32)
         self._n_subjects = n_subjects
         self._gru = hk.GRU(n_hidden)
-        self._readout = hk.Linear(N_CHOICES)
+        self._readout = None if choice else hk.Linear(N_CHOICES)
 
     def initial_state(self, batch_size: int | None):
         return self._gru.initial_state(batch_size)
 
     def __call__(self, inputs: jnp.ndarray, state):
-        if inputs.shape[1] != N_LEADING + self._feature_cols.size:
+        if inputs.shape[1] != N_LEADING + self._n_features:
             raise ValueError(f'inputs have {inputs.shape[1] - N_LEADING} features; this GRU reads '
-                             f'{self._feature_cols.size}')
-        x = inputs[:, self._feature_cols]
+                             f'{self._n_features}')
+        x = inputs[:, self._memory_cols]
+        subject = None
         if self._n_subjects is not None:
             subject = jax.nn.one_hot(inputs[:, SUBJECT].astype(jnp.int32), self._n_subjects)
             x = jnp.concatenate([x, subject], axis=1)
         hidden, state = self._gru(x, state)
-        return self._readout(hidden), state
+        if self._readout is not None:
+            return self._readout(hidden), state
+        parts = [hidden, inputs[:, self._choice_cols]] + ([subject] if subject is not None else [])
+        readout_inputs = jnp.concatenate(parts, axis=1)
+        logits, _ = disrnn.ResMLP(input_size=readout_inputs.shape[1], output_size=N_CHOICES,
+                                  n_layers=SIZES['choice_net_n_layers'],
+                                  n_units_per_layer=SIZES['choice_net_n_units_per_layer'],
+                                  activation_fn=getattr(jax.nn, disrnn.DisRnnConfig.activation),
+                                  name='readout')(readout_inputs)
+        return logits, state
 
 
-def make_gru(n_features: int, n_hidden: int, n_subjects: int | None = None) -> Callable[[], hk.RNNCore]:
-    """The zero-argument constructor of a ``Gru``: one mouse with ``n_subjects`` None, all mice otherwise."""
+def make_gru(n_features: int, n_hidden: int, n_subjects: int | None = None, choice: Sequence[int] = (),
+             memory: Sequence[int] | None = None) -> Callable[[], hk.RNNCore]:
+    """The zero-argument constructor of a ``Gru``: one mouse with ``n_subjects`` None, all mice otherwise.
+
+    Args:
+        n_features: Features in the inputs (after the two leading columns).
+        n_hidden: The GRU's units.
+        n_subjects: None for one mouse; the number of subjects for the all-mice GRU.
+        choice: Indices of the features that go straight to the readout network beside the GRU's state; none for
+            the linear readout of the runs before 15 December 2026.
+        memory: Indices of the features that feed the GRU; None for every feature (with ``choice`` given, the
+            features not in it).
+    """
     if n_hidden < 1 or n_features < 1:
         raise ValueError('n_hidden and n_features must be at least 1')
-    return lambda: Gru(n_hidden, n_features, n_subjects)
+    choice, memory = _gru_columns(n_features, choice, memory)
+    return lambda: Gru(n_hidden, n_features, n_subjects, choice, memory)
 
 
 def library_params(params, n_choice_features: int):

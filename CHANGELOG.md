@@ -3,6 +3,19 @@
 
 ## Unreleased
 
+- **The GRU reads the sound beside its state (15 December 2026).** The GRU of analysis 5 read every feature through
+  its memory and the choice through a linear readout of its state, so the current sound reached the choice only
+  through the recurrence, where disRNN gives it to a choice network outside the memory; on the synthetic mice no GRU
+  beat even the history-free disRNN, so it was no upper bound for history models. Now (`networks.Gru` with
+  `choice` features, `make_gru(..., choice, memory)`) its memory takes the previous trial (and the mouse), and a
+  readout network the size of disRNN's choice network (the library's `ResMLP`, 2 layers of 4 units) takes its state
+  and the current sound (and the mouse). GRU sizes 1, 2, 4, 8, 16 (`DISRNN_GRU_SIZES`; 2-16 before).
+  `sc-disrnn-train --gru-only` trains the GRU alone (round 1; no strengths, checkpoints `settings.GRU_STEPS` from 250
+  steps), and `disrnn.score.replace_kind` puts such a run's GRU in place of a disRNN run's in its tables: notebook
+  40's `GRU` and `CHECK_GRU_RUN` register, `SC_NB_GRU_RUN` for notebooks 14 and 15. `plan.json` and every task file
+  record the GRU's readout (`gru_readout`; runs before have none and read as the linear one, which is kept), so
+  earlier runs still load and score their own GRUs; round 1 of an earlier run cannot be reopened by this code (its
+  plan differs). No disRNN number changes; the GRU's do once the new runs are scored.
 - **The lab's flat trial CSV (15 December 2026).** `sc-lab-csv export` writes the mice as the lab shares trial data
   between projects: one row per trial, the 25 columns of the shared mouse file in its order, nothing added
   (`docs/lab_csv.md`). Light sessions are left out unless `--include-light`, since no column can mark them. The

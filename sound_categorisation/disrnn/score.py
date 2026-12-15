@@ -136,7 +136,8 @@ def score_network(task_id: int, params, labels: dict, parts: dict, n_plays: int)
     tests = parts[fold]['sequences']
     sequences = tests if network == sweep.ALL else tests.select([network])
     n_subjects = len(tests.animal_ids) if network == sweep.ALL else None
-    _, quiet, _, _ = sweep.constructors(labels['kind'], labels['value'], n_subjects)
+    _, quiet, _, _ = sweep.constructors(labels['kind'], labels['value'], n_subjects,
+                                        labels.get('gru_readout', 'linear'))
     xs, ys, real = sequences.arrays()
     log_lik = training.trial_log_likelihoods(training.forward(quiet), params,
                                              networks.network_inputs(xs, real, sequences.subjects), ys)
@@ -553,6 +554,28 @@ def group_matrix(table: pd.DataFrame, model: str, animals=None, *, min_share: fl
     with warnings.catch_warnings():                   # the wrapped matrices carry no conditional curves: all NaN
         warnings.simplefilter('ignore', RuntimeWarning)
         return UpdateMatrix.average(items, min_sources=max(1, int(np.ceil(min_share * len(items)))))
+
+
+def replace_kind(base: pd.DataFrame | None, other: pd.DataFrame | None, kind: str = 'gru') -> pd.DataFrame | None:
+    """``base``, one table of a disrnn run's split, with its ``kind`` networks taken from ``other``, the same table of
+    another run (a GRU-only one, ``sc-disrnn-train --gru-only``): by the ``kind`` column (``curves.csv``,
+    ``chosen.csv``, ``scores.csv``) or by the ``model`` column, the models ``'<kind> own|common|all'``
+    (``summary.csv``, ``matrices.csv``, ``after_errors.csv``, ``matrices_post_error.csv``). Every other row (the
+    mouse, the floor, no history, BE and SC, the other kind's networks) stays ``base``'s, so both runs must be scored
+    against the same floor and fits. Every ``kind`` network of ``base`` goes, also those ``other`` has none of (the
+    one-mouse ones, when ``other`` trained the all-mice network alone). ``other`` None: ``base`` as it is."""
+    if other is None or base is None:
+        return base
+    if 'kind' in base.columns and 'kind' in other.columns:
+        mine, theirs = base['kind'] == kind, other['kind'] == kind
+    elif 'model' in base.columns and 'model' in other.columns:
+        mine = base['model'].astype(str).str.startswith(f'{kind} ')
+        theirs = other['model'].astype(str).str.startswith(f'{kind} ')
+    else:
+        raise ValueError(f"the tables have neither a 'kind' nor a 'model' column: {list(base.columns)}")
+    if list(base.columns) != list(other.columns):
+        raise ValueError(f'the tables have different columns: {list(base.columns)} and {list(other.columns)}')
+    return pd.concat([base[~mine], other[theirs]], ignore_index=True)
 
 
 def floor_view(summary_table: pd.DataFrame) -> pd.DataFrame:

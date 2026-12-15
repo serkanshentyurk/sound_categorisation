@@ -1,0 +1,93 @@
+"""GRU-only runs and the GRU's readout (15 December 2026), without JAX: the plan records which GRU a run trained
+(plans and task files from before have none, and read as the linear readout), a GRU-only plan has no strengths and
+the GRU's checkpoints, the command refuses strengths with ``--gru-only``, and ``score.replace_kind`` takes one run's
+GRU beside another run's disRNN. The networks themselves are tested in ``tests/disrnn``."""
+
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+from sound_categorisation.cli import disrnn_train
+from sound_categorisation.disrnn import score, sweep
+from sound_categorisation.settings import DISRNN_GRU_SIZES, DISRNN_STEPS, FAST_GRU_STEPS, GRU_STEPS
+
+
+def test_a_plan_from_before_reads_as_the_linear_gru(tmp_path):
+    old = {'strengths': [1e-3], 'gru_sizes': [2, 4], 'copies': 3, 'steps': [1000, 2000], 'warmup': 1000,
+           'learning_rate': 5e-3, 'all_mice_only': True}
+    (tmp_path / 'plan.json').write_text(json.dumps(old))
+    plan = sweep.read_plan(tmp_path)
+    assert plan.gru_readout == 'linear' and plan.gru_sizes == (2, 4)
+    with pytest.raises(ValueError, match='another plan'):      # round 1 of an old run is not reopened by new code
+        sweep.fix_plan(tmp_path, sweep.make_plan(strengths=[1e-3], gru_sizes=[2, 4], steps=[1000, 2000],
+                                                 all_mice_only=True))
+
+
+def test_a_new_plan_trains_the_gru_with_the_sound_readout(tmp_path):
+    plan = sweep.make_plan()
+    assert plan.gru_readout == 'network' and plan.gru_sizes == DISRNN_GRU_SIZES == (1, 2, 4, 8, 16)
+    assert sweep.fix_plan(tmp_path, plan) == sweep.read_plan(tmp_path) == plan
+    assert json.loads((tmp_path / 'plan.json').read_text())['gru_readout'] == 'network'
+
+
+def test_a_gru_only_plan():
+    plan = sweep.make_plan(gru_only=True, all_mice_only=True)
+    assert plan.strengths == () and plan.steps == GRU_STEPS and GRU_STEPS[:2] == (250, 500)
+    assert GRU_STEPS[2:] == DISRNN_STEPS
+    assert {kind for kind, _ in plan.settings} == {'gru'}
+    assert sweep.make_plan(fast=True, gru_only=True).steps == FAST_GRU_STEPS
+    assert sweep.make_plan(gru_only=True, steps=[100, 200]).steps == (100, 200)
+    grid = sweep.choose_grid(['M1', 'M2'], 2, plan)
+    assert grid.n == 2 * 1 * len(DISRNN_GRU_SIZES) * plan.copies
+    with pytest.raises(ValueError, match='no strengths'):
+        sweep.make_plan(gru_only=True, strengths=[1e-3])
+    with pytest.raises(ValueError, match='at least one'):
+        sweep.Plan(strengths=(), gru_sizes=(), copies=1, steps=(10,), warmup=5, learning_rate=1e-3)
+    with pytest.raises(ValueError, match='gru_readout must be one of'):
+        sweep.Plan(strengths=(), gru_sizes=(2,), copies=1, steps=(10,), warmup=5, learning_rate=1e-3,
+                   gru_readout='lstm')
+
+
+def test_the_command_takes_no_strengths_with_gru_only(capsys):
+    with pytest.raises(SystemExit):
+        disrnn_train.main(['--cohort', 'c', '--split', 'session', '--round', 'choose', '--gru-only',
+                           '--strengths', '1e-3'])
+    assert 'give no --strengths' in capsys.readouterr().err
+
+
+def test_task_files_from_before_read_as_the_linear_gru(tmp_path):
+    new, old = tmp_path / 'new.npz', tmp_path / 'old.npz'
+    labels = {'fold': np.array(0), 'network': np.array('all'), 'kind': np.array('gru'), 'value': np.array(4.0),
+              'copy': np.array(0), 'seed': np.array(1)}
+    np.savez(old, **labels)
+    np.savez(new, **labels, gru_readout=np.array('network'))
+    names = ('fold', 'network', 'kind', 'value', 'copy', 'seed')
+    with np.load(old) as f:
+        assert sweep._read_labels(f, names)['gru_readout'] == 'linear'
+    with np.load(new) as f:
+        read = sweep._read_labels(f, names)
+    assert read['gru_readout'] == 'network' and read['network'] == 'all' and read['value'] == 4.0
+
+
+def _summary(models, value):
+    return pd.DataFrame([{'animal': a, 'model': m, 'stat': 'likelihood', 'value': value}
+                         for a in ('M1', 'M2') for m in models])
+
+
+def test_replace_kind_takes_the_other_runs_gru():
+    base = _summary(['no history', 'disrnn all', 'disrnn own', 'gru all', 'gru own', 'BE (SBI pooled)'], 0.6)
+    other = _summary(['no history', 'gru all', 'BE (SBI pooled)'], 0.7)
+    merged = score.replace_kind(base, other)
+    by_model = merged.groupby('model')['value'].first()
+    assert by_model['gru all'] == 0.7 and by_model['disrnn all'] == 0.6 and by_model['no history'] == 0.6
+    assert by_model['BE (SBI pooled)'] == 0.6 and 'gru own' not in by_model   # the old one-mouse GRUs go too
+    assert len(merged) == 2 * 5
+    curves = pd.DataFrame({'fold': 0, 'network': 'all', 'kind': ['disrnn', 'gru', 'gru'], 'value': [1e-3, 2, 4],
+                           'held_back': [-0.6, -0.65, -0.66]})
+    new = pd.DataFrame({'fold': 0, 'network': 'all', 'kind': ['gru'], 'value': [1.0], 'held_back': [-0.55]})
+    merged = score.replace_kind(curves, new)
+    assert merged['kind'].tolist() == ['disrnn', 'gru'] and merged['value'].tolist() == [1e-3, 1.0]
+    assert score.replace_kind(curves, None) is curves and score.replace_kind(None, new) is None
+    with pytest.raises(ValueError, match='different columns'):
+        score.replace_kind(curves, new.drop(columns='held_back'))

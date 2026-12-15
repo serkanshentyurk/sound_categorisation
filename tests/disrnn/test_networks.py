@@ -144,7 +144,8 @@ def test_library_tools_read_the_parameters(all_mice):
     plt.close('all')
 
 
-@pytest.mark.parametrize('kind', ['disrnn_one', 'disrnn_all', 'gru_one', 'gru_all'])
+@pytest.mark.parametrize('kind', ['disrnn_one', 'disrnn_all', 'gru_one', 'gru_all', 'gru_linear_one',
+                                  'gru_linear_all'])
 def test_each_network_learns_from_plain_arrays(kind):
     """No sessions and no behav_utils: the choice follows the first feature (a psychometric), and each network's loss
     falls over a few steps of the library's trainer."""
@@ -155,13 +156,58 @@ def test_each_network_learns_from_plain_arrays(kind):
     all_mice = kind.endswith('_all')
     if kind.startswith('disrnn'):
         make, loss = networks.make_disrnn(_config(all_mice), CHOICE, MEMORY), 'penalized_categorical'
-    else:
+    elif kind.startswith('gru_linear'):
         make, loss = networks.make_gru(4, 8, N_SUBJECTS if all_mice else None), 'categorical'
+    else:
+        make, loss = networks.make_gru(4, 8, N_SUBJECTS if all_mice else None, CHOICE, MEMORY), 'categorical'
     data = rnn_utils.DatasetRNNCategorical(networks.network_inputs(xs, real, subjects), ys, batch_mode='single',
                                            rng=np.random.default_rng(0))
     _, _, losses = rnn_utils.train_network(make, data, None, opt=optax.adam(5e-3), loss=loss, loss_param=1e-3,
                                            n_steps=200, report_progress_by='none')
     assert losses['training_loss'][-1] < losses['training_loss'][0]
+
+
+@pytest.mark.parametrize('all_mice', [False, True])
+def test_the_gru_reads_the_sound_at_its_readout_and_the_history_in_its_memory(all_mice):
+    """The GRU of 15 December 2026: a change to one trial's sound changes that trial's choice and no later one
+    (the sound does not enter the memory); a change to its previous-trial features changes later choices. The
+    linear GRU of the runs before carries the sound in its memory, so later choices move too."""
+    xs, real, subjects = _arrays(padded=False)
+    n_subjects = N_SUBJECTS if all_mice else None
+    moved = xs.copy()
+    moved[10, :, 0] += 0.8                                 # the sound on trial 10
+    later = xs.copy()
+    later[10, :, 1:] = -later[10, :, 1:] + 0.5             # the previous-trial features on trial 10
+    for make, carries_sound in ((networks.make_gru(4, 4, n_subjects, CHOICE, MEMORY), False),
+                                (networks.make_gru(4, 4, n_subjects), True)):
+        model = _model(make)
+        params = model.init(jax.random.PRNGKey(0), networks.network_inputs(xs, real, subjects))
+        out = {k: np.asarray(model.apply(params, None, networks.network_inputs(v, real, subjects)))
+               for k, v in (('base', xs), ('sound', moved), ('history', later))}
+        assert not np.allclose(out['sound'][10], out['base'][10])
+        assert np.allclose(out['sound'][11:], out['base'][11:]) != carries_sound
+        assert np.allclose(out['history'][:10], out['base'][:10])
+        assert not np.allclose(out['history'][11:], out['base'][11:])
+
+
+def test_the_readouts_keep_apart_by_their_parameters():
+    """The linear GRU's parameters keep the names of the runs before 15 December 2026, so those runs load; the
+    new GRU's readout is the library's ``ResMLP`` at disRNN's choice-network size."""
+    xs, real, subjects = _arrays()
+    inputs = networks.network_inputs(xs, real, subjects)
+    linear = _model(networks.make_gru(4, 3)).init(jax.random.PRNGKey(0), inputs)
+    assert set(linear) == {'gru/~/gru', 'gru/~/linear'}
+    sound = _model(networks.make_gru(4, 3, N_SUBJECTS, CHOICE, MEMORY)).init(jax.random.PRNGKey(0), inputs)
+    assert set(sound) == {'gru/~/gru', 'gru/readout'}
+    assert sound['gru/~/gru']['w_i'].shape[0] == len(MEMORY) + N_SUBJECTS                 # history and the mouse
+    assert sound['gru/readout']['input_weights'].shape == (3 + len(CHOICE) + N_SUBJECTS,
+                                                           networks.SIZES['choice_net_n_units_per_layer'])
+    assert sum(k.startswith('layer_') and k.endswith('_weights') for k in sound['gru/readout']) == \
+        networks.SIZES['choice_net_n_layers']
+    with pytest.raises(ValueError, match='both to the choice and to the memory'):
+        networks.make_gru(4, 3, None, [0], [0, 1])
+    with pytest.raises(ValueError, match='at least one memory feature'):
+        networks.make_gru(1, 3, None, [0])
 
 
 def test_wrong_columns_are_errors():
