@@ -27,7 +27,8 @@ experiment = load_lab_csv('other_project.csv')     # an ExperimentData, as the s
   light, so they would look like ordinary sessions.
 - After writing, the command reads the file back and compares it with the snapshot: trials, aborts, choices and
   scores on responded trials, distributions, lag-1 history, and the file written again from what was read. It
-  prints what differs (`--no-check` skips this).
+  prints what differs (`--no-check` skips this), and counts the one expected difference: the trials right after
+  a removed silent abort (see Limits).
 
 ## The columns
 
@@ -84,6 +85,9 @@ of 50 trials within one session; for mice a session is the block.
   the light-artefact report or anything that needs the light.
 - Every session read from a lab CSV is 'regular': the format has no light column.
 - A removed silent trial that was itself an abort also breaks the next trial's history when read back, where the
-  snapshot would bridge it. The export's check lists any such trial.
+  snapshot bridges it to the trial before (an abort is no one's predecessor). The file shows only the jump in
+  `Trial`, not whether the missing row was an abort. Silent trials are often aborts (no sound, so no lick). The
+  export's check counts these trials and prints the number rather than listing them. The
+  file itself is unaffected: it only changes the history that `load_lab_csv` rebuilds.
 - A file whose own preprocessing removed aborts gets no history after each removed one, rather than the bridge
   this project's loader uses for aborts. Pass `gaps_break_history=False` to bridge them.

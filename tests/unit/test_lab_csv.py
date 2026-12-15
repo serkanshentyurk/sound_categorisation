@@ -29,7 +29,7 @@ HEADER = ('Date,Participant_ID,Trial,Trial_End_Time,File_ID,choice,correct,Trial
           'Response_Latency,stim_type,Distribution,Stim_Dur,stim_relative,WN_Amp,Stage,Protocol,Sound_Contingency,'
           'Datetime,block,Category,stim_relative_binned,Cohort_ID,choice_cat_int,Stim_Dur_ms')
 PRESETS = ['habituation', 'regular', 'regular', 'hard-A', 'opto-hard-A', 'masking-hard-A', 'hard-B']
-SILENT = [10, 11, 40, 41]          # rows of SS40's third session whose sound was never sent
+SILENT = [10, 11, 40, 41]          # rows of SS40's third session whose sound was never sent (and one abort, below)
 
 
 def _add_rig_columns(folder: Path) -> None:
@@ -65,8 +65,16 @@ def _as_exported(raw: Path):
     trials = loaded.animals['SS40'].sessions[2].trials
     check = np.ones(trials.n_trials)
     check[SILENT] = 0
+    check[_silent_abort(trials)] = 0
     trials.extra['stimulus_check'] = check
     return loaded
+
+
+def _silent_abort(trials) -> int:
+    """An abort between two trials that were not, away from SILENT: the snapshot bridges the next trial's history
+    over it when it is removed."""
+    abort = np.asarray(trials.abort, dtype=bool)
+    return next(k for k in np.flatnonzero(abort) if k > 50 and not abort[k - 1] and not abort[k + 1])
 
 
 @pytest.fixture(scope='module')
@@ -135,7 +143,7 @@ def test_the_columns_computed_from_the_trials(table):
     assert set(table.Cohort_ID) == {'test-cohort'} and set(table.stim_type) == {'WN'}
     assert table.File_ID.str.contains('SOUND_CAT_SS4').all()
     silent_session = table[(table.Participant_ID == 'SS40') & (table.block == 2)]
-    assert len(silent_session) == 199 - len(SILENT)                 # the loader drops each file's last row
+    assert len(silent_session) == 199 - len(SILENT) - 1             # the loader drops each file's last row
     assert not {11, 12, 41, 42} & set(silent_session.Trial)
 
 
@@ -143,7 +151,8 @@ def test_the_file_reads_back_to_the_same_trials_and_writes_out_unchanged(experim
     path = tmp_path / 'mice.csv'
     table.to_csv(path, index=False)
     sessions = choose_sessions(experiment)
-    assert compare_with_file(sessions, path, table, CONFIG) == []
+    check = compare_with_file(sessions, path, table, CONFIG)
+    assert check.problems == [] and check.bridged == 1             # the trial after the silent abort
     read = load_lab_csv(path)
     t = read.animals['SS40'].sessions[2].trials                     # block 2: SS40's third session
     first_after = t.trial_number[(t.trial_number > 12) & ~t.abort][0]       # trials 11 and 12 were silent
@@ -156,7 +165,7 @@ def test_a_changed_trial_is_found(experiment, table, tmp_path):
     changed = table.copy()
     changed.loc[changed.index[5], 'stim_relative'] += 0.01
     changed.to_csv(path, index=False)
-    problems = compare_with_file(choose_sessions(experiment), path, table, CONFIG)
+    problems = compare_with_file(choose_sessions(experiment), path, table, CONFIG).problems
     assert any('stimulus differs' in p for p in problems)
 
 
@@ -227,4 +236,5 @@ def test_the_command_exports_and_checks(raw, tmp_path, capsys):
               '--output', str(output)])
     printed = capsys.readouterr().out
     assert 'Check: the file reads back to the same trials' in printed
+    assert 'except, as expected, 1 trial(s) right after a removed silent abort' in printed
     assert pd.read_csv(output).shape[1] == len(LAB_COLUMNS)

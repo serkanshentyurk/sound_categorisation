@@ -47,16 +47,19 @@ def _export(args) -> int:
         print('  sessions with light (opto, masking, ALM) left out; --include-light keeps them, unmarked')
     if args.no_check:
         return 0
-    problems = compare_with_file(sessions, output, table, config_path)
-    if problems:
-        print(f'Check: {len(problems)} difference(s) between the file read back and the snapshot:')
-        for line in problems[:50]:
+    check = compare_with_file(sessions, output, table, config_path)
+    if check.problems:
+        print(f'Check: {len(check.problems)} difference(s) between the file read back and the snapshot:')
+        for line in check.problems[:50]:
             print(f'  {line}')
-        if len(problems) > 50:
-            print(f'  ... and {len(problems) - 50} more')
+        if len(check.problems) > 50:
+            print(f'  ... and {len(check.problems) - 50} more')
         return 1
     print('Check: the file reads back to the same trials, choices, scores, distributions and lag-1 history, '
           'and writes out again unchanged')
+    if check.bridged:
+        print(f'  except, as expected, {check.bridged} trial(s) right after a removed silent abort: the snapshot '
+              f'bridges their history to the trial before; read from the file they have none (docs/lab_csv.md)')
     return 0
 
 

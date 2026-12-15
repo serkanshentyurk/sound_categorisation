@@ -25,6 +25,7 @@ comes out the same.
 from __future__ import annotations
 
 import warnings
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List, Mapping, Sequence, Union
 
@@ -35,7 +36,7 @@ from sound_categorisation.data.cohort import LASER_TYPES
 from sound_categorisation.data.paths import DEFAULT_CONFIG, REPO_ROOT
 
 __all__ = ['LAB_COLUMNS', 'LAB_CONFIG', 'LIGHT_TYPES', 'KEPT_AS_READ', 'has_light', 'choose_sessions', 'lab_table',
-           'export_lab_csv', 'load_lab_csv', 'compare_with_file', 'import_lab_csv']
+           'export_lab_csv', 'load_lab_csv', 'FileCheck', 'compare_with_file', 'import_lab_csv']
 
 # The format's columns, in its order (the mouse file the lab shared, March 2025).
 LAB_COLUMNS = (
@@ -330,23 +331,61 @@ def load_lab_csv(path: Union[str, Path], config_path: Union[str, Path, None] = N
 
 # ── checking a written file ──────────────────────────────────────────────────
 
+@dataclass(frozen=True)
+class FileCheck:
+    """
+    What ``compare_with_file`` found.
+
+    Attributes:
+        problems: What differs between the file read back and the sessions it was written from; empty when nothing
+            does.
+        bridged: Trials that read back with no lag-1 history where the sessions bridge to the trial before: the
+            trial after a removed silent abort. Expected: the file cannot say that the removed row was an abort.
+    """
+    problems: List[str]
+    bridged: int
+
+
+def _bridged_over_gap(trials) -> np.ndarray:
+    """The non-abort trials whose history bridges a jump in trial numbers: the rows between them and their
+    predecessor (the latest earlier non-abort trial) were taken out, and the trial still has that predecessor."""
+    numbers = np.asarray(trials.trial_number, dtype=np.int64)
+    abort = np.asarray(trials.abort, dtype=bool)
+    has_prev = np.asarray(trials.prev_has_prev, dtype=bool)
+    out = np.zeros(trials.n_trials, dtype=bool)
+    last = -1
+    for i in np.flatnonzero(~abort):
+        out[i] = last >= 0 and has_prev[i] and numbers[i] - numbers[last] != i - last
+        last = i
+    return out
+
+
 def compare_with_file(sessions: Mapping[str, Sequence], path: Union[str, Path], table: pd.DataFrame | None = None,
-                      config_path: Union[str, Path, None] = None) -> List[str]:
+                      config_path: Union[str, Path, None] = None) -> FileCheck:
     """
     Read the written file back and compare it with the sessions it was written from: the trials, aborts,
     choices and scores on responded trials, distributions and lag-1 history, then the file written again
-    from what was read. Returns what differs; an empty list when nothing does.
+    from what was read.
+
+    One difference is expected and counted, not listed: a trial right after a removed silent abort. The sessions
+    bridge its history to the trial before the abort (an abort is no one's predecessor); the file shows only a
+    jump in ``Trial``, so reading it gives the trial no history.
+
+    Returns:
+        A ``FileCheck``: what differs, and how many trials read back unbridged.
     """
     with warnings.catch_warnings():
         warnings.filterwarnings('ignore', message='.*no-response.*')     # the early stages ask for no response
         read = load_lab_csv(path)
     problems: List[str] = []
+    bridged = 0
     found = {}
     for animal_id, animal in read.animals.items():
         for s in animal.sessions:
             found[(animal_id, s.source_id)] = s
     side = ('stimulus', 'abort', 'distribution', 'reaction_time')
-    responded = ('choice', 'correct', 'prev_has_prev', 'prev_stimulus', 'prev_choice', 'prev_correct')
+    scores = ('choice', 'correct')
+    history = ('prev_has_prev', 'prev_stimulus', 'prev_choice', 'prev_correct')
     for animal_id, animal_sessions in sessions.items():
         for s in animal_sessions:
             r = found.get((animal_id, _text(_file_ids(s)[0])))
@@ -364,18 +403,21 @@ def compare_with_file(sessions: Mapping[str, Sequence], path: Union[str, Path], 
                 same = np.array_equal(x, y) if x.dtype.kind in 'OUSb' else np.allclose(x, y, equal_nan=True)
                 if not same:
                     problems.append(f'{animal_id} {s.session_id}: {name} differs')
-            keep = ~np.asarray(a.abort, dtype=bool)
-            for name in responded:
-                x = np.asarray(getattr(a, name), dtype=float)[keep]
-                y = np.asarray(getattr(b, name), dtype=float)[keep]
-                if not np.allclose(x, y, equal_nan=True):
-                    problems.append(f'{animal_id} {s.session_id}: {name} differs on '
-                                    f'{int(np.sum(~np.isclose(x, y, equal_nan=True)))} responded trial(s)')
+            responded = ~np.asarray(a.abort, dtype=bool)
+            unbridged = _bridged_over_gap(a) & ~np.asarray(b.prev_has_prev, dtype=bool)
+            bridged += int(unbridged.sum())
+            for names, keep in ((scores, responded), (history, responded & ~unbridged)):
+                for name in names:
+                    x = np.asarray(getattr(a, name), dtype=float)[keep]
+                    y = np.asarray(getattr(b, name), dtype=float)[keep]
+                    if not np.allclose(x, y, equal_nan=True):
+                        problems.append(f'{animal_id} {s.session_id}: {name} differs on '
+                                        f'{int(np.sum(~np.isclose(x, y, equal_nan=True)))} responded trial(s)')
     if table is not None:
         again = lab_table(choose_sessions(read, include_light=True), config_path=config_path)
         if table.to_csv(index=False) != again.to_csv(index=False):
             problems.append('the file read and written again is not the same file')
-    return problems
+    return FileCheck(problems, bridged)
 
 
 # ── a store from a file ──────────────────────────────────────────────────────
