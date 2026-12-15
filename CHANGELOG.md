@@ -3,6 +3,16 @@
 
 ## Unreleased
 
+- **Chapter 3 group tests across distributions (15 December 2026).** New numbers; none changes. The manuscript's
+  group tests, on one pooled fit per mouse and distribution read from the switch run's `psychometrics.csv` (the
+  Uniform reference and the all-blocks Hard-A and Hard-B fits): `behaviour.switches.distribution_fits`,
+  `normative_by_distribution` (from `pre_post.csv`), `friedman` (exact p up to 8 mice with 3 distributions, the
+  chi-squared approximation beyond) and `distribution_tests`: Friedman across Uniform / Hard-A / Hard-B for PSE,
+  sigma and both lapses (manuscript Fig. 1D), paired differences with 95 % t intervals for each pair (in place of
+  the manuscript's unpaired Mann-Whitney), and the Hard-A − Hard-B PSE by paired t-test beside, and against, each
+  mouse's normative difference (Fig. 5B). A PSE outside the stimulus range is left out, as for
+  `block_convergence`. Notebook 12 §6 prints them for the clean block mice (and the PSE rows with the flagged mice
+  included) in place of the median criterion per phase, which mixed single blocks with the pooled ones.
 - **Small fixes from the code review (11 December 2026).** No chapter 3 or 4 number changes.
   - Light artefact: each bin's P(B) was drawn at an equal-width bin centre, but the bins hold equal numbers of
     trials, so in a Hard session the outer points sat at the wrong stimulus. `centre` is now the mean stimulus of the

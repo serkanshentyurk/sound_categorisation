@@ -21,11 +21,16 @@ One number per mouse and kind of switch (``switch_tables(...)['animals']``), by 
              adds to Hard-B → Hard-A and works against Hard-A → Hard-B, so the latter is the check that drift
              cannot fake.
 
-The group statistics (``t_interval``, ``pooled_curve``, ``block_table``) read the tables only.
+The group statistics (``t_interval``, ``pooled_curve``, ``block_table``, ``distribution_fits``,
+``distribution_tests``) read the tables only. ``distribution_tests`` is the manuscript's group test across
+distributions (Fig. 1D: Friedman, here exact for small groups) and its paired Hard-A against Hard-B criterion
+(Fig. 5B: paired t-test), on one pooled fit per mouse and distribution, with paired differences and t intervals
+in place of the manuscript's unpaired Mann-Whitney between pairs (the same mice give every value).
 """
 
 from __future__ import annotations
 
+import itertools
 import warnings
 from dataclasses import dataclass, field
 from typing import Dict, List, Sequence
@@ -50,13 +55,20 @@ from sound_categorisation.behaviour.adaptation import (
 )
 
 __all__ = ['SwitchesResult', 'animal_switch_result', 'compute_switches_cohort', 'switch_tables', 'wide_switches',
-           'pooled_curve', 't_interval', 'block_table', 'LEVEL', 'DAY_KINDS', 'BLOCK_KINDS', 'DIRECTIONS',
-           'SWITCH_LABELS']
+           'pooled_curve', 't_interval', 'block_table', 'distribution_fits', 'normative_by_distribution',
+           'friedman', 'distribution_tests', 'LEVEL', 'DAY_KINDS', 'BLOCK_KINDS', 'DIRECTIONS', 'SWITCH_LABELS',
+           'GROUP_PHASES', 'GROUP_STATS', 'GROUP_PAIRS', 'GROUP_TEST_COLUMNS']
 
 LEVEL = 0.95
 BLOCK_KINDS = ('first', 'novel', 'return')          # blocked design: switch_kind = the transition
 DAY_KINDS = ('masking day', 'laser day')            # daily design: the two kinds the summary compares
 DIRECTIONS = ('Uniform → Hard-B', 'Hard-B → Hard-A', 'Hard-A → Hard-B')   # blocked switches, in schedule order
+# the group tests across distributions: the pooled phases of psychometrics.csv, one per distribution
+GROUP_PHASES = {'Uniform': 'Uniform', 'Hard-A all': 'Hard-A', 'Hard-B all': 'Hard-B'}
+GROUP_STATS = ('pse', 'sigma', 'lapse_low', 'lapse_high')
+GROUP_PAIRS = (('Hard-A', 'Uniform'), ('Hard-B', 'Uniform'), ('Hard-A', 'Hard-B'))
+GROUP_TEST_COLUMNS = ['stat', 'test', 'contrast', 'n', 'mean', 'low', 'high', 'statistic', 'p', 'normative', 'animals']
+EXACT_FRIEDMAN_MAX = 2_000_000   # enumerate the within-mouse rank permutations up to this many arrangements
 SWITCH_LABELS = ['animal', 'switch_idx', 'from_distribution', 'to_distribution', 'transition', 'design',
                  'switch_kind', 'trials', 'session_type', 'prev_session_type']
 
@@ -263,3 +275,123 @@ def block_table(pre_post: pd.DataFrame) -> pd.DataFrame:
     out = d.groupby(['animal', 'direction'])['block_convergence'].agg(n_switches='size', block_convergence='mean').reset_index()
     rank = out['direction'].map({k: i for i, k in enumerate(DIRECTIONS)}).fillna(len(DIRECTIONS))
     return out.assign(_rank=rank).sort_values(['_rank', 'animal']).reset_index(drop=True)[cols]
+
+
+def distribution_fits(psychometrics: pd.DataFrame, animals: Sequence[str] | None = None) -> pd.DataFrame:
+    """One pooled fit per mouse and distribution, read from the switch run's ``psychometrics.csv``: the Uniform
+    reference (the last sessions before the first switch) and the Hard-A and Hard-B fits on all their blocks
+    (``GROUP_PHASES``). Columns animal, distribution, n_trials and ``GROUP_STATS``, distributions in
+    ``GROUP_PHASES`` order. ``animals`` keeps those mice only (the table holds every design and the biased mice:
+    the caller chooses). A PSE outside the stimulus range (the mouse chose mostly one side) is not a measurement
+    and is left empty, as for ``block_convergence``."""
+    cols = ['animal', 'distribution', 'n_trials', *GROUP_STATS]
+    if not len(psychometrics) or 'phase' not in psychometrics:
+        return pd.DataFrame(columns=cols)
+    P = psychometrics[psychometrics['phase'].isin(list(GROUP_PHASES))]
+    if animals is not None:
+        P = P[P['animal'].isin(list(animals))]
+    out = P.assign(distribution=P['phase'].map(GROUP_PHASES))[cols].copy()
+    for c in ('n_trials', *GROUP_STATS):
+        out[c] = pd.to_numeric(out[c], errors='coerce')
+    out.loc[out['pse'].abs() > 1, 'pse'] = np.nan
+    rank = out['distribution'].map({d: i for i, d in enumerate(GROUP_PHASES.values())})
+    return out.assign(_rank=rank).sort_values(['animal', '_rank']).drop(columns='_rank').reset_index(drop=True)
+
+
+def normative_by_distribution(pre_post: pd.DataFrame) -> pd.DataFrame:
+    """Per mouse and distribution, the normative PSE the switch run measured against (at the mouse's expert
+    Uniform sigma), from ``pre_post.csv``: the switch's ``normative_pse`` for the distribution it went to and
+    ``normative_from`` for the one it left. Columns animal, distribution, normative."""
+    cols = ['animal', 'distribution', 'normative']
+    if not len(pre_post):
+        return pd.DataFrame(columns=cols)
+    to = pre_post[['animal', 'to_distribution', 'normative_pse']].set_axis(cols, axis=1)
+    frm = (pre_post[['animal', 'from_distribution', 'normative_from']].set_axis(cols, axis=1)
+           if 'normative_from' in pre_post else pd.DataFrame(columns=cols))
+    both = pd.concat([to, frm], ignore_index=True)
+    both['normative'] = pd.to_numeric(both['normative'], errors='coerce')
+    return both.dropna(subset=['normative']).groupby(['animal', 'distribution'], as_index=False)['normative'].mean()
+
+
+def friedman(values: np.ndarray) -> tuple:
+    """Friedman's test on an (n mice × k conditions) array without missing values: ``(statistic, p, exact)``.
+    The statistic is scipy's (ties corrected). p is exact when the within-mouse rank permutations number at most
+    ``EXACT_FRIEDMAN_MAX`` (k = 3: up to 8 mice), from the share of those arrangements whose rank sums spread at
+    least as far as the observed ones; otherwise the chi-squared approximation, which is unreliable for small n.
+    Fewer than 2 mice or 3 conditions: no test."""
+    X = np.asarray(values, float)
+    if X.ndim != 2 or X.shape[0] < 2 or X.shape[1] < 3:
+        return np.nan, np.nan, False
+    n, k = X.shape
+    ranks = np.apply_along_axis(stats.rankdata, 1, X)
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        statistic, p_chi2 = stats.friedmanchisquare(*X.T)
+    perms = [ranks[:, list(q)] for q in itertools.permutations(range(k))]     # each mouse's ranks reordered
+    if len(perms) ** n > EXACT_FRIEDMAN_MAX:
+        return float(statistic), float(p_chi2), False
+    # Within a mouse the ranks only move between conditions, so the tie correction is the same for every
+    # arrangement and the sum of squared rank sums orders them as the statistic does.
+    observed = float((ranks.sum(0) ** 2).sum())
+    sums = np.zeros((1, k))
+    for i in range(n):                                       # every arrangement's rank sums, built mouse by mouse
+        options = np.stack([q[i] for q in perms])            # (k!, k)
+        sums = (sums[:, None, :] + options[None, :, :]).reshape(-1, k)
+    spread = (sums ** 2).sum(1)
+    p = float(np.mean(spread >= observed - 1e-9))
+    return float(statistic), p, True
+
+
+def _paired_row(stat: str, test: str, contrast: str, d: pd.Series, normative=np.nan, level: float = LEVEL) -> dict:
+    m, lo, hi, n = t_interval(d, level)
+    if n >= 2 and np.isfinite(d).sum() >= 2 and np.nanstd(d, ddof=1) > 0:
+        t, p = stats.ttest_1samp(d[np.isfinite(d)], 0.0)
+    else:
+        t, p = np.nan, np.nan
+    return {'stat': stat, 'test': test, 'contrast': contrast, 'n': n, 'mean': m, 'low': lo, 'high': hi,
+            'statistic': float(t), 'p': float(p), 'normative': normative,
+            'animals': ','.join(map(str, d[np.isfinite(d)].index))}
+
+
+def distribution_tests(fits: pd.DataFrame, normative: pd.DataFrame | None = None,
+                       level: float = LEVEL) -> pd.DataFrame:
+    """The group tests across distributions on ``distribution_fits`` (one row per mouse and distribution).
+
+    Per stat in ``GROUP_STATS``:
+        Friedman        across Uniform, Hard-A and Hard-B, on the mice with all three (manuscript Fig. 1D);
+                        ``test`` says whether p is exact or the chi-squared approximation (``friedman``).
+        paired t        per pair in ``GROUP_PAIRS`` (first − second), on the mice with both: the mean
+                        difference, its t interval at ``level`` and the paired t-test against 0. Hard-A − Hard-B
+                        on the PSE is the manuscript's Fig. 5B test.
+    For the PSE, with ``normative`` (``normative_by_distribution``), ``normative`` is the mean normative
+    difference over the same mice, and a row ``paired t vs normative`` tests the mice's difference minus each
+    mouse's normative difference (0 = shifted as far as the ideal observer). The unit is the mouse, so with five
+    mice a Friedman p above 0.05 is no evidence that a stat is unchanged: read the paired intervals for that.
+    Columns ``GROUP_TEST_COLUMNS``; ``animals`` lists the mice each row used."""
+    rows = []
+    dists = list(GROUP_PHASES.values())
+    norm = None
+    if normative is not None and len(normative):
+        norm = normative.pivot_table(index='animal', columns='distribution', values='normative')
+    for stat in GROUP_STATS:
+        if not len(fits):
+            break
+        wide = fits.pivot_table(index='animal', columns='distribution', values=stat).reindex(columns=dists)
+        full = wide.dropna()
+        chi, p, exact = friedman(full.to_numpy()) if len(full) >= 2 else (np.nan, np.nan, False)
+        rows.append({'stat': stat, 'test': 'Friedman (exact)' if exact else 'Friedman (chi-squared)',
+                     'contrast': ' / '.join(dists), 'n': len(full), 'mean': np.nan, 'low': np.nan, 'high': np.nan,
+                     'statistic': chi, 'p': p, 'normative': np.nan, 'animals': ','.join(map(str, full.index))})
+        for a, b in GROUP_PAIRS:
+            d = (wide[a] - wide[b]).dropna()
+            nd = np.nan
+            if stat == 'pse' and norm is not None and {a, b} <= set(norm.columns):
+                nd_mouse = (norm[a] - norm[b]).reindex(d.index)
+                nd = float(nd_mouse.mean()) if nd_mouse.notna().any() else np.nan
+            rows.append(_paired_row(stat, 'paired t', f'{a} − {b}', d, nd, level))
+            if stat == 'pse' and norm is not None and {a, b} <= set(norm.columns):
+                gap = (d - (norm[a] - norm[b]).reindex(d.index)).dropna()
+                rows.append(_paired_row(stat, 'paired t vs normative', f'{a} − {b}', gap,
+                                        float((norm[a] - norm[b]).reindex(gap.index).mean()) if len(gap) else np.nan,
+                                        level))
+    return pd.DataFrame(rows, columns=GROUP_TEST_COLUMNS)

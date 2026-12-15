@@ -168,7 +168,13 @@ def test_switches_pipeline(exp, tmp_path):
     import matplotlib
     matplotlib.use('Agg')
     from sound_categorisation.behaviour.adaptation import bias_sessions, compute_switches
-    from sound_categorisation.behaviour.switches import compute_switches_cohort, switch_tables
+    from sound_categorisation.behaviour.switches import (
+        compute_switches_cohort,
+        distribution_fits,
+        distribution_tests,
+        normative_by_distribution,
+        switch_tables,
+    )
     from sound_categorisation.reports.switches import run_switches
     res = compute_switches(exp.animals['SB00'], min_block_trials=300, max_trials=800)
     assert [r.to_distribution for r in res] == ['Hard-B', 'Hard-A', 'Hard-B', 'Hard-A']
@@ -200,6 +206,11 @@ def test_switches_pipeline(exp, tmp_path):
     assert an.loc[an['design'] == 'daily', 'block_convergence'].isna().all()
     assert an.loc[(an['design'] == 'daily') & (an['switch_kind'] == 'masking day'), 'convergence_100_300'].notna().all()
     assert {'pre_shape_sigma', 'shape_sigma', 'normative_from'} <= set(T['switches']['stat'])
+    F = distribution_fits(T['psychometrics'], animals=['SB00', 'SB01'])        # group tests: blocked mice, pooled fits
+    assert len(F) == 6 and set(F['distribution']) == {'Uniform', 'Hard-A', 'Hard-B'}
+    G = distribution_tests(F, normative_by_distribution(T['pre_post']))
+    ab = G[(G['stat'] == 'pse') & (G['test'] == 'paired t') & (G['contrast'] == 'Hard-A − Hard-B')].iloc[0]
+    assert ab['animals'] == 'SB00,SB01' and ab['normative'] > 0
     one = bias_sessions(exp.animals['ST00'])                                   # the one bias check, as the report has it
     assert T['bias'].loc[T['bias']['animal'] == 'ST00', 'flagged'].tolist() == one['flagged'].tolist()
     from sound_categorisation.data.paths import start_run
