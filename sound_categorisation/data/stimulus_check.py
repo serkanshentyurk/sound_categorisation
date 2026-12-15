@@ -8,16 +8,35 @@ event each time it triggers the sound card. A trial whose span holds no such eve
 Asym_Left / Asym_Right sessions run before 5 Oct 2026 this happened on about 6 % of trials (all on the hard
 side), and the trial's row then carries the previous trial's ``Stim_Relative``.
 
-Self-contained (numpy and pandas only), so the file can be used on its own:
+Self-contained (numpy and pandas only), so the file can be copied and used on its own. One session folder:
 
+    python stimulus_check.py <session_folder>                 # prints each run's silent trials
+    python stimulus_check.py <session_folder> --out silent.csv
+
+or, from Python, a loop over your own animals and sessions:
+
+    from pathlib import Path
     import pandas as pd
-    from stimulus_check import check_stimulus_delivery
+    from stimulus_check import find_silent_trials
+
+    raw = Path('<your raw data folder>')                       # holds <animal>/<protocol>_<animal>_<Y>_<M>_<D>/
+    sessions = sorted({f.parent for f in raw.glob('*/*/Trial_Summary*.csv')})
+    trials = pd.concat([find_silent_trials(s) for s in sessions], ignore_index=True)
+    silent = trials[~trials['sound_sent'].fillna(True)]       # NA (cannot tell) is not counted as silent
+    print(silent.groupby('session').size())
+
+Files named differently: pass the start of each name (``summary=``, ``epochs=``, ``events=``; ``--summary``,
+``--epochs``, ``--events`` on the command line). One trial table:
 
     df = pd.read_csv(path_to_trial_summary)
     df['sound_sent'] = check_stimulus_delivery(path_to_trial_summary)
 """
 
+from __future__ import annotations
+
+import argparse
 import re
+import sys
 import warnings
 from datetime import datetime
 from pathlib import Path
@@ -26,10 +45,11 @@ from typing import Union
 import numpy as np
 import pandas as pd
 
-__all__ = ['check_stimulus_delivery']
+__all__ = ['check_stimulus_delivery', 'find_silent_trials']
 
-EPOCHS_FILE = 'Trial_Epochs*.csv'
-EVENTS_FILE = 'Long_Form_Timestamps*.csv'
+SUMMARY_PREFIX = 'Trial_Summary'
+EPOCHS_PREFIX = 'Trial_Epochs'
+EVENTS_PREFIX = 'Long_Form_Timestamps'
 TRIAL_START = 'Sound'               # epoch that starts every trial
 SOUND_EVENT = 'Sound'               # event logged when the sound card is triggered
 TRIAL_END_COLUMN = 'Trial_End_Time'
@@ -76,7 +96,9 @@ def _read_log(path: Path | None, needed: tuple) -> pd.DataFrame | None:
 
 
 def check_stimulus_delivery(trial_summary_csv: Union[str, Path],
-                            trial_summary: pd.DataFrame | None = None) -> pd.Series:
+                            trial_summary: pd.DataFrame | None = None,
+                            epochs: str = EPOCHS_PREFIX,
+                            events: str = EVENTS_PREFIX) -> pd.Series:
     """
     Whether each trial of one run had its sound sent.
 
@@ -87,6 +109,8 @@ def check_stimulus_delivery(trial_summary_csv: Union[str, Path],
         trial_summary_csv: The run's ``Trial_Summary*.csv``; its folder is searched for the run's logs.
         trial_summary:     That table already read, so the result lines up with exactly those rows
                            (read with ``pd.read_csv`` if omitted).
+        epochs:            How the epoch log's file name starts (``Epoch``, ``Time`` columns).
+        events:            How the event log's file name starts (``Label``, ``Data``, ``Time`` columns).
 
     Returns:
         A nullable-boolean Series on the table's index, named ``stimulus_delivered``:
@@ -104,8 +128,8 @@ def check_stimulus_delivery(trial_summary_csv: Union[str, Path],
     if n == 0:
         return out
 
-    epochs = _read_log(_sibling(path, EPOCHS_FILE), ('Epoch', 'Time'))
-    events = _read_log(_sibling(path, EVENTS_FILE), ('Label', 'Time'))
+    epochs = _read_log(_sibling(path, f'{epochs}*.csv'), ('Epoch', 'Time'))
+    events = _read_log(_sibling(path, f'{events}*.csv'), ('Label', 'Time'))
     if epochs is None or events is None:
         return out
 
@@ -144,3 +168,106 @@ def check_stimulus_delivery(trial_summary_csv: Union[str, Path],
             values[k] = False
     out[:] = pd.array(values, dtype='boolean')
     return out
+
+
+def _prefixes(folder: Path) -> list[str]:
+    """How the CSV files in ``folder`` are named, without their stamps: what a wrong prefix could have been."""
+    return sorted({_STAMP.split(f.stem)[0] or f.stem for f in folder.glob('*.csv')})
+
+
+def find_silent_trials(session_folder: Union[str, Path],
+                       summary: str = SUMMARY_PREFIX,
+                       epochs: str = EPOCHS_PREFIX,
+                       events: str = EVENTS_PREFIX) -> pd.DataFrame:
+    """
+    Every trial of every run in one session folder, with whether its sound was sent.
+
+    Each trial table (``<summary>*.csv``) is checked against its own run's logs (``<epochs>*.csv``,
+    ``<events>*.csv``), matched by the stamp in the file names, so a folder holding several runs (a restart, or
+    two sessions on one day) is handled. Empty trial tables (a run stopped before its first trial) are skipped.
+
+    Args:
+        session_folder: The session's folder, e.g. ``.../SS16/SOUND_CAT_SS16_2026_5_23``.
+        summary:        How the trial tables' file names start.
+        epochs:         How the epoch logs' file names start.
+        events:         How the event logs' file names start.
+
+    Returns:
+        One row per row of every trial table, in file order: ``session`` (the folder's name), ``file``, ``row``
+        (0-based position in the file), ``Trial_Number`` and ``Stim_Relative`` (NA if the table has no such
+        column), and ``sound_sent``: True (sent), False (no sound was sent: a silent trial), or NA (cannot
+        tell; see ``check_stimulus_delivery``). A run whose logs are missing warns and comes out all NA.
+
+    Raises:
+        FileNotFoundError: The folder does not exist, or holds no ``<summary>*.csv`` (the message lists how
+                           the CSV files there are named).
+    """
+    folder = Path(session_folder)
+    if not folder.is_dir():
+        raise FileNotFoundError(f'{folder}: no such folder')
+    tables = sorted(folder.glob(f'{summary}*.csv'))
+    if not tables:
+        raise FileNotFoundError(f'{folder}: no {summary}*.csv. The CSV files there start with: '
+                                f'{", ".join(_prefixes(folder)) or "(none)"}')
+    columns = ['session', 'file', 'row', 'Trial_Number', 'Stim_Relative', 'sound_sent']
+    parts = []
+    for path in tables:
+        try:
+            df = pd.read_csv(path, low_memory=False)
+        except pd.errors.EmptyDataError:
+            continue
+        if df.empty:
+            continue
+        for prefix in (epochs, events):
+            if _sibling(path, f'{prefix}*.csv') is None:
+                warnings.warn(f'{folder.name}/{path.name}: no {prefix}*.csv from the same run; '
+                              f'its trials cannot be checked', stacklevel=2)
+        sent = check_stimulus_delivery(path, df, epochs=epochs, events=events)
+        n = len(df)
+        trial_number = pd.Series(pd.NA, index=df.index, dtype='Int64')
+        if 'Trial_Number' in df.columns:
+            trial_number = pd.to_numeric(df['Trial_Number'], errors='coerce').round().astype('Int64')
+        stimulus = pd.Series(np.nan, index=df.index)
+        if 'Stim_Relative' in df.columns:
+            stimulus = pd.to_numeric(df['Stim_Relative'], errors='coerce')
+        parts.append(pd.DataFrame({'session': folder.name, 'file': path.name, 'row': np.arange(n),
+                                   'Trial_Number': trial_number.array, 'Stim_Relative': stimulus.to_numpy(float),
+                                   'sound_sent': sent.array}))
+    if not parts:
+        return pd.DataFrame({c: pd.Series(dtype=t) for c, t in zip(
+            columns, ['object', 'object', 'int64', 'Int64', 'float64', 'boolean'])})
+    return pd.concat(parts, ignore_index=True)[columns]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description='List the trials of one session folder whose sound was never sent (Bonsai logs).')
+    parser.add_argument('session_folder', type=Path)
+    parser.add_argument('--summary', default=SUMMARY_PREFIX, help='how the trial tables\' names start')
+    parser.add_argument('--epochs', default=EPOCHS_PREFIX, help='how the epoch logs\' names start')
+    parser.add_argument('--events', default=EVENTS_PREFIX, help='how the event logs\' names start')
+    parser.add_argument('--out', type=Path, help='write the silent trials to this CSV')
+    args = parser.parse_args(argv)
+    try:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always')
+            trials = find_silent_trials(args.session_folder, args.summary, args.epochs, args.events)
+    except FileNotFoundError as e:
+        parser.exit(2, f'{parser.prog}: error: {e}\n')
+    silent = trials[~trials['sound_sent'].fillna(True)]
+    print(args.session_folder.name)
+    for w in caught:
+        print(f'  warning: {w.message}')
+    for name, run in trials.groupby('file', sort=False):
+        bad = run[~run['sound_sent'].fillna(True)]
+        print(f'  {name}: {len(run)} trials, {len(bad)} silent, {int(run["sound_sent"].isna().sum())} cannot tell')
+        if len(bad):
+            print('    silent Trial_Number: ' + ' '.join(str(v) for v in bad['Trial_Number']))
+    if args.out is not None:
+        silent.to_csv(args.out, index=False)
+        print(f'  {len(silent)} silent trials written to {args.out}')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

@@ -3,6 +3,13 @@
 
 ## Unreleased
 
+- **Silent trials for one session folder (15 December 2026).** No number changes. `data/stimulus_check.py`
+  gains `find_silent_trials(session_folder, summary=, epochs=, events=)`: every trial of every run in the folder
+  with `sound_sent` True / False / NA, from the same check the snapshot uses. Run as a script
+  (`python stimulus_check.py <folder> [--summary/--epochs/--events prefix] [--out silent.csv]`) it prints each
+  run's silent trials; a wrong prefix lists how the folder's CSV files are named. `check_stimulus_delivery`
+  takes the log names' prefixes too (`epochs=`, `events=`; defaults unchanged). The file still needs only numpy
+  and pandas; a test runs a copy of it on its own.
 - **Chapter 3 group tests across distributions (15 December 2026).** New numbers; none changes. The manuscript's
   group tests, on one pooled fit per mouse and distribution read from the switch run's `psychometrics.csv` (the
   Uniform reference and the all-blocks Hard-A and Hard-B fits): `behaviour.switches.distribution_fits`,

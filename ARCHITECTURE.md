@@ -25,7 +25,8 @@ data/
   paths.py           every path: on the cluster all under $BEHAV_DATA_DIR (Raw, Processed, Processed/results),
                      on a laptop <repo>/../../data and <repo>/results; run ids, latest, build_metadata;
                      raw_source (local folder or ssh), raw_mirror_dir, daily_tracker_dir
-  stimulus_check.py  was each trial's sound sent? read from the rig's Bonsai logs (snapshot.py attaches it)
+  stimulus_check.py  was each trial's sound sent? read from the rig's Bonsai logs (snapshot.py attaches it);
+                     also a script on its own: the silent trials of one session folder
   raw_mirror.py      the daily tracker's copy of Trial_Summary and Session_Parameters only: from the local
                      folder or over ssh (find + tar), shown animals' whole history, timestamps kept
   synthetic.py       synthetic ExperimentData with the real designs' shape (the e2e tests' and the synthetic

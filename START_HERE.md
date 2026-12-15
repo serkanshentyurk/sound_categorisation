@@ -289,6 +289,9 @@ manuscript; ask Serkan or Athena Akrami for the current draft.
   killed) or for 13 whole Hard sessions of the pre-opto cohort (SS01, SS06, SS07, SS08, SS09, SS11), where
   the trial table and the logs don't line up. Those trials are kept: 15 % of Hard trials are unchecked, so
   roughly 1 % of Hard trials may still be silent.
+- To list the silent trials of any session folder, yours or someone else's, without the pipeline:
+  `python sound_categorisation/data/stimulus_check.py <session_folder>` (numpy and pandas only, so the file
+  can be copied on its own; its docstring has a loop over animals and sessions).
 - Loading is strict since behav_utils 1.0 (November 2026). A session folder filed under the wrong animal (its
   `Animal_ID` column names another animal) stops the export: move the folder, or list its date under
   `sessions_to_ignore` (SS21's run of 4 July 2026, labelled SS22, is ignored for that reason). A session whose

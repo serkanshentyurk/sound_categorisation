@@ -1,10 +1,13 @@
-"""data/stimulus_check + snapshot: finding trials whose sound was never sent, keeping the check in the
-snapshot store and removing those trials when it is loaded.
+"""data/stimulus_check + snapshot: finding trials whose sound was never sent, listing them per session folder
+(also as a script on its own), keeping the check in the snapshot store and removing those trials when it is loaded.
 
 Driven by small synthetic Bonsai runs in tmp_path (a trial table, an epoch log and an event log per run): silent
 trials, logs cut off at the end (killed runs), file stamps a second apart, two runs in one folder (a restart), a
-misaligned table.
+misaligned table, files named differently.
 """
+import shutil
+import subprocess
+import sys
 import warnings
 
 import numpy as np
@@ -13,13 +16,14 @@ import pytest
 import yaml
 from behav_utils.config import load_config
 from behav_utils.data import load_experiment
+from sound_categorisation.data import stimulus_check
 from sound_categorisation.data.snapshot import (
     SNAPSHOT_FORMAT_VERSION,
     export_snapshot,
     load_snapshot,
     remove_silent_trials,
 )
-from sound_categorisation.data.stimulus_check import check_stimulus_delivery
+from sound_categorisation.data.stimulus_check import check_stimulus_delivery, find_silent_trials, main
 
 STAMP = '2026-05-23T10_12_44'
 SESSION = ('A1', 'SOUND_CAT_A1_2026_5_23')
@@ -102,6 +106,90 @@ def test_misaligned_table_gives_na_and_warns(tmp_path):
     with pytest.warns(UserWarning, match='cannot line'):
         s = check_stimulus_delivery(_write_run(tmp_path, end_times=ends))
     assert _as_list(s) == [None] * 8
+
+
+# ── find_silent_trials and the command line ──────────────────────────────────
+def _silent(trials):
+    return trials[~trials['sound_sent'].fillna(True)]
+
+
+def test_find_silent_trials_lists_every_run_in_the_folder(tmp_path):
+    _write_run(tmp_path, stamp='2026-05-23T10_12_44', silent=(1,))
+    _write_run(tmp_path, stamp='2026-05-23T11_30_02', silent=(4, 6), t0=900.0)
+    (tmp_path / 'Trial_Summary2026-05-23T09_00_00.csv').write_text('')        # a run stopped before trial 1
+    t = find_silent_trials(tmp_path)
+    assert list(t.columns) == ['session', 'file', 'row', 'Trial_Number', 'Stim_Relative', 'sound_sent']
+    assert len(t) == 16 and set(t['session']) == {tmp_path.name}
+    assert list(t['row']) == list(range(8)) * 2 and t['sound_sent'].dtype == 'boolean'
+    bad = _silent(t)
+    assert list(zip(bad['file'], bad['Trial_Number'])) == [('Trial_Summary2026-05-23T10_12_44.csv', 2),
+                                                           ('Trial_Summary2026-05-23T11_30_02.csv', 5),
+                                                           ('Trial_Summary2026-05-23T11_30_02.csv', 7)]
+    assert bad['Stim_Relative'].tolist() == pytest.approx(np.linspace(-0.9, 0.9, 8)[[1, 4, 6]])
+
+
+def test_find_silent_trials_agrees_with_the_check_and_keeps_na(tmp_path):
+    path = _write_run(tmp_path, silent=(1, 3, 5), events_until=117.0)
+    t = find_silent_trials(tmp_path)
+    assert _as_list(t['sound_sent']) == _as_list(check_stimulus_delivery(path))
+    assert list(_silent(t)['Trial_Number']) == [2] and int(t['sound_sent'].isna().sum()) == 5
+
+
+def test_files_named_differently_are_found_by_their_prefixes(tmp_path):
+    _write_run(tmp_path, silent=(3,))
+    for old, new in [('Trial_Summary', 'Trials_'), ('Trial_Epochs', 'Epochs_'), ('Long_Form_Timestamps', 'Events_')]:
+        f = next(tmp_path.glob(f'{old}*.csv'))
+        f.rename(f.with_name(f.name.replace(old, new)))
+    with pytest.raises(FileNotFoundError, match='start with: Epochs_, Events_, Trials_'):
+        find_silent_trials(tmp_path)
+    t = find_silent_trials(tmp_path, summary='Trials_', epochs='Epochs_', events='Events_')
+    assert list(_silent(t)['Trial_Number']) == [4]
+
+
+def test_a_run_without_its_logs_warns_and_cannot_be_told(tmp_path):
+    _write_run(tmp_path, silent=(3,))
+    next(tmp_path.glob('Trial_Epochs*.csv')).unlink()
+    with pytest.warns(UserWarning, match='no Trial_Epochs'):
+        t = find_silent_trials(tmp_path)
+    assert t['sound_sent'].isna().all()
+
+
+def test_a_missing_folder_is_an_error(tmp_path):
+    with pytest.raises(FileNotFoundError, match='no such folder'):
+        find_silent_trials(tmp_path / 'nope')
+
+
+def test_command_line_prints_the_silent_trials_and_writes_them(tmp_path, capsys):
+    folder = tmp_path / 'SOUND_CAT_A1_2026_5_23'
+    _write_run(folder, silent=(2, 5), events_until=132.0)              # trial 8 is past the cut
+    out = tmp_path / 'silent.csv'
+    assert main([str(folder), '--out', str(out)]) == 0
+    printed = capsys.readouterr().out
+    assert 'SOUND_CAT_A1_2026_5_23' in printed
+    assert 'Trial_Summary2026-05-23T10_12_44.csv: 8 trials, 2 silent, 1 cannot tell' in printed
+    assert 'silent Trial_Number: 3 6' in printed
+    written = pd.read_csv(out)
+    assert list(written['Trial_Number']) == [3, 6] and list(written['sound_sent']) == [False, False]
+
+
+def test_command_line_echoes_the_names_it_found_for_a_wrong_prefix(tmp_path, capsys):
+    _write_run(tmp_path)
+    with pytest.raises(SystemExit) as e:
+        main([str(tmp_path), '--summary', 'Trial_Sumary'])
+    assert e.value.code == 2
+    assert 'Long_Form_Timestamps, Trial_Epochs, Trial_Summary' in capsys.readouterr().err
+
+
+def test_the_file_runs_on_its_own(tmp_path):
+    """Copied anywhere, the file needs only numpy and pandas: no project import."""
+    folder = tmp_path / 'session'
+    _write_run(folder, silent=(4,))
+    script = tmp_path / 'elsewhere' / 'stimulus_check.py'
+    script.parent.mkdir()
+    shutil.copy(stimulus_check.__file__, script)
+    done = subprocess.run([sys.executable, '-I', str(script), str(folder)], capture_output=True, text=True,
+                          cwd=script.parent, check=True)
+    assert 'silent Trial_Number: 5' in done.stdout
 
 
 # ── remove_silent_trials ─────────────────────────────────────────────────────
