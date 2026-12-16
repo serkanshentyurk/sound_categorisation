@@ -91,3 +91,40 @@ def test_replace_kind_takes_the_other_runs_gru():
     assert score.replace_kind(curves, None) is curves and score.replace_kind(None, new) is None
     with pytest.raises(ValueError, match='different columns'):
         score.replace_kind(curves, new.drop(columns='held_back'))
+
+
+def test_the_learning_rate_is_the_plans(tmp_path):
+    """A run's learning rate goes into plan.json (round 2 reads it there), and a later call must give the same one."""
+    from sound_categorisation.settings import DISRNN_LEARNING_RATE
+    assert sweep.make_plan(gru_only=True).learning_rate == DISRNN_LEARNING_RATE == 5e-3
+    plan = sweep.make_plan(gru_only=True, all_mice_only=True, learning_rate=1e-3)
+    assert plan.learning_rate == 1e-3                       # Plan.schedule() hands it to training (tests/disrnn)
+    assert sweep.fix_plan(tmp_path, plan) == sweep.read_plan(tmp_path) == plan
+    assert json.loads((tmp_path / 'plan.json').read_text())['learning_rate'] == 1e-3
+    with pytest.raises(ValueError, match='another plan'):                       # the call without the option
+        sweep.fix_plan(tmp_path, sweep.make_plan(gru_only=True, all_mice_only=True))
+    for bad in (0, -1e-3):
+        with pytest.raises(ValueError, match='above 0'):
+            sweep.make_plan(learning_rate=bad)
+
+
+def test_the_command_passes_the_learning_rate(monkeypatch):
+    seen = {}
+
+    def fake_make_plan(*args):
+        seen['args'] = args
+        raise SystemExit('stop here')
+
+    monkeypatch.setattr(sweep, 'make_plan', fake_make_plan)
+    monkeypatch.setattr(disrnn_train, 'THREADS', {})
+    monkeypatch.setattr('sound_categorisation.data.paths.start_run', lambda *a, **k: __import__('pathlib').Path('.'))
+    monkeypatch.setattr('sound_categorisation.disrnn.data.load_folds', lambda *a, **k: [_FakeFold()])
+    with pytest.raises(SystemExit, match='stop here'):
+        disrnn_train.main(['--cohort', 'c', '--split', 'session', '--round', 'choose', '--gru-only',
+                           '--all-mice-only', '--learning-rate', '1e-3', '--run-id', 'r'])
+    assert seen['args'][-1] == 1e-3 and seen['args'][-2] is True
+
+
+class _FakeFold:
+    class train:
+        animal_ids = ('M1',)

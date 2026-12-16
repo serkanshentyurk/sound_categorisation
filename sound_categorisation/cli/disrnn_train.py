@@ -25,6 +25,10 @@ GRU-only run is scored like any other, and the figures take its GRU beside the d
 
     sc-disrnn-train --cohort all-mice --split session --round choose --gru-only --all-mice-only --jobs 8
 
+``--learning-rate``: Adam's after the warm-up (round 1; kept in plan.json, which round 2 reads), the paper's 5e-3
+unless given. The GRUs of 8 and 16 units trained unstably at 5e-3 on the mice (16 December 2026), so the GRU-only
+runs after that give a lower one.
+
 Needs the [disrnn] extra (the sound_cat_disrnn environment) to train; ``--print-array`` and ``--print-missing``
 do not import JAX. Each task runs on one CPU thread, so ``--jobs`` tasks fit ``--jobs`` cores.
 """
@@ -63,6 +67,8 @@ def main(argv=None):
                    help='round 1: train the all-mice network alone, not the one-mouse ones (kept in plan.json)')
     p.add_argument('--gru-only', action='store_true',
                    help='round 1: train the GRU alone, no disRNN strengths (kept in plan.json)')
+    p.add_argument('--learning-rate', type=float, default=None,
+                   help="round 1: Adam's after the warm-up (default settings.DISRNN_LEARNING_RATE; kept in plan.json)")
     p.add_argument('--preset', default='model_id_uniform', help="sessions, as the BE/SC fits'")
     a = p.parse_args(argv)
     if (a.task_id is not None or a.print_array or a.print_missing) and not a.run_id:
@@ -93,7 +99,7 @@ def run(a):
     animal_ids = folds[0].train.animal_ids
     if a.round_name == 'choose':
         plan = sweep.fix_plan(directory, sweep.make_plan(a.fast, a.strengths, a.gru_sizes, a.copies, a.steps,
-                                                         a.all_mice_only, a.gru_only))
+                                                         a.all_mice_only, a.gru_only, a.learning_rate))
         grid = sweep.choose_grid(animal_ids, len(folds), plan)
         rows = None
     else:

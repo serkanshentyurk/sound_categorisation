@@ -3,6 +3,12 @@
 
 ## Unreleased
 
+- **The sweep's learning rate is a setting of the run (16 December 2026).** `sc-disrnn-train --learning-rate`
+  (round 1; kept in `plan.json`, which round 2 reads, so every later call of the run gives the same) sets Adam's rate
+  after the warm-up; `sweep.make_plan(learning_rate=)`, `settings.DISRNN_LEARNING_RATE` (5e-3, the paper's) unless
+  given. On the mice, the GRUs of 8 and 16 units trained unstably at 5e-3 (split 1: held-back fit below chance at
+  the first checkpoint, then large swings between checkpoints), so the GRU-only runs are trained again at a lower
+  rate. No number changes; runs before read their rate from their `plan.json` as before.
 - **The GRU reads the sound beside its state (15 December 2026).** The GRU of analysis 5 read every feature through
   its memory and the choice through a linear readout of its state, so the current sound reached the choice only
   through the recurrence, where disRNN gives it to a choice network outside the memory; on the synthetic mice no GRU

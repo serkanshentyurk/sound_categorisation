@@ -59,9 +59,11 @@ def test_all_mice_only(cohort, capsys):
 
 def test_gru_only(cohort, capsys):
     """A GRU-only run (15 December 2026): the GRU alone through both rounds and the scoring, trained with its
-    readout of the sound; its tables take the place of another run's GRU (``score.replace_kind``)."""
-    args = ARGS + ['--round', 'choose', '--fast', '--gru-only', '--all-mice-only']
-    plan = sweep.make_plan(fast=True, all_mice_only=True, gru_only=True)
+    readout of the sound and the run's own learning rate (16 December 2026); its tables take the place of another
+    run's GRU (``score.replace_kind``)."""
+    args = ARGS + ['--round', 'choose', '--fast', '--gru-only', '--all-mice-only', '--learning-rate', '1e-3']
+    plan = sweep.make_plan(fast=True, all_mice_only=True, gru_only=True, learning_rate=1e-3)
+    assert plan.schedule().learning_rate == plan.schedule(last_step=plan.steps[0]).learning_rate == 1e-3
     disrnn_train.main(args + ['--print-array'])
     n_tasks = len(plan.gru_sizes) * plan.copies
     assert capsys.readouterr().out.strip().splitlines()[-1] == f'0-{n_tasks - 1}'
@@ -69,6 +71,8 @@ def test_gru_only(cohort, capsys):
     assert sweep.read_plan(cohort) == plan and plan.strengths == () and plan.gru_readout == 'network'
     with pytest.raises(ValueError, match='another plan'):                # --gru-only belongs to the run
         disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--all-mice-only', '--print-array'])
+    with pytest.raises(ValueError, match='another plan'):                # and so does the learning rate
+        disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--gru-only', '--all-mice-only', '--print-array'])
     disrnn_choose.main(ARGS)
     assert set(pd.read_csv(cohort / 'chosen.csv')['kind']) == {'gru'}
     disrnn_train.main(ARGS + ['--round', 'score', '--jobs', '2'])

@@ -101,12 +101,15 @@ class Plan:
 
 
 def make_plan(fast: bool = False, strengths=None, gru_sizes=None, copies=None, steps=None,
-              all_mice_only: bool = False, gru_only: bool = False) -> Plan:
+              all_mice_only: bool = False, gru_only: bool = False, learning_rate=None) -> Plan:
     """The settings' defaults (``settings.DISRNN_*``, or ``FAST_DISRNN_*``), with any given value instead.
     ``gru_only``: no disRNN strengths, and the GRU's checkpoints (``GRU_STEPS``, or ``FAST_GRU_STEPS``) unless
-    ``steps`` are given."""
+    ``steps`` are given. ``learning_rate``: Adam's after the warm-up (``DISRNN_LEARNING_RATE``, the paper's, unless
+    given; the GRUs of 8 and 16 units trained unstably at it on the mice, 16 December 2026)."""
     if gru_only and strengths:
         raise ValueError('a GRU-only plan takes no strengths')
+    if learning_rate is not None and not float(learning_rate) > 0:
+        raise ValueError(f'the learning rate must be above 0; got {learning_rate}')
     default_steps = ((FAST_GRU_STEPS if fast else GRU_STEPS) if gru_only
                      else (FAST_DISRNN_STEPS if fast else DISRNN_STEPS))
     return Plan(
@@ -116,7 +119,7 @@ def make_plan(fast: bool = False, strengths=None, gru_sizes=None, copies=None, s
         copies=int(copies or (FAST_DISRNN_COPIES if fast else DISRNN_COPIES)),
         steps=tuple(int(s) for s in (steps or default_steps)),
         warmup=FAST_DISRNN_WARMUP_STEPS if fast else DISRNN_WARMUP_STEPS,
-        learning_rate=DISRNN_LEARNING_RATE, all_mice_only=bool(all_mice_only))
+        learning_rate=float(learning_rate or DISRNN_LEARNING_RATE), all_mice_only=bool(all_mice_only))
 
 
 def split_dir(run: Path, split: str) -> Path:
