@@ -474,15 +474,20 @@ def _p_tex(p) -> str:
 
 
 def calls_latex(assign_by_label: Dict[str, pd.DataFrame], *, methods: Sequence[str] = VOTERS,
-                alpha: float = ALPHA, scale: float = 1e3, label_header: str = 'Split', caption: str = '',
+                alpha: float = ALPHA, scale: float = 1e3, label_header: str | None = 'Split', caption: str = '',
                 label: str = '', call_names: Dict[str, str] | None = None) -> str:
     """The animals' model identification as a LaTeX table (booktabs; ``table`` environment, the caption above the
     table), one row per animal and labelled assignment table (e.g. ``{'1': split 1's, '2': split 2's}``; the
-    labels' column headed ``label_header``): each voting method's mean held-out error of BE and of SC (times
-    ``scale``), the p-value of the method's paired test, and the consensus call. The lower error is bold where its
-    vote is significant (p < ``alpha``); a call with a significant vote against it (``contested``) carries a dagger.
+    labels' column headed ``label_header``; ``None`` leaves that column out, for one table only): each voting
+    method's mean held-out error of BE and of SC (times ``scale``), the p-value of the method's paired test, and the
+    consensus call. The lower error is bold where its vote is significant (p < ``alpha``); a call with a significant
+    vote against it (``contested``) carries a dagger. With more than one table, a little space between animals.
     ``call_names`` renames calls in the table (e.g. plotting._style's CALL_NAMES: 'Split' as 'Tied', beside a
     column of splits). The numbers are ``real_votes_table``'s."""
+    if label_header is None and len(assign_by_label) > 1:
+        raise ValueError('label_header=None leaves out the labels column: give one assignment table')
+    labelled = label_header is not None
+    first = 3 if labelled else 2                                  # the first method's column
     votes = real_votes_table(assign_by_label, alpha)
     votes = votes[votes['method'].isin(methods)].set_index(['id', 'run', 'method'])
     shown = [m for m in methods if m in set(votes.index.get_level_values('method'))]
@@ -493,17 +498,18 @@ def calls_latex(assign_by_label: Dict[str, pd.DataFrame], *, methods: Sequence[s
         lines.append(rf'\caption{{{caption}}}')
     if label:
         lines.append(rf'\label{{{label}}}')
-    lines += [r'\begin{tabular}{ll' + 'rrr' * len(shown) + 'l}', r'\toprule',
-              ' & & ' + ' & '.join(rf'\multicolumn{{3}}{{c}}{{{_tex(METHOD_NAMES.get(m, m))}}}' for m in shown)
-              + r' & \\',
-              ''.join(rf'\cmidrule(lr){{{3 + 3 * k}-{5 + 3 * k}}}' for k in range(len(shown))),
-              f'Mouse & {_tex(label_header)} & ' + ' & '.join('BE & SC & $p$' for _ in shown) + r' & Call \\',
+    lines += [r'\begin{tabular}{' + 'l' * (first - 1) + 'rrr' * len(shown) + 'l}', r'\toprule',
+              ' ' + '& ' * (first - 1)
+              + ' & '.join(rf'\multicolumn{{3}}{{c}}{{{_tex(METHOD_NAMES.get(m, m))}}}' for m in shown) + r' & \\',
+              ''.join(rf'\cmidrule(lr){{{first + 3 * k}-{first + 2 + 3 * k}}}' for k in range(len(shown))),
+              'Mouse & ' + (f'{_tex(label_header)} & ' if labelled else '')
+              + ' & '.join('BE & SC & $p$' for _ in shown) + r' & Call \\',
               r'\midrule']
     for i, aid in enumerate(animals):
-        if i:
+        if i and len(tables) > 1:
             lines.append(r'\addlinespace')
         for j, (lab, table) in enumerate(tables.items()):
-            cells = [_tex(aid) if j == 0 else '', _tex(lab)]
+            cells = [_tex(aid) if j == 0 else ''] + ([_tex(lab)] if labelled else [])
             for m in shown:
                 key = (aid, lab, m)
                 if key not in votes.index:

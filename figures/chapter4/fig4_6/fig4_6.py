@@ -25,8 +25,9 @@
 #
 # **Reads.** The `hard_predictions` runs of both cohorts (`runs.yaml`): `scores.csv`, `totals.csv`.
 #
-# **Caption notes.** Blocks show the mice the bias check keeps (`KEEP_FLAGGED = False`); the flagged mice are in the
-# run's tables. The models have no overnight change. CRPS sums (lower is better) are in the checks below.
+# **Caption notes.** Every panel shows the mice the bias check keeps (`KEEP_FLAGGED = False`): five blocked and six
+# daily mice on the real runs; the flagged mice are in the run's tables. The models have no overnight change. CRPS sums
+# (lower is better) are in the checks below.
 
 # %%
 import sys
@@ -42,7 +43,7 @@ style()
 banner()
 REBUILD = False                       # True: build data/ again from the runs
 DATA = data_dir()
-KEEP_FLAGGED = False                  # blocks: the mice the bias check flags, too
+KEEP_FLAGGED = False                  # True: the mice the bias check flags, too (labelled 'flagged')
 PANELS = {('pse_block', None): 'blocks: PSE', ('block_convergence', None): 'blocks: share of the normative shift',
           ('hard_a_minus_hard_b', None): 'blocks: Hard-A \u2212 Hard-B',
           ('convergence_100_300', 'masking day'): 'daily: masking days',
@@ -68,9 +69,10 @@ SCORES, TOTALS = read_table(DATA, 'scores'), read_table(DATA, 'totals')
 SCORES['kind'], TOTALS['kind'] = SCORES['kind'].fillna(''), TOTALS['kind'].fillna('')
 display(TOTALS.pivot_table(index=['design', 'readout', 'kind', 'group'], columns=['model', 'laser_learning'],
                            values='crps_sum').round(3))
-print('blocked mice:', SCORES[SCORES['design'] == 'blocked'].groupby('group')['animal'].unique().to_dict())
+for design, mice in SCORES.groupby('design'):
+    print(f'{design} mice:', {g: sorted(m['animal'].unique()) for g, m in mice.groupby('group')})
 if not KEEP_FLAGGED:
-    SCORES = SCORES[(SCORES['design'] != 'blocked') | (SCORES['group'] == 'kept')]
+    SCORES = SCORES[SCORES['group'] == 'kept']
 
 # %% [markdown]
 # ## Figure
@@ -88,12 +90,12 @@ tall = [p for p in present if p[0] in ('pse_block', 'block_convergence')]
 short = [p for p in present if p not in tall]
 heights = [max([rows[p] for p in tall], default=1), max([rows[p] for p in short], default=1)]
 fig = plt.figure(figsize=(WIDTH, 0.12 * sum(heights) + 2.4))
-outer = fig.add_gridspec(2, 1, height_ratios=heights, hspace=0.6, left=0.22, right=0.98, top=0.86)
+outer = fig.add_gridspec(2, 1, height_ratios=heights, hspace=0.6, left=0.22, right=0.95, top=0.86)
 axes = ([fig.add_subplot(outer[0].subgridspec(1, 2, wspace=1.1)[0, i]) for i in range(len(tall))]
         + [fig.add_subplot(outer[1].subgridspec(1, 3, wspace=1.1)[0, i]) for i in range(len(short))])
 for n, (ax, p) in enumerate(zip(axes, tall + short)):
     plot_readout(SCORES, p[0], kind=p[1], ax=ax)
-    ax.set_xlabel(textwrap.fill(ax.get_xlabel(), 30))
+    ax.set_xlabel(textwrap.fill(ax.get_xlabel(), 24))              # the daily labels overhang the right edge
     ax.tick_params(axis='y', labelsize=6)
     ax.set_title(PANELS[p])
     if n == 0:

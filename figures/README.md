@@ -69,7 +69,7 @@ Building needs the runs on this machine (`sc-fetch results ...`). Figs 4.1 and 5
 |---|---|---|
 | `chapter4/fig4_1` | C–E: BE and SC on one trial, their update matrices at the median fits (A–B are drawings) | `sound_cat_disrnn` or `sound_cat` |
 | `chapter4/fig4_5` | the calls: each call's matrices, the shares on both splits; `fig4_5_split2` | either |
-| `chapter4/tab4_1` | each mouse's errors, p-values and calls on both splits (LaTeX) | either |
+| `chapter4/tab4_1` | each mouse's errors, p-values and calls, a table per split (LaTeX) | either |
 | `chapter4/fig4_6` | the Hard phases predicted from the Uniform fits | either |
 | `chapter5/fig5_2` | absolute fit on both splits, the sweep, held-out likelihoods | either |
 | `chapter5/fig5_3` | the all-mice network's latents (ABCD, E), the synthetic check (F), after errors (G) | `sound_cat_disrnn` |

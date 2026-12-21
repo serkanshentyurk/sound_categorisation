@@ -107,6 +107,11 @@ for ax in axes.ravel():
         ax.set_axis_off()
     elif ax.get_legend() is not None and ax is not axes[0, 0] and ax is not axes[1, 0]:
         ax.get_legend().remove()
+fig.legend(*legend_handles(axes[0, 0]), frameon=False, ncol=7, loc='lower center', bbox_to_anchor=(0.5, 1.0),
+           handlelength=1.5, columnspacing=1.0)                     # above the panels: inside, it covers the points
+axes[0, 0].get_legend().remove()
+if axes[1, 0].get_legend() is not None:
+    axes[1, 0].legend(*legend_handles(axes[1, 0]), frameon=False, loc='upper left')
 shrink(fig, 6.5)
 plt.tight_layout(w_pad=0.6, h_pad=0.8)
 

@@ -161,3 +161,10 @@ def test_calls_latex():
     tied = _calls([('M3', 'Split', False, ('SC', 0.01, 0.030, 0.020), ('BE', 0.04, 0.025, 0.028))])
     assert r'0.040 & Tied \\' in V.calls_latex({'2': tied}, call_names={'Split': 'Tied'})   # beside the splits
     assert r'0.040 & Split \\' in V.calls_latex({'2': tied})
+    single = V.calls_latex({'1': one}, label_header=None)                                  # one split, no column
+    assert r'\begin{tabular}{lrrrrrrl}' in single and r'\cmidrule(lr){2-4}\cmidrule(lr){5-7}' in single
+    assert r'Mouse & BE & SC & $p$ & BE & SC & $p$ & Call \\' in single and r'\addlinespace' not in single
+    assert r'M\_1 & 10.00 & 12.00 & 0.200 & \textbf{10.10} & 12.50 & $<$0.001 & BE \\' in single.splitlines()
+    assert single.splitlines()[5].startswith(' & \\multicolumn{3}{c}{Grid search}')
+    with pytest.raises(ValueError, match='one assignment table'):
+        V.calls_latex({'1': one, '2': two}, label_header=None)

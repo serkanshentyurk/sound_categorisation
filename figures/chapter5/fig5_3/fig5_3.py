@@ -185,7 +185,7 @@ display(read_table(DATA, 'after_tests').round(4))
 # %%
 first = int(SCORED['task'].iloc[0])
 fig = plt.figure(figsize=(WIDTH, 7.0))
-outer = fig.add_gridspec(3, 1, height_ratios=[1.35, 0.8, 0.9], hspace=0.62)
+outer = fig.add_gridspec(3, 1, height_ratios=[1.35, 0.8, 0.9], hspace=0.8)
 top = outer[0].subgridspec(1, 4, width_ratios=[1.75, 0.05, 0.3, 1.25], wspace=0.05)
 shown = [(t, c, latents.n_open(one(B, 'score', t))) for t, c in zip(SCORED['task'][:3], SCORED['copy'][:3])]
 shown = [(t, c, n) for t, c, n in shown if n]                    # a copy with no open latent has no row to draw
@@ -194,6 +194,7 @@ for k, (task, copy, _) in enumerate(shown):
     ax = fig.add_subplot(strips[k, 0])
     plots.plot_bottlenecks(one(B, 'score', task), open_only=True, colourbar=False, ax=ax)
     ax.tick_params(labelsize=6)
+    plt.setp(ax.get_xticklabels(), rotation=90, ha='center')       # at 60 degrees the column names overlap
     ax.set_xlabel('')
     ax.set_ylabel(f'copy {copy}')
     if k < len(shown) - 1:
@@ -249,6 +250,7 @@ for k, row in enumerate(STRENGTHS.itertuples()):
         continue
     plots.plot_bottlenecks(rows, open_only=True, colourbar=False, ax=ax)
     ax.tick_params(labelsize=6)
+    plt.setp(ax.get_xticklabels(), rotation=90, ha='center')
     for text in list(ax.texts):                                  # three across: too narrow for the values (A has them)
         if text.get_gid() != 'letter':
             text.remove()

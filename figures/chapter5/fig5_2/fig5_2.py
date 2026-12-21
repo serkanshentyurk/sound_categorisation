@@ -102,6 +102,8 @@ for i, s in enumerate(SPLITS):
                   handletextpad=0.3, columnspacing=1.2)
 ax = fig.add_subplot(grid[2, 0])
 plots.plot_sweep(CURVES, CHOSEN, sweep.ALL, fold=0, ax=ax)
+ax.legend(*legend_handles(ax), frameon=False, ncol=4, loc='upper center', bbox_to_anchor=(0.5, -0.34),
+          handlelength=1.5, columnspacing=1.0)                      # below the axes: inside, it covers the points
 ax.set_title('all mice, split 1, fold 0')
 letter(ax, 'C', x=-0.18)
 ax = fig.add_subplot(grid[2, 1])

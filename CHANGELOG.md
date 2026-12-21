@@ -3,6 +3,14 @@
 
 ## Unreleased
 
+- **Figure layout fixes after the first real build (21 December 2026).** No number changes. Fig 4.6 fits the
+  150 mm width (it came out at 152 mm: the daily panels' axis labels overhung the right edge) and leaves out the
+  mice the bias check flags in every panel, the daily ones too (`KEEP_FLAGGED`, as before, puts them back);
+  Fig 5.2 C's legend goes below the axes and the sweep appendix's above the panels (inside, they covered the
+  points); Fig 5.3 A and E write the bottleneck columns' names upright (at 60 degrees they overlapped). Table 4.1
+  is a table per split, `tab4_1.tex` and `tab4_1_split2.tex` (both in one, 38 rows, were taller than the page);
+  `validation.calls_latex(label_header=None)` leaves out the splits' column for one table. The figures no longer
+  log matplotlib's warning that `plt.show()` cannot show a figure under `make.py`.
 - **The thesis figures get a folder of their own (20 December 2026).** No number changes. `figures/` holds one
   folder per figure (`figures/README.md`): its script and notebook, the same cells kept in step by jupytext (now in
   the `dev` extra), which build the numbers the figure draws into the folder's `data/` (with `meta.json`: the runs,

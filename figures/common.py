@@ -22,6 +22,7 @@ import os
 import platform
 import subprocess
 import sys
+import warnings
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -41,6 +42,8 @@ try:                                                   # Jupyter shows tables; a
     from IPython.display import display
 except ImportError:                                    # pragma: no cover - IPython comes with Jupyter
     display = print
+
+warnings.filterwarnings('ignore', message='FigureCanvasAgg is non-interactive')  # plt.show() under make.py
 
 __all__ = ['FIGURES', 'SYNTHETIC', 'WIDTH', 'WIDTH_MM', 'SCALE', 'MATRIX_CMAP', 'RUNS', 'Path', 'UpdateMatrix', 'np',
            'pd', 'plt', 'display', 'style', 'register', 'find_run', 'data_dir', 'needs_build', 'write_tables',
