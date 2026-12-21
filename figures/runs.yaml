@@ -1,0 +1,57 @@
+# The runs the figures read, pinned by id, so that a figure does not change when a newer run becomes `latest`.
+# Change an id here, then build again what reads it:   python figures/make.py --rebuild fig5_2
+# Each figure's meta.json (in its data/) records the ids it was built from.
+#
+# `synthetic` is what SC_NB_SYNTHETIC=1 reads (the runs sc-make-synthetic-run writes): each cohort's latest run;
+# for model identification, the newest run whose fits use that split.
+
+real:
+  cohort: all-mice                          # the 19 mice
+  example_mouse: SS02                       # Fig 5.3: the mouse whose session and update rules are drawn
+  model_identification:                     # model_identification/all-mice: calls, fits, range check
+    session: 2026-11-30_1603_92f93bc        # split 1
+    last: 2026-12-09_1414_a550f79_split2    # split 2
+  noise_floor:                              # noise_floor/all-mice
+    session: 2026-11-30_1721_92f93bc
+    last: 2026-12-09_1414_a550f79_split2
+  disrnn:                                   # disrnn/all-mice
+    session: 2026-12-06_1957_2847500
+    last: 2026-12-09_1417_a550f79_split2
+  gru:                                      # disrnn/all-mice GRU-only runs (sc-disrnn-train --gru-only, rate 5e-4):
+    session: 2026-12-16_2152_8a883d1_gru-lr #   their GRU replaces the disRNN runs' own
+    last: 2026-12-16_2152_8a883d1_gru-lr-split2
+  reference:                                # where a correct model lands: the synthetic cohort's noise floor
+    cohort: synthetic_uniform_learning_k100
+    noise_floor:
+      session: 2026-11-25_1318_5f14619
+      last: 2026-12-09_1414_a550f79_split2
+  check:                                    # the disRNN's synthetic check (20 BE and 20 SC synthetic mice)
+    cohort: synthetic_uniform_learning_k100_first20
+    disrnn: 2026-12-05_1139_7830bc3
+    gru: 2026-12-16_2152_8a883d1_gru-lr
+  validation:                               # SBI and grid-search validation on the synthetic cohort (Figs 4.3-4.4)
+    cohort: synthetic_uniform_learning_k100
+    model_identification: 2026-11-17_2358_195866b
+  hard_predictions:                         # Fig 4.6
+    behaviour1-cohort: 2026-12-01_0138_39465c3
+    opto1-cohort: 2026-12-01_1433_39465c3
+
+synthetic:
+  cohort: synthetic_uniform
+  example_mouse: null                       # the first mouse
+  model_identification: {session: newest, last: newest}
+  noise_floor: {session: latest, last: latest}
+  disrnn: {session: latest, last: latest}
+  gru: {session: null, last: null}          # the disRNN run's own GRU
+  reference:
+    cohort: synthetic_uniform
+    noise_floor: {session: latest, last: latest}
+  check:
+    cohort: synthetic_uniform
+    disrnn: latest
+    gru: null
+  validation:
+    cohort: synthetic_uniform
+    model_identification: newest
+  hard_predictions:
+    synthetic: latest

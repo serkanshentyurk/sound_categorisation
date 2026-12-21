@@ -22,7 +22,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev]"            # pulls behav_utils (with its store extra) from its tagged git release
       - name: Lint
-        run: ruff check sound_categorisation tests
+        run: ruff check sound_categorisation tests figures
       - name: Entry points resolve
         run: sc-reports --help >/dev/null && sc-grid-search --help >/dev/null && sc-consensus --help >/dev/null
       - name: Project unit tests

@@ -1,0 +1,104 @@
+"""
+The runs of chapters 4 and 5, read as ``runs.yaml`` pins them: model identification on both splits (calls, fits),
+the noise floors, the disRNN runs with the GRU-only runs' GRU in place of their own, and where a correct model lands
+on the synthetic cohort. Only the build cells use it; the figure cells read ``data/``.
+
+    from model_runs import *
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pandas as pd
+from sound_categorisation.data.paths import model_id_dir
+from sound_categorisation.disrnn import score
+from sound_categorisation.inference.cv_utils import posterior_medians
+from sound_categorisation.inference.noise_floor import true_model_band
+
+from common import RUNS, find_run
+
+__all__ = ['SPLITS', 'CALL_ORDER', 'COHORT', 'model_run', 'floor_run', 'read_calls', 'read_medians', 'disrnn_dir',
+           'disrnn_tables', 'band']
+
+SPLITS = {'session': 'split 1', 'last': 'split 2'}       # split 1: two contiguous folds; split 2: the last session
+CALL_ORDER = ('BE', 'SC', 'Unclear', 'Split')
+TABLES = ('summary', 'matrices', 'curves', 'chosen', 'after_errors')
+COHORT = RUNS['cohort']
+
+
+def model_run(split: str, *, required: bool = True) -> Path | None:
+    """The model-identification run of ``split`` (its calls and its fits)."""
+    return find_run('model_identification', COHORT, RUNS['model_identification'][split], split, required=required)
+
+
+def floor_run(split: str, *, required: bool = True) -> Path | None:
+    return find_run('noise_floor', COHORT, RUNS['noise_floor'][split], split, required=required)
+
+
+def read_calls(run: Path, distribution: str = 'uniform') -> pd.DataFrame:
+    """The consensus' assignments: each mouse's votes and call (``Consensus``)."""
+    return pd.read_csv(run / 'consensus' / distribution / 'assignments.csv')
+
+
+def read_medians(run: Path, animals=None) -> pd.DataFrame:
+    """Each mouse's pooled-SBI posterior median (``cv_utils.posterior_medians``), for ``animals`` (default all)."""
+    medians = posterior_medians(model_id_dir(run, 'sbi', 'update_matrix', 'uniform', 'pooled'))
+    if medians.empty:
+        raise SystemExit(f'{run.name} has no pooled-SBI fits (sbi/update_matrix/uniform/pooled)')
+    return medians if animals is None else medians[medians['animal'].isin(list(animals))]
+
+
+def disrnn_dir(split: str, *, required: bool = True) -> Path | None:
+    """The split's folder of the register's disRNN run."""
+    run = find_run('disrnn', COHORT, RUNS['disrnn'][split], split, required=required)
+    if run is not None and not (run / split).is_dir():
+        if required:
+            raise SystemExit(f'{run} has no {split}/ folder')
+        return None
+    return None if run is None else run / split
+
+
+def _scored_with(directory: Path, split: str) -> bool:
+    """Whether a split's scores used the register's fits and floor (``meta_summary.json``); prints the answer."""
+    meta = directory / 'meta_summary.json'
+    args = json.loads(meta.read_text())['args'] if meta.exists() else {}
+    mrun, frun = model_run(split, required=False), floor_run(split, required=False)
+    want_fits = f'{COHORT}/{mrun.name}' if mrun is not None else '?'
+    want_floor = frun.name if frun is not None else '?'
+    same = str(args.get('fits_run_id')) == want_fits and str(args.get('floor_run_id')) == want_floor
+    print(f"{directory.parent.name}/{split}: scored with fits {args.get('fits_run_id')} and floor "
+          f"{args.get('floor_run_id')}: {'as the register' if same else 'NOT AS THE REGISTER'}")
+    return same
+
+
+def disrnn_tables(split: str, names=TABLES) -> tuple[dict, dict]:
+    """The split's tables of the disRNN run (``{name: table or None}``), with the GRU-only run's GRU in place of
+    the disRNN run's own (``score.replace_kind``) where the register names one; and the runs read
+    (``{'disrnn': path, 'gru': path}``). Prints whether both were scored with the register's fits and floor."""
+    d = disrnn_dir(split)
+    tables = {n: pd.read_csv(d / f'{n}.csv') if (d / f'{n}.csv').exists() else None for n in names}
+    _scored_with(d, split)
+    used = {'disrnn': d.parent, 'gru': None}
+    gru_id = (RUNS.get('gru') or {}).get(split)
+    if not gru_id:
+        print(f'{SPLITS[split]}: GRU from the disRNN run')
+        return tables, used
+    g = find_run('disrnn', COHORT, gru_id, split, required=False)
+    if g is None or not (g / split).is_dir():
+        print(f'{SPLITS[split]}: GRU run missing; the disRNN run\'s GRU is drawn')
+        return tables, used
+    gru = {n: pd.read_csv(g / split / f'{n}.csv') if (g / split / f'{n}.csv').exists() else None for n in names}
+    tables = {n: score.replace_kind(t, gru[n]) for n, t in tables.items()}
+    _scored_with(g / split, split)
+    used['gru'] = g
+    return tables, used
+
+
+def band(split: str) -> tuple | None:
+    """Where a correct model lands over its noise floor on the split (the synthetic cohort's true model, 10-90 %),
+    or None without the reference floor run."""
+    ref = RUNS['reference']
+    run = find_run('noise_floor', ref['cohort'], ref['noise_floor'][split], split, required=False)
+    return None if run is None else true_model_band(pd.read_csv(run / 'noise_floor.csv'), split)

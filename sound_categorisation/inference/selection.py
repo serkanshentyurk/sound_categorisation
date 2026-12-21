@@ -159,6 +159,33 @@ def update_matrices(pooled: Dict[str, np.ndarray], fits: Dict[str, Dict[str, flo
     return out
 
 
+def animal_update_matrices(records: List, fits: Dict[str, Dict[str, Dict[str, float]]], n_bins: int, *,
+                           n_sims: int, burn_in: int, seed: int, jobs: int = 1) -> Dict[str, Dict[str, Any]]:
+    """``update_matrices`` for each animal of ``records`` (``data.cohort.select_animals``' records), on all its
+    sessions pooled, at its own fits: ``{animal: {'data': ..., model: ...}}``. ``fits``: ``{animal: {model:
+    parameters}}`` (``cv_utils.fits_by_animal``); an animal without fits is left out. ``jobs`` animals at a time
+    (joblib); the result does not depend on it. The appendix's conditional psychometric curves (the manuscript's
+    Fig S4C-D) read these."""
+    from joblib import Parallel, delayed
+    todo = [r for r in sorted(records, key=lambda r: r.animal_id) if r.animal_id in fits]
+    out = Parallel(n_jobs=jobs)(
+        delayed(update_matrices)(pool_arrays(r.sessions), fits[r.animal_id], n_bins, n_sims=n_sims,
+                                 burn_in=burn_in, seed=seed) for r in todo)
+    return dict(zip([r.animal_id for r in todo], out))
+
+
+def model_matrix(model, params: Dict[str, float], n_bins: int, *, n_sessions: int = 40, n_trials: int = 500,
+                 burn_in: int, seed: int) -> np.ndarray:
+    """The model's own update matrix at ``params``, apart from any animal's trials: its choices on ``n_sessions``
+    uniform sessions of ``n_trials`` trials (each after a fresh burn-in of ``burn_in`` trials, the sessions drawn
+    from ``np.random.default_rng(seed)``), pooled and scored as an animal's held-out matrix is
+    (``empirical_target``). Chapter 4's Fig 4.1 E draws it at the mice's median fits."""
+    from sound_categorisation.inference.simulator import simulate_sessions
+    sessions = simulate_sessions(str(model).lower(), params, ['uniform'] * n_sessions, n_trials, burn_in,
+                                 np.random.default_rng(seed))
+    return empirical_target(pool_arrays(sessions), 'update_matrix', n_bins)
+
+
 def _safe_condition(net, sessions: List, n_posterior_samples: int
                     ) -> Dict[str, float] | None:
     """Condition; return the point-estimate dict, or None if the obs is

@@ -114,6 +114,8 @@ cli/                 entry points (pyproject [project.scripts]): sc-reports, sc-
 slurm/               env.sh (module, conda env, threads; sourced by every job and by load-env), the job
                      scripts, submit.sh (array size from inference/tasks.py)
 notebooks/           the story, one notebook per chapter (notebooks/README.md); nb_setup.py
+figures/             the thesis figures, one folder per figure: a script and a notebook of the same cells, the
+                     run register runs.yaml, make.py (figures/README.md); data and PDFs stay out of git
 tests/               unit/ (fast) · e2e/ (report pipeline on synthetic data, pinned reference) · fit/ (torch) ·
                      disrnn/ (JAX)
 docs/                runs.md (every command and where it writes), results_guide.md, prior_variants.md
@@ -193,11 +195,14 @@ Each Hard session is therefore one switch, and the trajectory is per session, no
 
 ## Notebooks
 `notebooks/README.md` lists them, what each reads and how to run them. Each says what produced its tables and
-how to run that, reads the run `latest` points at (`notebooks/nb_setup.py: open_run`; `40` pins its runs in its
-first code cell instead), and walks one animal through the library pipeline before showing the cohort. CI
-executes `00`, `10` to `13`, `20` and `21` (`nbmake`) against `sc-make-synthetic-run` output with
-`SC_NB_SYNTHETIC=1`; `14`, `15` and `40` need the disRNN environment and `90` and `91` the SBI runs, so CI does
-not run them.
+how to run that, reads the run `latest` points at (`notebooks/nb_setup.py: open_run`), and walks one animal
+through the library pipeline before showing the cohort. CI executes `00`, `10` to `13`, `20` and `21` (`nbmake`)
+against `sc-make-synthetic-run` output with `SC_NB_SYNTHETIC=1`; `14` and `15` need the disRNN environment and `90`
+and `91` the SBI runs, so CI does not run them.
+
+The thesis figures are not notebooks of the story but `figures/` (figures/README.md): one folder per figure, its
+script and notebook the same cells (jupytext), reading the runs `figures/runs.yaml` pins, writing the numbers it
+draws to its `data/` and drawing from them only.
 
 ## Conventions
 - Verbs: `load_`, `select_`, `filter_`, `compute_`, `plot_`; results are typed; plotters draw only.

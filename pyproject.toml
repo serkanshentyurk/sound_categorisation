@@ -19,7 +19,7 @@ fit = ["torch==2.14.1", "sbi==0.26.1", "hmmlearn"]
 # Thesis analysis 5 (disRNN and the GRU), in its own environment (SETUP.md). Pinned, unlike the rest: networks
 # trained on one machine are read on the other, and disentangled-rnns 0.2.0 renamed the saved parameters.
 disrnn = ["disentangled-rnns==0.2.0", "jax==0.10.2", "dm-haiku==0.0.17"]
-dev = ["pytest", "ruff", "nbmake", "ipykernel", "jupyterlab"]
+dev = ["pytest", "ruff", "nbmake", "ipykernel", "jupyterlab", "jupytext"]
 
 [project.scripts]
 sc-reports         = "sound_categorisation.reports.cli:main"
@@ -66,9 +66,13 @@ markers = [
 [tool.ruff]
 line-length = 110
 target-version = "py311"
-src = ["sound_categorisation", "tests"]
-extend-exclude = ["notebooks", "arpit"]
+src = ["sound_categorisation", "tests", "figures"]
+extend-exclude = ["notebooks", "arpit", "figures/*/*/*.ipynb"]   # a figure's notebook is its script, linted
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
 ignore = ["E501", "B008", "B905", "UP006", "UP007", "UP035"]
+
+[tool.ruff.lint.per-file-ignores]
+# a figure finds figures/common.py, then imports it whole: imports after code, star imports
+"figures/*/*/*.py" = ["E402", "F403", "F405", "I001"]

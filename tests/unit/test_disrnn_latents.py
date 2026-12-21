@@ -298,6 +298,19 @@ def test_one_network(_close):
     assert {'sound', 'prev. choice', 'mouse', 'L0', 'L1', 'choice'} <= labels and 'L2' not in labels
 
 
+def test_n_open_and_orient_trace():
+    b = latents.bottleneck_table(_params(*_three()))
+    assert latents.n_open(b) == 2                                                 # latents 0 and 1; 2 is shut
+    assert latents.n_open(b, threshold=0.1) == 1
+    _, readouts = _rules(lambda v, s, c: -0.5 * v, weight=-2.0)                    # latent 0 of task 3: flipped
+    trace = pd.DataFrame({'trial': [0, 1], 'stimulus': [-0.5, 0.5], 'latent 0': [0.3, -0.2], 'latent 1': [1.0, 2.0]})
+    up = latents.orient_trace(trace, readouts, 'score', 3)
+    assert list(up.columns) == list(trace.columns)
+    assert up['latent 0'].tolist() == [-0.3, 0.2] and up['latent 1'].tolist() == [1.0, 2.0]   # no readouts: kept
+    assert latents.orient_trace(trace, readouts, 'score', 4).equals(trace)        # another network: kept
+    assert trace['latent 0'].tolist() == [0.3, -0.2]                              # the input is left alone
+
+
 def test_bottlenecks_open_only(_close):
     _, obs, between, choice = _three()
     b = latents.bottleneck_table(_params([0.2, OPEN, SHUT], obs, between, choice, all_mice=True))

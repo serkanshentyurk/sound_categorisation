@@ -7,6 +7,7 @@ exercised directly here (torch-free).
 """
 
 import numpy as np
+import pandas as pd
 import pytest
 
 # ── params_to_str ────────────────────────────────────────────────────────────
@@ -213,6 +214,18 @@ class TestPosteriorMedians:
         got = table.set_index(['animal', 'model', 'param'])['value']
         assert got[('A', 'BE', 'eta_learning')] == pytest.approx(0.3) and got[('A', 'SC', 'gamma')] == 0.9
         assert 'B' not in set(table['animal'])
+
+    def test_fits_by_animal_and_median_fit(self):
+        from sound_categorisation.inference.cv_utils import MEDIAN_COLUMNS, fits_by_animal, median_fit
+        rows = pd.DataFrame([('A', 'BE', 'eta', 0.1), ('A', 'BE', 'sigma', 0.2), ('A', 'SC', 'gamma', 0.9),
+                             ('B', 'BE', 'eta', 0.3), ('B', 'BE', 'sigma', 0.4), ('C', 'BE', 'eta', 0.8),
+                             ('C', 'BE', 'sigma', 0.0)], columns=MEDIAN_COLUMNS)
+        fits = fits_by_animal(rows)
+        assert fits['A'] == {'BE': {'eta': 0.1, 'sigma': 0.2}, 'SC': {'gamma': 0.9}} and set(fits['B']) == {'BE'}
+        assert median_fit(rows, 'BE') == pytest.approx({'eta': 0.3, 'sigma': 0.2})
+        assert median_fit(rows, 'BE', animals=['A', 'B']) == pytest.approx({'eta': 0.2, 'sigma': 0.3})
+        with pytest.raises(KeyError, match='no .SC. fits'):
+            median_fit(rows, 'SC', animals=['B'])
 
     def test_empty_directory(self, tmp_path):
         from sound_categorisation.inference.cv_utils import MEDIAN_COLUMNS, posterior_medians

@@ -23,6 +23,7 @@ sound_categorisation/                 ← repo root (pyproject.toml, config.yaml
 ├── sound_categorisation/             the project package, one folder per stage of the pipeline
 ├── slurm/                            env.sh (the cluster environment), job scripts, submit.sh
 ├── notebooks/                        the story, one notebook per chapter (notebooks/README.md); nb_setup.py
+├── figures/                          the thesis figures, one folder per figure (figures/README.md)
 ├── tests/                            unit/ (fast) · e2e/ (report pipeline on synthetic data) · fit/ (torch) · disrnn/ (JAX)
 ├── docs/                             runs.md (every command and where it writes), results_guide.md
 └── config.yaml                       cohorts, column mappings, session_presets, session_types

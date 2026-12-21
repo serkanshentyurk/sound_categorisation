@@ -1,0 +1,82 @@
+# Thesis figures
+
+One folder per figure: the code that draws it, as a script and a notebook holding the same cells. The code is in
+git; each figure's numbers (`data/`) and its PDF stay on your machine (the repository is public).
+
+```
+figures/
+  README.md          this file
+  runs.yaml          the run register: every run id a figure reads
+  common.py          page width (150 mm), print style, data/ and meta.json, saving, panel letters
+  model_runs.py      chapters 4-5: model identification, floors, disRNN and GRU runs as runs.yaml pins them
+  make.py            sync the pairs, run the figures headless, collect the PDFs for Overleaf
+  chapter4/
+    fig4_1/
+      fig4_1.py      the figure, as cells (jupytext percent format)
+      fig4_1.ipynb   the same cells
+      data/          not in git: the numbers drawn (CSV) and meta.json (runs, commit, versions)
+      fig4_1_CDE.pdf not in git
+  chapter5/  appendix/  ...
+  _overleaf/         not in git: every PDF and table in one folder, to upload
+```
+
+## The cells of a figure
+
+1. **Setup**: imports, `REBUILD = False`, the figure's settings.
+2. **Build**: only when `data/` is missing or `REBUILD` is set. Reads the runs that `runs.yaml` names (and the
+   snapshot where needed), computes what no run wrote (seeded), writes `data/*.csv` and, last, `data/meta.json`.
+3. **Checks**: the numbers the text quotes, intermediate tables and plots.
+4. **Figure**: drawn from `data/` only, with the package's single-panel plotters; panel letters.
+5. **Save**: the PDF, at the 150 mm text width (it prints its size, and says so if it is wider).
+
+So a change of style never needs a run or the cluster: edit the figure cell and run the figure again. A change of
+content that needs other numbers goes in the build cell (or the package), then `--rebuild`.
+
+## Commands
+
+From the repository, in `sound_cat` (or `sound_cat_disrnn`, which every figure runs in):
+
+```bash
+python figures/make.py --list                # each figure, when its data/ was built, its PDFs
+python figures/make.py fig4_5                # one figure (draws from data/, builds it if missing)
+python figures/make.py --chapter 4           # one chapter; A is the appendix
+python figures/make.py --rebuild fig5_2      # read the runs again (after changing runs.yaml)
+python figures/make.py --collect             # every PDF and .tex into figures/_overleaf/, to upload
+python figures/make.py --strip               # clear the notebooks' outputs before a commit
+```
+
+`make.py` syncs each script with its notebook (jupytext; the newer file wins) before it runs them, and writes each
+figure's output to `<name>.log` in its folder. To work on a figure interactively, open its notebook in Jupyter
+(`jupyter lab figures/`): with jupytext installed, saving the notebook updates the script too. Editing a notebook
+where jupytext is not installed lets the pair drift until the next `make.py` run, which keeps the newer one.
+
+Building needs the runs on this machine (`sc-fetch results ...`). Figs 4.1 and 5.3 build in `sound_cat_disrnn`
+(they simulate the models, and 5.3 runs a network); every figure draws in either environment.
+
+## Rules
+
+- The figure cell reads `data/` only.
+- Analysis lives in the package; a figure holds which runs, which package calls, the checks and the layout.
+- Run ids live in `runs.yaml`, nowhere else; `meta.json` records the ones each `data/` was built from.
+- Commit the notebooks without outputs (`make.py --strip`): outputs carry the real numbers, and the repository is
+  public. A unit test fails on a notebook with outputs or a pair out of step.
+- `SC_NB_SYNTHETIC=1` reads the synthetic runs (`sc-make-synthetic-run`) and writes `data_synthetic/` and
+  `<name>.synthetic.pdf`, which `--collect` skips: a synthetic figure never reaches Overleaf.
+
+## The figures here
+
+| figure | shows | builds in |
+|---|---|---|
+| `chapter4/fig4_1` | C–E: BE and SC on one trial, their update matrices at the median fits (A–B are drawings) | `sound_cat_disrnn` or `sound_cat` |
+| `chapter4/fig4_5` | the calls: each call's matrices, the shares on both splits; `fig4_5_split2` | either |
+| `chapter4/tab4_1` | each mouse's errors, p-values and calls on both splits (LaTeX) | either |
+| `chapter4/fig4_6` | the Hard phases predicted from the Uniform fits | either |
+| `chapter5/fig5_2` | absolute fit on both splits, the sweep, held-out likelihoods | either |
+| `chapter5/fig5_3` | the all-mice network's latents (ABCD, E), the synthetic check (F), after errors (G) | `sound_cat_disrnn` |
+| `appendix/figA_sweep` | the sweep: fit and open bottlenecks against the strength | either |
+| `appendix/figA_overfitting` | round-1 training curves of six one-mouse networks | either |
+| `appendix/figA_conditional` | conditional psychometric curves by call | either |
+| `appendix/figA_parameters` | BE and SC parameters per mouse, by call | either |
+
+Drawings (4.1 A–B, 5.1 and the others the plan lists) go in their figure's folder as their source (SVG or .drawio)
+and the PDF exported from it; `--collect` takes those PDFs too.

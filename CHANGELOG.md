@@ -3,6 +3,19 @@
 
 ## Unreleased
 
+- **The thesis figures get a folder of their own (20 December 2026).** No number changes. `figures/` holds one
+  folder per figure (`figures/README.md`): its script and notebook, the same cells kept in step by jupytext (now in
+  the `dev` extra), which build the numbers the figure draws into the folder's `data/` (with `meta.json`: the runs,
+  the commit, the versions) only when they are missing or `REBUILD` is set, then draw from `data/` alone, at the
+  150 mm text width of UCL's margins. `figures/runs.yaml` pins every run a figure reads (notebook 40's register);
+  `figures/make.py` syncs the pairs, runs the figures headless, clears the notebooks' outputs and collects the PDFs
+  for Overleaf. `data/`, PDFs, `.tex` tables and logs stay out of git. Notebook 40 is split into Figs 4.1 C–E, 4.5,
+  Table 4.1, 5.2 (its 4.6), 5.3 (its 4.8) and four appendix figures, and removed; Fig 4.6 (the Hard phases predicted
+  from the Uniform fits) is new, from notebook 11's panels. What notebook 40 computed itself moved into the package:
+  `selection.model_matrix` (a model's update matrix at a fit, on fresh uniform sessions) and
+  `animal_update_matrices` (`update_matrices` for each animal at its own fits), `cv_utils.fits_by_animal` and
+  `median_fit`, `latents.orient_trace` and `n_open`. A unit test fails on a figure notebook with outputs or out of
+  step with its script; CI lints `figures/`.
 - **The sweep's learning rate is a setting of the run (16 December 2026).** `sc-disrnn-train --learning-rate`
   (round 1; kept in `plan.json`, which round 2 reads, so every later call of the run gives the same) sets Adam's rate
   after the warm-up; `sweep.make_plan(learning_rate=)`, `settings.DISRNN_LEARNING_RATE` (5e-3, the paper's) unless

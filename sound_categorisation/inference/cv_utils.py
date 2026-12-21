@@ -328,3 +328,26 @@ def posterior_medians(results_dir) -> pd.DataFrame:
         rows += [{'animal': d['animal_id'], 'model': d['model'], 'param': p, 'value': float(v)}
                  for p, v in estimate.items()]
     return pd.DataFrame(rows, columns=MEDIAN_COLUMNS)
+
+
+def fits_by_animal(medians: pd.DataFrame) -> dict:
+    """``posterior_medians``' rows as ``{animal: {model: {param: value}}}``, the fits ``selection.update_matrices``
+    and ``animal_update_matrices`` take."""
+    return {animal: {model: g.set_index('param')['value'].astype(float).to_dict()
+                     for model, g in rows.groupby('model')}
+            for animal, rows in medians.groupby('animal')}
+
+
+def median_fit(medians: pd.DataFrame, model: str, animals=None) -> dict:
+    """One model's parameters at the median over the animals of their fits (``posterior_medians``' rows; ``animals``:
+    the ones to take, default all): ``{param: value}``, each parameter's median on its own.
+
+    Raises:
+        KeyError: no fit of ``model`` among those animals.
+    """
+    rows = medians[medians['model'] == model]
+    if animals is not None:
+        rows = rows[rows['animal'].isin(list(animals))]
+    if rows.empty:
+        raise KeyError(f'no {model!r} fits for these animals')
+    return rows.groupby('param')['value'].median().astype(float).to_dict()

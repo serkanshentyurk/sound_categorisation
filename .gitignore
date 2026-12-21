@@ -10,7 +10,12 @@ fitter_errors.log
 .ipynb_checkpoints/
 outputs/
 todo.txt
-figures/
+figures/**/data/
+figures/**/data_synthetic/
+figures/**/*.pdf
+figures/**/*.tex
+figures/**/*.log
+figures/_overleaf/
 /reports/
 arpit/
 *.egg-info/

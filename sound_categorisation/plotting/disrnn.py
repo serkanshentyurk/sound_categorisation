@@ -13,7 +13,7 @@ one panel each, from the run's tables (no JAX):
     <split>/latents/*.csv    sc-disrnn-latents     plot_open_counts and plot_by_strength on latents.open_counts,
                                                    plot_bottlenecks, plot_graph, plot_update_rule, plot_choice_rule
     disrnn.synthetic         notebook 15           plot_tracking (session_trace), plot_by_model (tracking_table)
-    disrnn.latents           notebook 40           plot_latent_session (latent_trace: a network's latents over one of
+    disrnn.latents           figures/ (Fig 5.3)    plot_latent_session (latent_trace: a network's latents over one of
                                                    a mouse's sessions)
 
     plot_sweep(curves, chosen, 'SS02')

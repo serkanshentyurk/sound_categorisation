@@ -157,7 +157,7 @@ choice through a linear readout of its state, so the sound reached the choice on
 synthetic mice it never beat even the history-free disRNN. The new GRU is trained in runs of its own (`--gru-only`,
 round 1: no strengths; checkpoints `settings.GRU_STEPS`, from 250 steps, since the old GRU peaked at its first),
 scored as any run, with the same `--floor-run` and `--fits-run` as the disRNN run, and the notebooks take its GRU in
-place of the disRNN run's (notebook 40's `GRU` and `CHECK_GRU_RUN` register; `SC_NB_GRU_RUN` for notebooks 14 and
+place of the disRNN run's (`gru` and `check: gru` in `figures/runs.yaml`; `SC_NB_GRU_RUN` for notebooks 14 and
 15; `disrnn.score.replace_kind`). `plan.json` and every task file record the GRU's readout (`gru_readout`, none in
 the runs before: the linear one), so the earlier runs still load and score their own GRUs. `--learning-rate` (round 1, kept
 in `plan.json`) sets Adam's rate after the warm-up, 5e-3 unless given: at that rate the GRUs of 8 and 16 units trained

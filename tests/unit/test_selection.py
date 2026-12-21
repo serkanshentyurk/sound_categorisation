@@ -194,3 +194,33 @@ def test_update_matrices_for_the_data_and_each_fit():
     one = [simulated_target('be', be, pooled, 'update_matrix', 6, burn_in=200, seed=7 + k) for k in range(3)]
     np.testing.assert_allclose(got['BE'].matrix, np.nanmean(one, axis=0), atol=1e-12)
     assert got['BE'].n_sources == 3 and np.isfinite(got['SC'].unconditional).all()
+
+
+def test_animal_update_matrices_per_animal_and_jobs():
+    from types import SimpleNamespace
+
+    from behav_utils.data import pool_arrays
+    from sound_categorisation.inference.selection import animal_update_matrices, update_matrices
+    sessions, be = _be_sessions(n=2, n_trials=300)
+    records = [SimpleNamespace(animal_id='M2', sessions=sessions[1:]), SimpleNamespace(animal_id='M1', sessions=sessions),
+               SimpleNamespace(animal_id='M3', sessions=sessions)]                  # M3: no fits, left out
+    fits = {'M1': {'BE': be}, 'M2': {'BE': be, 'SC': _mid(ModelType.SC)}}
+    got = animal_update_matrices(records, fits, 6, n_sims=2, burn_in=200, seed=3)
+    assert list(got) == ['M1', 'M2'] and set(got['M2']) == {'data', 'BE', 'SC'}
+    want = update_matrices(pool_arrays(sessions), fits['M1'], 6, n_sims=2, burn_in=200, seed=3)
+    np.testing.assert_allclose(got['M1']['BE'].matrix, want['BE'].matrix, equal_nan=True)
+    two = animal_update_matrices(records, fits, 6, n_sims=2, burn_in=200, seed=3, jobs=2)
+    np.testing.assert_allclose(two['M2']['SC'].matrix, got['M2']['SC'].matrix, equal_nan=True)
+
+
+def test_model_matrix_is_the_model_on_fresh_uniform_sessions():
+    from behav_utils.data import pool_arrays
+    from sound_categorisation.inference.selection import empirical_target, model_matrix
+    from sound_categorisation.inference.simulator import simulate_sessions
+    be = _mid(ModelType.BE)
+    got = model_matrix('BE', be, 6, n_sessions=3, n_trials=200, burn_in=100, seed=5)
+    assert got.shape == (6, 6) and np.isfinite(got).any()
+    sessions = simulate_sessions('be', be, ['uniform'] * 3, 200, 100, np.random.default_rng(5))
+    np.testing.assert_allclose(got, empirical_target(pool_arrays(sessions), 'update_matrix', 6), equal_nan=True)
+    np.testing.assert_allclose(model_matrix('be', be, 6, n_sessions=3, n_trials=200, burn_in=100, seed=5), got,
+                               equal_nan=True)                                    # seeded; the name in any case

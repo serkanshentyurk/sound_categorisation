@@ -522,6 +522,24 @@ def orientation(readouts: pd.DataFrame) -> pd.DataFrame:
     return weight.apply(lambda w: -1.0 if w < 0 else 1.0).rename('sign').reset_index()
 
 
+def orient_trace(trace: pd.DataFrame, readouts: pd.DataFrame, round_name: str, task: int) -> pd.DataFrame:
+    """``latent_trace``'s table with each ``latent <j>`` column signed by ``orientation`` (up: more B choices), for
+    the network of round ``round_name`` ('choose' or 'score') and task ``task`` of ``readouts`` (a run's
+    ``readouts.csv``). A latent the readouts do not have keeps its sign."""
+    signs = orientation(readouts).set_index(['round', 'task', 'latent'])['sign']
+    out = trace.copy()
+    for column in [c for c in out if c.startswith('latent ')]:
+        out[column] = out[column] * signs.get((round_name, int(task), int(column.split()[-1])), 1.0)
+    return out
+
+
+def n_open(bottlenecks: pd.DataFrame, threshold: float = DISRNN_OPEN_SIGMA) -> int:
+    """How many latents of one network's ``bottleneck_table`` rows are open (their own sigma below ``threshold``):
+    the rows ``plotting.disrnn.plot_bottlenecks(open_only=True)`` draws."""
+    own = bottlenecks.loc[bottlenecks['bottleneck'] == 'latent', 'sigma']
+    return int((own < threshold).sum())
+
+
 def orient(table: pd.DataFrame, readouts: pd.DataFrame) -> pd.DataFrame:
     """``table`` (the rules, choice rules or readouts of networks in ``readouts``) with each latent signed by
     ``orientation``: ``state`` and ``delta`` times the sign; in readouts, ``choice_weight`` and the 10/50/90 % values
