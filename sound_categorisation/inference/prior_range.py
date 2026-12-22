@@ -427,3 +427,44 @@ def comparison_tables(summaries: Dict[str, pd.DataFrame],
     animals = (pd.concat(columns, axis=1).reset_index() if columns
                else pd.DataFrame(columns=['animal_id', 'rep']))
     return {'comparison': pd.DataFrame(counts, columns=COMPARISON_COLUMNS), 'comparison_animals': animals}
+
+
+# =============================================================================
+# THE ANIMALS AGAINST EACH PRIOR (a figure's tables)
+# =============================================================================
+
+COVER_COLUMNS = ['prior', 'model', 'animal_id', 'n_outside', 'near', 'covered']
+OUTSIDE_COUNT_COLUMNS = ['prior', 'model', 'feature', 'n_outside', 'n_judged']
+
+
+def cover_table(summaries: Dict[str, pd.DataFrame], rep: str = 'pooled') -> pd.DataFrame:
+    """Each animal against each prior and model, from the ``summary`` table of each prior (``{prior: summary}``):
+    one row per prior, model and animal of ``rep``, with the statistics outside the central range of the prior set
+    (``n_outside``), whether a simulation lies near the animal (``near``) and whether the model covers it
+    (``covered``: both), as ``comparison_tables`` counts them."""
+    frames = [_covered(s[s['rep'] == rep]).assign(prior=prior) for prior, s in summaries.items()]
+    frames = [f for f in frames if len(f)]
+    if not frames:
+        return pd.DataFrame(columns=COVER_COLUMNS)
+    return pd.concat(frames, ignore_index=True)[COVER_COLUMNS]
+
+
+def _flag(value):
+    """An ``outside`` cell as read back from CSV: True, False or None (the set was too small to say)."""
+    if isinstance(value, str):
+        return {'true': True, 'false': False}.get(value.strip().lower())
+    return None if value is None or (isinstance(value, float) and np.isnan(value)) else bool(value)
+
+
+def outside_counts(animals: Dict[str, pd.DataFrame], rep: str = 'pooled') -> pd.DataFrame:
+    """Per prior, model and feature of ``rep``: how many animals have the feature outside the central range of the
+    prior set (``n_outside``), of the animals it could be judged for (``n_judged``: a set of at least
+    ``MIN_REFERENCE`` draws), from the ``animals`` table of each prior (``{prior: animals}``)."""
+    rows = []
+    for prior, table in animals.items():
+        table = table[table['rep'] == rep]
+        for (model, feature), g in table.groupby(['model', 'feature'], sort=False):
+            flags = [f for f in map(_flag, g['outside']) if f is not None]
+            rows.append({'prior': prior, 'model': model, 'feature': feature, 'n_outside': int(sum(flags)),
+                         'n_judged': len(flags)})
+    return pd.DataFrame(rows, columns=OUTSIDE_COUNT_COLUMNS)

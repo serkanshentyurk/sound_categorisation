@@ -68,6 +68,9 @@ Building needs the runs on this machine (`sc-fetch results ...`). Figs 4.1 and 5
 | figure | shows | builds in |
 |---|---|---|
 | `chapter4/fig4_1` | C–E: BE and SC on one trial, their update matrices at the median fits (A–B are drawings) | `sound_cat_disrnn` or `sound_cat` |
+| `chapter4/fig4_2` | the range check: the mice against what BE and SC simulate under both priors, and what the wider prior costs (`sc-sbi-range` on the split-1 run) | either |
+| `chapter4/fig4_3` | the pooled network's calibration (SBC) and coverage (the validation run's tables) | either |
+| `chapter4/fig4_4` | parameter recovery and the confusion matrices of the voters and the consensus (the validation run's tables) | either |
 | `chapter4/fig4_5` | the calls: each call's matrices, the shares on both splits; `fig4_5_split2` | either |
 | `chapter4/tab4_1` | each mouse's errors, p-values and calls, a table per split (LaTeX) | either |
 | `chapter4/fig4_6` | the Hard phases predicted from the Uniform fits | either |

@@ -3,6 +3,14 @@
 
 ## Unreleased
 
+- **Figs 4.2-4.4 (21 December 2026).** No number changes. `figures/chapter4/fig4_2` draws the range check (`sc-sbi-range`):
+  each mouse against each prior and model (statistics outside the central 99 % of the simulations, none nearby),
+  each statistic's mice outside, and how often a classifier tells each model's simulations apart, per prior;
+  `prior_range.cover_table` and `outside_counts` make its tables from the range run's `summary.csv` and
+  `animals.csv`, and the new `plotting/prior_range.py` draws them (`plot_range_cover`, `plot_outside_counts`,
+  `plot_recognised`). `fig4_3` (the pooled network's calibration and coverage) and `fig4_4` (parameter recovery,
+  the voters' and the consensus' confusion matrices) read the validation run's `tables/` with the existing
+  plotters. `figures/model_runs.py` gains `validation_run` and `read_validation`; the figures print tables whole.
 - **Figure layout fixes after the first real build (21 December 2026).** No number changes. Fig 4.6 fits the
   150 mm width (it came out at 152 mm: the daily panels' axis labels overhung the right edge) and leaves out the
   mice the bias check flags in every panel, the daily ones too (`KEEP_FLAGGED`, as before, puts them back);

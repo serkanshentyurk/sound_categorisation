@@ -44,6 +44,8 @@ except ImportError:                                    # pragma: no cover - IPyt
     display = print
 
 warnings.filterwarnings('ignore', message='FigureCanvasAgg is non-interactive')  # plt.show() under make.py
+pd.set_option('display.width', 160)                    # a plain run prints a table whole
+pd.set_option('display.max_columns', 30)
 
 __all__ = ['FIGURES', 'SYNTHETIC', 'WIDTH', 'WIDTH_MM', 'SCALE', 'MATRIX_CMAP', 'RUNS', 'Path', 'UpdateMatrix', 'np',
            'pd', 'plt', 'display', 'style', 'register', 'find_run', 'data_dir', 'needs_build', 'write_tables',

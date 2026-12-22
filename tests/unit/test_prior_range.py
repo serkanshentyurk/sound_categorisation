@@ -15,9 +15,11 @@ from sound_categorisation.inference.prior_range import (
     SIMULATED_COLUMNS,
     SUMMARY_COLUMNS,
     comparison_tables,
+    cover_table,
     group_designs,
     is_outside,
     nearest_percentile,
+    outside_counts,
     percentile_of,
     range_tables,
     read_acceptance,
@@ -280,3 +282,33 @@ def test_write_comparison_reads_the_priors_simulated_so_far(tmp_path):
     saved = pd.read_csv(tmp_path / 'comparison_animals.csv')
     assert list(saved.columns) == ['animal_id', 'rep', 'manuscript', 'learning']
     assert len(pd.read_csv(tmp_path / 'comparison.csv')) == 4
+
+
+def test_cover_table_marks_each_animal_as_the_comparison_counts_it():
+    """One row per prior, model and animal; covered = nothing outside and a simulation nearby."""
+    other = _summary([('a', 'moments', 'BE', 5, 5, 99.9)])
+    cover = cover_table({'manuscript': pd.concat([_summary(MANUSCRIPT), other]), 'learning': _summary(LEARNING)})
+    assert list(cover.columns) == ['prior', 'model', 'animal_id', 'n_outside', 'near', 'covered']
+    assert len(cover) == 8                                               # the moments row is left out
+    cover = cover.set_index(['prior', 'model', 'animal_id'])
+    assert cover.loc[('manuscript', 'BE', 'b'), ['n_outside', 'near', 'covered']].tolist() == [0, False, False]
+    assert cover.loc[('manuscript', 'SC', 'b'), ['n_outside', 'near', 'covered']].tolist() == [3, True, False]
+    assert cover.loc[('learning', 'SC', 'b'), 'covered']
+    counts = comparison_tables({'manuscript': _summary(MANUSCRIPT), 'learning': _summary(LEARNING)})['comparison']
+    assert (cover.groupby(['prior', 'model'])['covered'].sum().to_dict()
+            == counts.set_index(['prior', 'model'])['n_covered'].to_dict())
+    assert cover_table({}).empty
+
+
+def test_outside_counts_per_feature_leave_out_the_unjudged():
+    def animals(rows):
+        return pd.DataFrame([{'animal_id': a, 'rep': 'pooled', 'model': m, 'feature': f, 'outside': o}
+                             for a, m, f, o in rows])
+    manuscript = animals([('a', 'BE', 'recency', True), ('b', 'BE', 'recency', True), ('a', 'BE', 'mu', False),
+                          ('b', 'BE', 'mu', np.nan), ('a', 'SC', 'recency', 'False'), ('b', 'SC', 'recency', 'True')])
+    counts = outside_counts({'manuscript': manuscript, 'learning': manuscript.assign(outside=False)})
+    counts = counts.set_index(['prior', 'model', 'feature'])
+    assert counts.loc[('manuscript', 'BE', 'recency'), ['n_outside', 'n_judged']].tolist() == [2, 2]
+    assert counts.loc[('manuscript', 'BE', 'mu'), ['n_outside', 'n_judged']].tolist() == [0, 1]   # NaN: too few draws
+    assert counts.loc[('manuscript', 'SC', 'recency'), 'n_outside'] == 1                          # read back as text
+    assert (counts.loc['learning', 'n_outside'] == 0).all()

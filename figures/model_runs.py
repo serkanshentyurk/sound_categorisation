@@ -1,7 +1,8 @@
 """
 The runs of chapters 4 and 5, read as ``runs.yaml`` pins them: model identification on both splits (calls, fits),
-the noise floors, the disRNN runs with the GRU-only runs' GRU in place of their own, and where a correct model lands
-on the synthetic cohort. Only the build cells use it; the figure cells read ``data/``.
+the noise floors, the disRNN runs with the GRU-only runs' GRU in place of their own, where a correct model lands
+on the synthetic cohort, and the validation run's tables. Only the build cells use it; the figure cells read
+``data/``.
 
     from model_runs import *
 """
@@ -20,7 +21,7 @@ from sound_categorisation.inference.noise_floor import true_model_band
 from common import RUNS, find_run
 
 __all__ = ['SPLITS', 'CALL_ORDER', 'COHORT', 'model_run', 'floor_run', 'read_calls', 'read_medians', 'disrnn_dir',
-           'disrnn_tables', 'band']
+           'disrnn_tables', 'band', 'validation_run', 'read_validation']
 
 SPLITS = {'session': 'split 1', 'last': 'split 2'}       # split 1: two contiguous folds; split 2: the last session
 CALL_ORDER = ('BE', 'SC', 'Unclear', 'Split')
@@ -35,6 +36,22 @@ def model_run(split: str, *, required: bool = True) -> Path | None:
 
 def floor_run(split: str, *, required: bool = True) -> Path | None:
     return find_run('noise_floor', COHORT, RUNS['noise_floor'][split], split, required=required)
+
+
+def validation_run(*, required: bool = True) -> Path | None:
+    """The SBI validation run: model identification on the synthetic cohort, with the networks' calibration
+    (``sc-sbi-sbc``) and the tables ``sc-validation-tables`` writes (Figs 4.3-4.4)."""
+    v = RUNS['validation']
+    return find_run('model_identification', v['cohort'], v['model_identification'], 'session', required=required)
+
+
+def read_validation(run: Path, *names: str) -> dict:
+    """The tables ``sc-validation-tables`` wrote into ``<run>/tables/``, by name; a missing one stops the figure."""
+    missing = [n for n in names if not (run / 'tables' / f'{n}.csv').exists()]
+    if missing:
+        raise SystemExit(f"{run.name}/tables has no {', '.join(missing)}: sc-validation-tables --cohort "
+                         f'{run.parent.name} --run-id {run.name} writes them')
+    return {n: pd.read_csv(run / 'tables' / f'{n}.csv') for n in names}
 
 
 def read_calls(run: Path, distribution: str = 'uniform') -> pd.DataFrame:

@@ -24,6 +24,11 @@ from sound_categorisation.plotting.cv import (  # noqa: E402
     plot_update_matrix,
     plot_winner_summary,
 )
+from sound_categorisation.plotting.prior_range import (  # noqa: E402
+    plot_outside_counts,
+    plot_range_cover,
+    plot_recognised,
+)
 
 
 @pytest.fixture
@@ -112,3 +117,31 @@ def test_the_model_identification_plots_draw(ax, draws):
     plot_confusion(comparison, ax=ax)
     assert ax.get_title() == 'Model ID: 33% (1/3)'                      # A right; B and C wrong
     draws(plot_update_matrix, np.linspace(-0.2, 0.2, 64).reshape(8, 8), title='update matrix')
+
+
+def test_the_range_check_plots_draw(ax):
+    """Fig 4.2: each count and '*' when nothing is near, blank where the model covers the animal; the priors in their
+    own order; the recognised shares as bars."""
+    cover = pd.DataFrame([('learning', 'BE', 'a', 0, True, True), ('learning', 'SC', 'a', 2, True, False),
+                          ('manuscript', 'BE', 'a', 0, False, False), ('manuscript', 'SC', 'a', 1, False, False)],
+                         columns=['prior', 'model', 'animal_id', 'n_outside', 'near', 'covered'])
+    plot_range_cover(cover, ax=ax)
+    assert [t.get_text() for t in ax.get_xticklabels()] == ['BE', 'SC', 'BE', 'SC']
+    assert sorted(t.get_text() for t in ax.texts) == ['*', '1*', '2', 'learning', 'manuscript']
+    assert ax.images[0].get_array().mask[0].tolist() == [True, False, True, False]  # blank at 0
+    fig, other = plt.subplots()
+    counts = pd.DataFrame([('manuscript', 'BE', 'recency', 4, 19), ('manuscript', 'BE', 'mu', 0, 19),
+                           ('learning', 'BE', 'recency', 1, 19), ('learning', 'BE', 'mu', 0, 19)],
+                          columns=['prior', 'model', 'feature', 'n_outside', 'n_judged'])
+    plot_outside_counts(counts, ax=other)
+    assert [t.get_text() for t in other.get_yticklabels()] == ['recency', 'mu']
+    assert {'4', '1'} <= {t.get_text() for t in other.texts}
+    other.clear()
+    comparison = pd.DataFrame([('manuscript', 'BE', 0.99, 0.92, 36), ('manuscript', 'SC', 0.99, 1.0, 777),
+                               ('learning', 'BE', 0.86, 0.59, 114), ('learning', 'SC', 0.89, 0.96, 571)],
+                              columns=['prior', 'model', 'recognised', 'recognised_passing', 'n_passing'])
+    plot_recognised(comparison, ax=other)
+    heights = sorted(round(b.get_height(), 2) for b in other.patches if b.get_height() > 0)
+    assert heights[:2] == [0.59, 0.86] and len(heights) == 8
+    assert '114' in {t.get_text() for t in other.texts}
+    plt.close(fig)
