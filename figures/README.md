@@ -9,6 +9,7 @@ figures/
   runs.yaml          the run register: every run id a figure reads
   common.py          page width (150 mm), print style, data/ and meta.json, saving, panel letters
   model_runs.py      chapters 4-5: model identification, floors, disRNN and GRU runs as runs.yaml pins them
+  behaviour_runs.py  chapter 3: the snapshot's expert mice and the switch runs as runs.yaml pins them
   make.py            sync the pairs, run the figures headless, collect the PDFs for Overleaf
   chapter4/
     fig4_1/
@@ -16,7 +17,7 @@ figures/
       fig4_1.ipynb   the same cells
       data/          not in git: the numbers drawn (CSV) and meta.json (runs, commit, versions)
       fig4_1_CDE.pdf not in git
-  chapter5/  appendix/  ...
+  chapter3/  chapter5/  appendix/  ...
   _overleaf/         not in git: every PDF and table in one folder, to upload
 ```
 
@@ -67,6 +68,12 @@ Building needs the runs on this machine (`sc-fetch results ...`). Figs 4.1 and 5
 
 | figure | shows | builds in |
 |---|---|---|
+| `chapter3/fig3_1` | expert behaviour on Uniform: each mouse's curve and their mean, the midpoints with 95 % intervals, width and lapses (the snapshot) | either |
+| `chapter3/fig3_2` | trial history in the experts: recency, win-stay, lose-shift per mouse; the mean update matrix after correct trials (the snapshot) | either |
+| `chapter3/fig3_3` | the bias check: every Hard session's criterion per mouse, the flagged sessions, the biased mice, both designs (the switch runs) | either |
+| `chapter3/fig3_4` | blocks of days: the PSE across phases, Hard-A − Hard-B against normative, each switch towards / none / away | either |
+| `chapter3/fig3_5` | inside the blocks: the drift session by session, convergence clipped (manuscript) and unclipped, overnight | either |
+| `chapter3/fig3_6` | how fast: the days' curves and numbers per mouse, the blocks as a share of the normative shift (notebook 13's figure) | either |
 | `chapter4/fig4_1` | C–E: BE and SC on one trial, their update matrices at the median fits (A–B are drawings) | `sound_cat_disrnn` or `sound_cat` |
 | `chapter4/fig4_2` | the range check: the mice against what BE and SC simulate under both priors, and what the wider prior costs (`sc-sbi-range` on the split-1 run) | either |
 | `chapter4/fig4_3` | the pooled network's calibration (SBC) and coverage (the validation run's tables) | either |

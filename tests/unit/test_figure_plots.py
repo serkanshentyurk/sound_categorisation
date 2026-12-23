@@ -145,3 +145,76 @@ def test_the_range_check_plots_draw(ax):
     assert heights[:2] == [0.59, 0.86] and len(heights) == 8
     assert '114' in {t.get_text() for t in other.texts}
     plt.close(fig)
+
+
+def test_the_behaviour_plots_draw(ax):
+    """Chapter 3's per-mouse plotters: the mean curve over the mice, the midpoints sorted with filled dots where
+    the interval is clear of 0, one column of dots per group."""
+    from sound_categorisation.plotting.behaviour import plot_curves, plot_dots, plot_midpoints
+    x = np.linspace(-1, 1, 5)
+    curves = pd.DataFrame({'animal': ['a'] * 5 + ['b'] * 5, 'x': np.r_[x, x], 'y': np.r_[[0.1] * 5, [0.3] * 5]})
+    plot_curves(curves, ax=ax)
+    assert np.allclose(ax.lines[2].get_ydata(), 0.2)                      # two mice, then their mean
+    ax.clear()
+    mids = pd.DataFrame({'animal': ['a', 'b', 'c'], 'mu': [0.1, -0.2, 0.0], 'mu_lo': [0.05, -0.3, np.nan],
+                         'mu_hi': [0.2, 0.1, np.nan]})
+    plot_midpoints(mids, ax=ax)
+    assert [t.get_text() for t in ax.get_yticklabels()] == ['b', 'c', 'a']
+    dots = [ln for ln in ax.lines if ln.get_marker() == 'o']
+    assert [ln.get_markerfacecolor() for ln in dots] == ['white', 'white', 'black']
+    ax.clear()
+    plot_dots({'one': [1.0, 2.0, 3.0], 'two': [np.nan, 4.0]}, ax=ax)
+    assert [t.get_text() for t in ax.get_xticklabels()] == ['one', 'two']
+    assert ax.lines[1].get_ydata().tolist() == [2.0, 2.0]                 # the mean of 'one'
+
+
+def test_the_switch_plots_draw(ax):
+    """Chapter 3's switch plotters on small tables: the bias grid's rows and flags, the phases, the paired
+    difference, the counts, the drift, both convergence measures and the days."""
+    from sound_categorisation.behaviour.switches import move_counts, switch_moves
+    from sound_categorisation.plotting import switches as sp
+    bias = pd.DataFrame({'animal': ['a'] * 4 + ['b'] * 3, 'order': [0, 1, 2, 3, 0, 1, 2],
+                         'to_distribution': ['Hard-B', 'Hard-B', 'Hard-A', 'Hard-A', 'Hard-A', 'Hard-B', 'Hard-A'],
+                         'pse_fixed': [0.1, 0.2, 1.5, -0.1, 0.0, 0.3, -0.3],
+                         'flagged': [False, False, True, False, False, False, False],
+                         'biased_animal': [False] * 4 + [True] * 3})
+    sp.plot_bias_grid(bias, ax=ax)
+    assert [t.get_text() for t in ax.get_yticklabels()] == ['a', 'b (biased)']
+    grid = ax.images[0].get_array()
+    assert grid[0, 2] == 1.0 and grid.mask[1, 3]                           # clipped to the range; b has 3 sessions
+    ax.clear()
+    pp = pd.DataFrame({'animal': ['a'] * 3, 'switch_idx': [0, 1, 2], 'from_distribution': ['Uniform', 'Hard-B', 'Hard-A'],
+                       'to_distribution': ['Hard-B', 'Hard-A', 'Hard-B'], 'transition': ['first', 'novel', 'return'],
+                       'normative_from': [0.0, -0.09, 0.09], 'normative_pse': [-0.09, 0.09, -0.09],
+                       'pse_pre': [0.0, -0.1, 0.1], 'pse_post': [-0.1, 0.1, 0.05], 'delta': [-0.1, 0.2, -0.05],
+                       'block_convergence': [np.nan, 1.1, 0.3]})
+    sp.plot_phase_pse(pp, ax=ax)
+    assert [t.get_text() for t in ax.get_xticklabels()] == ['Uniform', 'Hard-B', 'Hard-A', 'Hard-B']
+    ax.clear()
+    fits = pd.DataFrame({'animal': ['a', 'a', 'b', 'b'], 'distribution': ['Hard-A', 'Hard-B'] * 2,
+                         'pse': [0.1, -0.1, 0.2, 0.0]})
+    norm = pd.DataFrame({'animal': ['a', 'a', 'b', 'b'], 'distribution': ['Hard-A', 'Hard-B'] * 2,
+                         'normative': [0.09, -0.09, 0.09, -0.09]})
+    sp.plot_paired_difference(fits, norm, ax=ax)
+    assert sorted(ax.lines[2].get_ydata().tolist()) == [0.2, 0.2]          # each mouse's Hard-A − Hard-B
+    ax.clear()
+    sp.plot_move_counts(move_counts(switch_moves(pp)), ax=ax)
+    assert [round(b.get_width()) for b in ax.patches[:2]] == [3, 0]        # towards 3 (|-0.05| is not < 0.05)
+    ax.clear()
+    sessions = pd.DataFrame({'animal': ['a'] * 4, 'switch_idx': [1, 1, 2, 2], 'order_in_block': [0, 1, 0, 1],
+                             'from_distribution': ['Hard-B', 'Hard-B', 'Hard-A', 'Hard-A'],
+                             'to_distribution': ['Hard-A', 'Hard-A', 'Hard-B', 'Hard-B'], 'pse_pinned': [0, 0.1, 0, -0.1]})
+    sp.plot_within_block(sessions, ax=ax)
+    assert ax.get_legend_handles_labels()[1] == ['Hard-B → Hard-A', 'Hard-A → Hard-B']
+    ax.clear()
+    conv = pd.DataFrame({'animal': ['a', 'b'] * 4, 'trial': [25, 25, 50, 50] * 2,
+                         'method': ['manuscript'] * 4 + ['pinned_running'] * 4,
+                         'convergence': [0.2, 0.4, 0.6, 0.8] * 2, 'convergence_clipped': [0.2, 0.4, 0.6, 0.8] * 2,
+                         'span': 0.1, 'switch_kind': 'masking day'})
+    sp.plot_convergence_methods(conv, ax=ax)
+    first = ax.lines[0]
+    assert first.get_xdata()[0] == 1 and first.get_ydata()[0] == 0           # the manuscript's anchor
+    assert len(ax.get_legend_handles_labels()[1]) == 2
+    ax.clear()
+    sp.plot_day_curves(conv, ax=ax)
+    assert ax.get_legend_handles_labels()[1] == ['masking day (n = 2 mice)']

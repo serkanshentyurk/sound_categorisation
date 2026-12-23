@@ -35,6 +35,9 @@ real:
   hard_predictions:                         # Fig 4.6
     behaviour1-cohort: 2026-12-01_0138_39465c3
     opto1-cohort: 2026-12-01_1433_39465c3
+  switch_adaptation:                        # Figs 3.3-3.6: sc-reports switch-adaptation (blocks; daily alternation)
+    behaviour1-cohort: 2026-11-26_1321_2e52ece
+    opto1-cohort: 2026-11-26_1321_2e52ece
 
 synthetic:
   cohort: synthetic_uniform
@@ -54,4 +57,6 @@ synthetic:
     cohort: synthetic_uniform
     model_identification: newest
   hard_predictions:
+    synthetic: latest
+  switch_adaptation:                        # one synthetic cohort holds both designs
     synthetic: latest

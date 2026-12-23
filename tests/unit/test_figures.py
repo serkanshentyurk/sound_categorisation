@@ -75,7 +75,7 @@ def test_register_has_both_modes_alike():
     real, synthetic = table['real'], table['synthetic']
     assert set(real) == set(synthetic)
     for key, value in real.items():
-        if isinstance(value, dict) and key != 'hard_predictions':
+        if isinstance(value, dict) and key not in ('hard_predictions', 'switch_adaptation'):   # keyed by cohort
             assert set(value) == set(synthetic[key]), key
 
 

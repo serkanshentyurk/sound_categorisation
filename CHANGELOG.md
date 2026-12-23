@@ -3,6 +3,18 @@
 
 ## Unreleased
 
+- **Chapter 3's figures (23 December 2026).** No number changes. `figures/chapter3/fig3_1` to `fig3_6`: expert
+  behaviour on Uniform and its trial history from the snapshot (notebook 10's mice and fits, with the midpoints'
+  bootstrap intervals), and from the two `switch_adaptation` runs of 26 November (now in `runs.yaml`) the bias
+  check, the blocks (PSE across phases, Hard-A − Hard-B against the normative difference, each switch's
+  direction), inside the blocks (drift, convergence by the manuscript's clipped recipe beside the unclipped measure,
+  overnight) and notebook 13's speed figure. `figures/behaviour_runs.py` reads those inputs. The new
+  `plotting/behaviour.py` (`plot_curves`, `plot_midpoints`, `plot_dots`) and `plotting/switches.py`
+  (`plot_bias_grid`, `plot_phase_pse`, `plot_paired_difference`, `plot_move_counts`, `plot_within_block`,
+  `plot_convergence_methods`, `plot_day_curves`) draw them. The towards / none / away count of each blocked switch
+  moves from notebook 12 into `behaviour.switches` (`switch_moves`, `move_counts`, `MOVE_TOL`), with "reverse"
+  now called "away"; notebook 12 calls it.
+
 - **Fig 4.4: the recovery panels' axes span the draws (23 December 2026).** No number changes. Each panel's axes
   run over its draws' true values and posterior medians (padded, within the prior) instead of the whole prior:
   BE's perceptual-noise draws stop well short of the prior's top, because the accuracy rule drops the noisier

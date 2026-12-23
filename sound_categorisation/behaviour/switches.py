@@ -57,7 +57,8 @@ from sound_categorisation.behaviour.adaptation import (
 __all__ = ['SwitchesResult', 'animal_switch_result', 'compute_switches_cohort', 'switch_tables', 'wide_switches',
            'pooled_curve', 't_interval', 'block_table', 'distribution_fits', 'normative_by_distribution',
            'friedman', 'distribution_tests', 'LEVEL', 'DAY_KINDS', 'BLOCK_KINDS', 'DIRECTIONS', 'SWITCH_LABELS',
-           'GROUP_PHASES', 'GROUP_STATS', 'GROUP_PAIRS', 'GROUP_TEST_COLUMNS']
+           'GROUP_PHASES', 'GROUP_STATS', 'GROUP_PAIRS', 'GROUP_TEST_COLUMNS', 'MOVE_TOL', 'MOVES', 'switch_moves',
+           'move_counts']
 
 LEVEL = 0.95
 BLOCK_KINDS = ('first', 'novel', 'return')          # blocked design: switch_kind = the transition
@@ -68,6 +69,8 @@ GROUP_PHASES = {'Uniform': 'Uniform', 'Hard-A all': 'Hard-A', 'Hard-B all': 'Har
 GROUP_STATS = ('pse', 'sigma', 'lapse_low', 'lapse_high')
 GROUP_PAIRS = (('Hard-A', 'Uniform'), ('Hard-B', 'Uniform'), ('Hard-A', 'Hard-B'))
 GROUP_TEST_COLUMNS = ['stat', 'test', 'contrast', 'n', 'mean', 'low', 'high', 'statistic', 'p', 'normative', 'animals']
+MOVE_TOL = 0.05                    # |change in PSE| below this: the criterion did not move at the switch
+MOVES = ('towards', 'none', 'away', 'no fit')
 EXACT_FRIEDMAN_MAX = 2_000_000   # enumerate the within-mouse rank permutations up to this many arrangements
 SWITCH_LABELS = ['animal', 'switch_idx', 'from_distribution', 'to_distribution', 'transition', 'design',
                  'switch_kind', 'trials', 'session_type', 'prev_session_type']
@@ -395,3 +398,40 @@ def distribution_tests(fits: pd.DataFrame, normative: pd.DataFrame | None = None
                                         float((norm[a] - norm[b]).reindex(gap.index).mean()) if len(gap) else np.nan,
                                         level))
     return pd.DataFrame(rows, columns=GROUP_TEST_COLUMNS)
+
+
+def switch_moves(pre_post: pd.DataFrame, tol: float = MOVE_TOL) -> pd.DataFrame:
+    """Which way each blocked switch moved the criterion: ``pre_post`` with a column ``moved``.
+
+    The switch moves the ideal observer's criterion from the normative PSE of the distribution it leaves
+    (``normative_from``; in a run without it, the previous switch's ``normative_pse``, 0 before the first) to that
+    of the new one (``normative_pse``). The mouse's change of PSE over the switch (``delta``, whole-block fits) is
+    then ``towards`` (the same sign), ``away`` (the other sign) or ``none`` (``|delta| < tol``); ``no fit`` when a
+    PSE is missing or lies beyond the stimulus range (the mouse chose mostly one side), so the switch says nothing.
+    Rows are sorted by animal and switch."""
+    d = pre_post.sort_values(['animal', 'switch_idx']).reset_index(drop=True)
+    pse = d[['pse_pre', 'pse_post']].apply(pd.to_numeric, errors='coerce')
+    no_fit = pse.isna().any(axis=1) | (pse.abs() > 1).any(axis=1)
+    if 'normative_from' in d and d['normative_from'].notna().all():
+        before = pd.to_numeric(d['normative_from'], errors='coerce')
+    else:
+        before = d.groupby('animal')['normative_pse'].shift(1).fillna(0.0)
+    expected = np.sign(pd.to_numeric(d['normative_pse'], errors='coerce') - before)
+    delta = pd.to_numeric(d['delta'], errors='coerce')
+    moved = np.where(no_fit, 'no fit', np.where(delta.abs() < tol, 'none',
+                                                 np.where(np.sign(delta) == expected, 'towards', 'away')))
+    return d.assign(moved=moved)
+
+
+def move_counts(moves: pd.DataFrame, animals: Sequence[str] | None = None) -> pd.DataFrame:
+    """Per mouse, its switches counted by ``switch_moves``'s ``moved``: one column per ``MOVES``, ``n_switches``
+    (those with a fit) and ``towards_share``. ``animals`` keeps those mice, in that order."""
+    d = moves if animals is None else moves[moves['animal'].isin(list(animals))]
+    out = d.pivot_table(index='animal', columns='moved', values='switch_idx', aggfunc='count', fill_value=0)
+    out = out.reindex(columns=list(MOVES), fill_value=0)
+    if animals is not None:
+        out = out.reindex([a for a in animals if a in out.index])
+    out['n_switches'] = out[['towards', 'none', 'away']].sum(axis=1)
+    out['towards_share'] = out['towards'] / out['n_switches'].replace(0, np.nan)
+    out.columns.name = None
+    return out.reset_index()
