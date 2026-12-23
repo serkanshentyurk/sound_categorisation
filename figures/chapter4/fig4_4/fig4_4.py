@@ -18,17 +18,20 @@
 #
 # **Shows.** A–B (BE, SC): parameter recovery by the pooled network, from the calibration draws (Fig 4.3): each
 # draw's posterior median against its true value, with the 5–95 % interval (300 of the 1,000 draws drawn; R² over all
-# of them). Parameters drawn uniformly in the logarithm are shown in it (ln). C–E: model recovery on the synthetic
-# cohort (100 BE and 100 SC mice, each copying a real mouse's sessions, run through exactly the real procedure): each
-# voter's significant call (p < 0.05; else no call) and the consensus (one significant vote at least, a majority of
-# them), against the true model.
+# of them). Parameters drawn uniformly in the logarithm are shown in it (ln). The axes span the draws, not the whole
+# prior: a draw is kept only when every simulated session is at least 70 % correct, the network's accuracy rule, so
+# BE's noisier draws are missing and its perceptual noise covers part of the prior only. C–E: model recovery on the
+# synthetic cohort (100 BE and 100 SC mice, each copying a real mouse's sessions, run through exactly the real
+# procedure): each voter's significant call (p < 0.05; else no call) and the consensus (one significant vote at least,
+# a majority of them), against the true model.
 #
 # **Reads.** The validation run's `tables/` (`runs.yaml`: `validation`): `recovery_draws.csv`, `recovery.csv`,
 # `assignments_rule1.csv`, `call_summary.csv`, which `sc-validation-tables` writes.
 #
-# **Caption notes.** The p-values behind the calls cover simulation noise on a fixed split, so these matrices are the
-# operating characteristic to quote beside every real call. The single-session network, which does not vote, and
-# the two-vote rule are in the checks only.
+# **Caption notes.** BE draws with high perceptual noise fail the accuracy rule, so none appear (A, first panel). The
+# p-values behind the calls cover simulation noise on a fixed split, so these matrices are the operating characteristic
+# to quote beside every real call. The single-session network, which does not vote, and the two-vote rule are in the
+# checks only.
 
 # %%
 import sys
@@ -84,6 +87,14 @@ def rows(table, **kw):
     return table
 
 
+def draw_limits(d, pad=0.05):
+    """A recovery panel's range: the draws' true values and posterior medians, padded, within the prior."""
+    lo = min(d['truth'].min(), d['median'].min())
+    hi = max(d['truth'].max(), d['median'].max())
+    margin = pad * (hi - lo)
+    return max(lo - margin, d['prior_lo'].iloc[0]), min(hi + margin, d['prior_hi'].iloc[0])
+
+
 def significant(table, voter):
     """A voter's call where its test is significant, else 'no call'."""
     return table.assign(call=np.where(table[f'{voter}_p'] < ALPHA, table[voter], 'no call'))
@@ -103,6 +114,9 @@ for i, m in enumerate(MODELS):
         ax = fig.add_subplot(top[i, k])
         d = rows(DRAWS, model=m, n_sessions=SESSIONS, param=p)
         plot_recovery_scatter(d, ax=ax)
+        lo, hi = draw_limits(d)                 # all the draws, not only the 300 drawn
+        ax.set_xlim(lo, hi)
+        ax.set_ylim(lo, hi)
         log = d['scale'].iloc[0] == 'log' if 'scale' in d and len(d) else False
         name = PARAM_LABELS.get(p, p) + (' (ln)' if log else '')
         ax.set_title(f'{m}: {name}')

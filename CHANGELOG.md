@@ -3,6 +3,10 @@
 
 ## Unreleased
 
+- **Fig 4.4: the recovery panels' axes span the draws (23 December 2026).** No number changes. Each panel's axes
+  run over its draws' true values and posterior medians (padded, within the prior) instead of the whole prior:
+  BE's perceptual-noise draws stop well short of the prior's top, because the accuracy rule drops the noisier
+  ones, and sat in one corner. The other panels' draws fill the prior, so they barely change.
 - **Figs 4.2-4.4 (21 December 2026).** No number changes. `figures/chapter4/fig4_2` draws the range check (`sc-sbi-range`):
   each mouse against each prior and model (statistics outside the central 99 % of the simulations, none nearby),
   each statistic's mice outside, and how often a classifier tells each model's simulations apart, per prior;
