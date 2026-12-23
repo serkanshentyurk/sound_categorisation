@@ -28,7 +28,7 @@
 #
 # **Caption notes.** Real runs: daily 6 clean mice (SS16 flagged); masking days about 0.4, interval about 0 to 0.85
 # (the checks print it). The blocked curve is not shown: with one switch of each kind per mouse it swings between −1
-# and 2. The slow upward drift across days works against Hard-A → Hard-B.
+# and 2.
 
 # %%
 import sys
@@ -104,8 +104,7 @@ axes[1].set_ylabel('convergence over\ntrials 100\u2013300')
 axes[1].set_xticks(range(len(kinds)), [k.replace(' ', '\n') for k in kinds])
 blocks = {d: BLOCKS.loc[BLOCKS['direction'] == d, 'block_convergence'] for d in DIRS}
 plot_dots(blocks, ax=axes[2], colours=DIRECTION_COLOURS)
-axes[2].set_xticks(range(len(DIRS)), [d.replace(' → ', '\n→ ') + ('\n(drift works\nagainst)' if d == 'Hard-A → Hard-B'
-                                                                   else '') for d in DIRS])
+axes[2].set_xticks(range(len(DIRS)), [d.replace(' → ', '\n→ ') for d in DIRS])
 axes[2].set_ylabel('share of the normative\nshift (whole block)')
 for ax in axes[1:]:
     ax.axhline(1, ls='--', color='black', lw=0.7)

@@ -14,12 +14,12 @@
 # ---
 
 # %% [markdown]
-# # Fig 3.5 · Inside the blocks: drift, convergence measured two ways, overnight
+# # Fig 3.5 · Inside the blocks: session by session, convergence measured two ways, overnight
 #
 # **Shows.** The clean blocked mice (behaviour1). A: the criterion session by session within each block (fitted with
 # the block's shape), less the block's first session; thin: one mouse and block; thick: the mean per direction of
 # switch. B: convergence after a Hard ↔ Hard switch (0 = the criterion before it, 1 = normative), mean over mice and
-# 95 % t interval: grey, the manuscript's recipe (a fit per 50-trial bin, clipped to [0, 1], trial 1 fixed at 0);
+# 95 % t interval: teal, the manuscript's recipe (a fit per 50-trial bin, clipped to [0, 1], trial 1 fixed at 0);
 # black, the measure used here (running 50-trial windows at the block's shape, not clipped, a mouse's switches
 # weighted by how far they had to go). C: the overnight change (last 100 trials of a session to the first 100 of the
 # next), signed so that > 0 is back towards the previous distribution; one dot per mouse (its median over nights),
@@ -28,9 +28,10 @@
 # **Reads.** The `switch_adaptation` runs (`runs.yaml`): `sessions.csv`, `convergence.csv`, `overnight.csv`,
 # `animals.csv`, `bias.csv`.
 #
-# **Caption notes.** A mouse has one switch of each kind and the distance to go can be 0.01–0.06, so the black curve
-# swings widely: clipping is what keeps the manuscript's curve between 0 and 1. The drift in A works against
-# Hard-A → Hard-B.
+# **Caption notes.** Real runs: within a block the criterion shows no steady drift (last session minus first
+# −0.13 [−0.38, +0.13] over 12 blocks; the checks print it). A mouse has one switch of each kind and the distance to
+# go can be 0.01–0.06, so the black curve swings widely and leaves the view after about 200 trials: clipping is
+# what keeps the manuscript's curve between 0 and 1. The black curve has one mouse fewer (its legend gives n).
 
 # %%
 import sys

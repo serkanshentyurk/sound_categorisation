@@ -3,6 +3,10 @@
 
 ## Unreleased
 
+- **Fig 3.6 C without the drift label (23 December 2026).** No number changes. The label "(drift works against)"
+  under Hard-A → Hard-B is gone, and the captions of Figs 3.4–3.6 no longer claim a slow upward drift: within the
+  blocks (Fig 3.5 A) the clean mice's criterion shows none (last session minus first −0.13 [−0.38, +0.13]).
+
 - **Chapter 3's figures (23 December 2026).** No number changes. `figures/chapter3/fig3_1` to `fig3_6`: expert
   behaviour on Uniform and its trial history from the snapshot (notebook 10's mice and fits, with the midpoints'
   bootstrap intervals), and from the two `switch_adaptation` runs of 26 November (now in `runs.yaml`) the bias

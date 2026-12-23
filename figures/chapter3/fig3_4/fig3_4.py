@@ -26,8 +26,8 @@
 # `bias.csv`. Notebook 12 §2b and §6 hold the same numbers.
 #
 # **Caption notes.** Real run: 5 clean mice (SS04–SS07, SS09); Hard-A − Hard-B +0.09 [−0.14, 0.31] against a
-# normative 0.19, p = 0.35; 9 of 14 switches towards, 2 none, 3 away (all SS05). The blocks are not
-# counterbalanced (Hard-B first), so the slow upward drift of the criterion adds to Hard-A − Hard-B (Fig 3.5 A).
+# normative 0.19, p = 0.35; 9 of 14 switches towards, 2 none, 3 away (all SS05). SS07's last block is left out
+# of A (its PSE, 1.27, lies beyond the stimulus range). The blocks are not counterbalanced (Hard-B first).
 
 # %%
 import sys
