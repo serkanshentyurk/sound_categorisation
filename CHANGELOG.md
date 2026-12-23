@@ -3,6 +3,20 @@
 
 ## Unreleased
 
+- **Chapter 6's figures (23 December 2026).** No number changes. `figures/chapter6/fig6_1` to `fig6_5` and
+  `figures/appendix/figA_equivalence` (Appendix G) draw the opto chapter from three runs, now in `runs.yaml`: the
+  opto-contrasts run of 19 November (expert Uniform laser-on − laser-off per mouse with the equivalence margins and
+  the HET verdict counts; laser sessions − masking sessions; the Hard days; every mouse's verdicts), the
+  light-artefact run of 19 November (criterion and d′ on every light-carrying session set, WT's P(B) shift per
+  stimulus bin) and the blocked-update run of 1 December (the trial after a laser trial against complete blocking).
+  `figures/opto_runs.py` reads those inputs. `plotting/opto.py` gains `plot_forest`, `plot_verdict_counts`,
+  `plot_verdict_grid`, `plot_genotype_dots`, `plot_set_dots` and `plot_bin_shift` (with `animal_order`,
+  `genotype_handles` and the palettes); `behaviour.contrasts.verdict_counts` counts the verdicts; and
+  `reports.tables.read_tables` reads every per-animal table of a run as one frame, which the summary pages now use
+  in place of their own reader. The light-artefact run's `site_dod` is masking sessions − ALM, so it cannot show
+  that the WT criterion shift needs laser light at PPC: Fig 6.3 sets the WT shift at PPC beside the WT shift at
+  ALM and reads the comparison descriptively.
+
 - **Fig 3.6 C without the drift label (23 December 2026).** No number changes. The label "(drift works against)"
   under Hard-A → Hard-B is gone, and the captions of Figs 3.4–3.6 no longer claim a slow upward drift: within the
   blocks (Fig 3.5 A) the clean mice's criterion shows none (last session minus first −0.13 [−0.38, +0.13]).

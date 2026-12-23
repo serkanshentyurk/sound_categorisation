@@ -35,7 +35,7 @@ from sound_categorisation.data.paths import provenance
 from sound_categorisation.reports.compute import AnimalResult, GroupResult
 
 __all__ = ['to_tables', 'group_tables', 'readout_arrays', 'write_result', 'read_result', 'CONTRAST_COLUMNS',
-           'EQUIVALENCE_COLUMNS', 'equivalence_table']
+           'EQUIVALENCE_COLUMNS', 'equivalence_table', 'read_tables', 'SITE_TABLES']
 
 LEVEL_COLUMNS = ['cohort', 'animal', 'genotype', 'distribution', 'site', 'trial_class', 'kind', 'phase',
                  'n_trials', 'n_sessions', 'stat', 'value']
@@ -47,6 +47,9 @@ CONTRAST_COLUMNS = ['cohort', 'animal', 'genotype', 'distribution', 'site', 'tri
 
 EQUIVALENCE_COLUMNS = ['cohort', 'animal', 'genotype', 'distribution', 'site', 'trial_class', 'stat',
                        'diff', 'ci_lo', 'ci_hi', 'margin', 'verdict']
+
+SITE_TABLES = ('contrasts', 'levels', 'equivalence', 'group_rows', 'group_tests', 'trajectory', 'trajectory_curves')
+                                                  # the opto-contrast tables, which carry a site (normalise_site)
 
 
 def equivalence_table(contrasts: pd.DataFrame, margins: Dict[str, float]) -> pd.DataFrame:
@@ -196,6 +199,22 @@ def normalise_site(df: pd.DataFrame) -> pd.DataFrame:
     else:
         df['site'] = 'ppc'
     return df
+
+
+def read_tables(root, name: str, *, exclude_group: bool = True, site: bool | None = None) -> pd.DataFrame:
+    """Every ``<name>.csv`` under ``root`` (a run, or one distribution's folder of it) as one frame, in path order:
+    the per-animal tables, or with ``exclude_group=False`` the group folders' too. A header-only file (a condition
+    the animal has no sessions for) is skipped. ``site=None`` puts the opto-contrast tables (``SITE_TABLES``)
+    through ``normalise_site``; True or False decides for any name. Empty when no file has rows."""
+    files = sorted(str(f) for f in Path(root).glob(f'**/{name}.csv'))
+    if exclude_group:
+        files = [f for f in files if '/group/' not in f.replace('\\', '/')]
+    frames = [pd.read_csv(f) for f in files]
+    full = [d for d in frames if len(d)]
+    if not full:
+        return frames[0].iloc[:0] if frames else pd.DataFrame()
+    df = pd.concat(full, ignore_index=True)
+    return normalise_site(df) if (name in SITE_TABLES if site is None else site) else df
 
 
 def write_result(out_dir, tables: Dict[str, pd.DataFrame], readouts: Dict[str, np.ndarray] | None = None,

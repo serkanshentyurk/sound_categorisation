@@ -20,7 +20,6 @@ Nothing here is computed; only read and drawn.
 
 from __future__ import annotations
 
-import glob
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -29,7 +28,7 @@ import pandas as pd
 from matplotlib.backends.backend_pdf import PdfPages
 
 from sound_categorisation.data.cohort import LASER_TYPES
-from sound_categorisation.reports.tables import normalise_site
+from sound_categorisation.reports.tables import read_tables
 
 __all__ = ['load_tables', 'uniform_page', 'hard_page', 'overall_page', 'write_summary']
 
@@ -40,28 +39,18 @@ DIST_COL = {'Hard-A': '#1f77b4', 'Hard-B': '#ff7f0e', 'Uniform': '#7f7f7f'}
 
 # ── loading ─────────────────────────────────────────────────────────────────
 
-def _read_all(root: Path, name: str) -> pd.DataFrame:
-    files = [f for f in glob.glob(str(root / '**' / f'{name}.csv'), recursive=True) if '/group/' not in f]
-    if not files:
-        return pd.DataFrame()
-    frames = [pd.read_csv(f) for f in files]
-    full = [d for d in frames if len(d)]            # header-only files (e.g. no Hard sessions) would trigger pandas' FutureWarning
-    return normalise_site(pd.concat(full, ignore_index=True) if full else frames[0])
-
-
 def load_tables(root: Path) -> dict:
     root = Path(root)
-    contrasts = _read_all(root, 'contrasts')
+    contrasts = read_tables(root, 'contrasts', site=True)
     if not len(contrasts):
         raise FileNotFoundError(f'no contrasts.csv under {root}')
-    gfiles = glob.glob(str(root / '**' / 'group_tests.csv'), recursive=True)
-    traj = _read_all(root, 'trajectory')
+    traj = read_tables(root, 'trajectory', site=True)
     if len(traj):   # the same sessions are written under every phase folder they belong to: keep one copy
         traj = traj.drop_duplicates(subset=['animal', 'session_idx', 'trial_class']).query("trial_class == 'opto'")
     return {
         'contrasts': contrasts,
         'trajectory': traj,
-        'group_tests': normalise_site(pd.concat([pd.read_csv(f) for f in gfiles], ignore_index=True)) if gfiles else pd.DataFrame(),
+        'group_tests': read_tables(root, 'group_tests', exclude_group=False, site=True),
     }
 
 

@@ -10,6 +10,7 @@ figures/
   common.py          page width (150 mm), print style, data/ and meta.json, saving, panel letters
   model_runs.py      chapters 4-5: model identification, floors, disRNN and GRU runs as runs.yaml pins them
   behaviour_runs.py  chapter 3: the snapshot's expert mice and the switch runs as runs.yaml pins them
+  opto_runs.py       chapter 6: the opto-contrast, light-artefact and blocked-update runs as runs.yaml pins them
   make.py            sync the pairs, run the figures headless, collect the PDFs for Overleaf
   chapter4/
     fig4_1/
@@ -17,7 +18,7 @@ figures/
       fig4_1.ipynb   the same cells
       data/          not in git: the numbers drawn (CSV) and meta.json (runs, commit, versions)
       fig4_1_CDE.pdf not in git
-  chapter3/  chapter5/  appendix/  ...
+  chapter3/  chapter5/  chapter6/  appendix/  ...
   _overleaf/         not in git: every PDF and table in one folder, to upload
 ```
 
@@ -83,10 +84,16 @@ Building needs the runs on this machine (`sc-fetch results ...`). Figs 4.1 and 5
 | `chapter4/fig4_6` | the Hard phases predicted from the Uniform fits | either |
 | `chapter5/fig5_2` | absolute fit on both splits, the sweep, held-out likelihoods | either |
 | `chapter5/fig5_3` | the all-mice network's latents (ABCD, E), the synthetic check (F), after errors (G) | `sound_cat_disrnn` |
+| `chapter6/fig6_1` | expert Uniform, laser-on − laser-off trials per mouse with the equivalence margins; the HET verdict counts (the opto-contrasts run) | either |
+| `chapter6/fig6_2` | laser sessions − masking sessions: between and compensation, WT beside HET (the opto-contrasts run) | either |
+| `chapter6/fig6_3` | the light itself: criterion and d′ on every light-carrying session set, WT beside HET; WT's P(B) shift per stimulus bin (the light-artefact run) | either |
+| `chapter6/fig6_4` | the trial after a laser trial against complete blocking under BE and SC (the blocked-update run) | either |
+| `chapter6/fig6_5` | Hard-A and Hard-B days, laser-on − laser-off trials per mouse with the margins (the opto-contrasts run) | either |
 | `appendix/figA_sweep` | the sweep: fit and open bottlenecks against the strength | either |
 | `appendix/figA_overfitting` | round-1 training curves of six one-mouse networks | either |
 | `appendix/figA_conditional` | conditional psychometric curves by call | either |
 | `appendix/figA_parameters` | BE and SC parameters per mouse, by call | either |
+| `appendix/figA_equivalence` | Appendix G: every mouse's equivalence verdicts, Uniform, Hard-A, Hard-B (the opto-contrasts run) | either |
 
 Drawings (4.1 A–B, 5.1 and the others the plan lists) go in their figure's folder as their source (SVG or .drawio)
 and the PDF exported from it; `--collect` takes those PDFs too.

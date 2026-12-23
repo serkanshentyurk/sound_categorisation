@@ -43,7 +43,8 @@ from behav_utils.analysis import DeltaStats, Interaction, compute_delta_stat, co
 from behav_utils.data import build_mask, filter_trials, opto_mask
 from behav_utils.stats import PSYCHOMETRIC
 
-__all__ = ['OptoContrasts', 'ppc_contrasts', 'alm_contrasts', 'dod_point', 'equivalence_verdict', 'VERDICTS',
+__all__ = ['OptoContrasts', 'ppc_contrasts', 'alm_contrasts', 'dod_point', 'equivalence_verdict', 'verdict_counts',
+           'VERDICTS',
            'STATS', 'STATS_RT', 'SENSITIVITY', 'BIAS', 'DUAL_UNITS', 'N_BOOT', 'N_PERM', 'SEED', 'SEED_OFFSET']
 
 
@@ -198,6 +199,19 @@ def equivalence_verdict(ci_lo: float, ci_hi: float, margin: float) -> str:
     if ci_lo > 0 or ci_hi < 0:
         return 'effect'
     return 'unclear'
+
+
+def verdict_counts(equivalence: pd.DataFrame, by: Sequence[str] = ('stat',)) -> pd.DataFrame:
+    """How many rows (animals) of an ``equivalence.csv`` frame, or a selection of it, get each verdict, per group
+    of ``by``: the ``by`` columns, one column per verdict in ``VERDICTS`` order, and ``n``."""
+    by = list(by)
+    if not len(equivalence):
+        return pd.DataFrame(columns=[*by, *VERDICTS, 'n'])
+    counts = (equivalence.groupby(by)['verdict'].value_counts().unstack(fill_value=0)
+              .reindex(columns=list(VERDICTS), fill_value=0))
+    counts.columns.name = None
+    counts['n'] = counts.sum(axis=1)
+    return counts.reset_index()
 
 
 def dod_point(r: OptoContrasts) -> pd.Series:

@@ -38,6 +38,12 @@ real:
   switch_adaptation:                        # Figs 3.3-3.6: sc-reports switch-adaptation (blocks; daily alternation)
     behaviour1-cohort: 2026-11-26_1321_2e52ece
     opto1-cohort: 2026-11-26_1321_2e52ece
+  opto_contrasts:                           # Figs 6.1, 6.2, 6.5, G: sc-reports opto-contrasts --all
+    opto1-cohort: 2026-11-19_0041_ac1c40a
+  light_artefact:                           # Fig 6.3: sc-reports light-artefact
+    opto1-cohort: 2026-11-19_0228_ac1c40a
+  blocked_update:                           # Fig 6.4: sc-blocked-update
+    opto1-cohort: 2026-12-01_1506_39465c3
 
 synthetic:
   cohort: synthetic_uniform
@@ -59,4 +65,10 @@ synthetic:
   hard_predictions:
     synthetic: latest
   switch_adaptation:                        # one synthetic cohort holds both designs
+    synthetic: latest
+  opto_contrasts:
+    synthetic: latest
+  light_artefact:
+    synthetic: latest
+  blocked_update:
     synthetic: latest

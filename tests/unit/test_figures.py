@@ -70,12 +70,15 @@ def test_data_folder_and_meta(tmp_path, monkeypatch):
         common.read_table(data, 'none')
 
 
+BY_COHORT = ('hard_predictions', 'switch_adaptation', 'opto_contrasts', 'light_artefact', 'blocked_update')
+
+
 def test_register_has_both_modes_alike():
     table = yaml.safe_load((FIGURES / 'runs.yaml').read_text())
     real, synthetic = table['real'], table['synthetic']
     assert set(real) == set(synthetic)
     for key, value in real.items():
-        if isinstance(value, dict) and key not in ('hard_predictions', 'switch_adaptation'):   # keyed by cohort
+        if isinstance(value, dict) and key not in BY_COHORT:      # keyed by cohort, not by split
             assert set(value) == set(synthetic[key]), key
 
 

@@ -218,3 +218,43 @@ def test_the_switch_plots_draw(ax):
     ax.clear()
     sp.plot_day_curves(conv, ax=ax)
     assert ax.get_legend_handles_labels()[1] == ['masking day (n = 2 mice)']
+
+
+def test_the_opto_plots_draw(ax):
+    """Chapter 6's opto plotters on small tables: HET rows first with their genotype, the margin, the verdict counts
+    and grid, WT beside HET, the light sets, P(B) per bin."""
+    from sound_categorisation.plotting import opto
+    rows = pd.DataFrame({'animal': ['w1', 'h2', 'h1'], 'genotype': ['wt', 'het', 'het'], 'stat': 'mu',
+                         'diff': [0.2, 0.0, np.nan], 'ci_lo': [0.1, -0.05, np.nan], 'ci_hi': [0.3, 0.05, np.nan]})
+    assert opto.animal_order(rows) == ['h1', 'h2', 'w1']
+    opto.plot_forest(rows, margin=0.1, ax=ax)
+    assert [t.get_text() for t in ax.get_yticklabels()] == ['h1 (HET)', 'h2 (HET)', 'w1 (WT)']
+    assert len([ln for ln in ax.lines if ln.get_marker() == 'o']) == 2       # h1 has no value
+    assert ax.patches                                                         # the margin band
+    ax.clear()
+    opto.plot_forest(rows.iloc[:0], ['h1', 'w1'], labels=True, genotypes={'h1': 'het', 'w1': 'wt'}, ax=ax)
+    assert [t.get_text() for t in ax.get_yticklabels()] == ['h1 (HET)', 'w1 (WT)']
+    ax.clear()
+    counts = pd.DataFrame({'stat': ['mu', 'sigma'], 'within margin': [2, 0], 'effect': [0, 1], 'unclear': [1, 2],
+                           'no interval': [0, 0], 'n': [3, 3]})
+    opto.plot_verdict_counts(counts, ax=ax)
+    assert [t.get_text() for t in ax.get_yticklabels()] == ['midpoint μ', 'slope σ']
+    assert len(ax.patches) == 6 and ax.get_xlim() == (0, 3)                 # three verdicts shown, no 'no interval'
+    ax.clear()
+    eq = rows.assign(verdict=['effect', 'within margin', 'unclear'], diff=[0.2, -0.001, np.nan])
+    opto.plot_verdict_grid(eq, stats=['mu', 'sigma'], ax=ax)
+    grid = ax.images[0].get_array()
+    assert grid.shape == (3, 2) and grid.mask[:, 1].all()                    # no sigma rows: white
+    assert sorted(t.get_text() for t in ax.texts) == ['+0.20', '0.00']
+    ax.clear()
+    opto.plot_genotype_dots(rows, ax=ax)
+    assert [t.get_text() for t in ax.get_xticklabels()] == ['WT\n(n = 1)', 'HET\n(n = 2)']
+    ax.clear()
+    light = pd.concat([rows.assign(kind='ppc_opto'), rows.assign(kind='alm_bi')])
+    opto.plot_set_dots(light, ['ppc_opto', 'alm_bi'], ax=ax)
+    assert [t.get_text() for t in ax.get_xticklabels()] == ['PPC\nlaser', 'ALM\nbilateral']
+    ax.clear()
+    bins = pd.DataFrame({'animal': ['a'] * 2 + ['b'] * 2, 'bin': [0, 1] * 2, 'centre': [-0.5, 0.5] * 2,
+                         'diff': [0.1, 0.0, 0.3, 0.2]})
+    opto.plot_bin_shift(bins, ax=ax)
+    assert np.allclose(ax.lines[-1].get_ydata(), [0.2, 0.1])                 # the mean of the two animals
