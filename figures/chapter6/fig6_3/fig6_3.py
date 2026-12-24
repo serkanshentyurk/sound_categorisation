@@ -93,7 +93,7 @@ display(WT_BINS.groupby('bin')[['centre', 'diff']].mean().round(3).T)
 
 # %%
 fig = plt.figure(figsize=(WIDTH, 4.0))
-grid = fig.add_gridspec(2, 2, height_ratios=[1.0, 0.9], hspace=0.6, wspace=0.3, left=0.09, right=0.97, top=0.9,
+grid = fig.add_gridspec(2, 2, height_ratios=[1.0, 0.9], hspace=0.6, wspace=0.3, left=0.105, right=0.97, top=0.9,
                         bottom=0.1)
 for col, (stat, label) in enumerate((('criterion', 'Δ criterion c'), ('dprime', 'Δ d′'))):
     ax = fig.add_subplot(grid[0, col])

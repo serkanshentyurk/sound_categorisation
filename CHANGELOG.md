@@ -3,6 +3,9 @@
 
 ## Unreleased
 
+- **Fig 6.3 C's y label on two lines (24 December 2026).** On one line, 'Δ P(choice B), light-on − off' was
+  longer than the panel is tall and ran into its letter (`plotting.opto.plot_bin_shift`). The figure's left margin
+  grows from 0.09 to 0.105 so that it stays 149 mm wide.
 - **The older thesis figures follow the manuscript's labels and colours (24 December 2026).** No number changes;
   the figures redraw from their data/ folders. A switch takes the colour of the distribution it goes into, as in
   Fig 1.1 (Hard-A red, Hard-B blue; `plotting.switches.DIRECTION_COLOURS`, Figs 3.5 A and 3.6 C), the two

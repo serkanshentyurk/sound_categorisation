@@ -304,6 +304,6 @@ def plot_bin_shift(bins: pd.DataFrame, *, colour: str = '0.25', label: str | Non
     ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f'{v:g}'.replace('-', _MINUS)))
     ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f'{v:g}'.replace('-', _MINUS)))
     ax.set_xlabel('distance from boundary')
-    ax.set_ylabel('Δ P(choice B), light-on − off')                # as Fig 6.3's other panels
+    ax.set_ylabel('Δ P(choice B)\nlight-on − off')               # as Fig 6.3's other panels, in two lines to fit
     ax.spines[['top', 'right']].set_visible(False)
     return ax
