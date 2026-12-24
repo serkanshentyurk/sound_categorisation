@@ -18,12 +18,13 @@
 #
 # **Shows.** The clean blocked mice (behaviour1). A: the criterion session by session within each block (fitted with
 # the block's shape), less the block's first session; thin: one mouse and block; thick: the mean per direction of
-# switch. B: convergence after a Hard ↔ Hard switch (0 = the criterion before it, 1 = normative), mean over mice and
-# 95 % t interval: teal, the manuscript's recipe (a fit per 50-trial bin, clipped to [0, 1], trial 1 fixed at 0);
-# black, the measure used here (running 50-trial windows at the block's shape, not clipped, a mouse's switches
-# weighted by how far they had to go). C: the overnight change (last 100 trials of a session to the first 100 of the
-# next), signed so that > 0 is back towards the previous distribution; one dot per mouse (its median over nights),
-# with the mean over mice and its 95 % t interval.
+# switch, in the colour of the distribution it goes into (as Fig 1.1: Hard-A red, Hard-B blue; dashed: from Uniform).
+# B: convergence after a Hard ↔ Hard switch (0 = the criterion before it, 1 = normative), mean over mice and 95 % t
+# interval: teal, the manuscript's recipe (a fit per 50-trial bin, clipped to [0, 1], trial 1 fixed at 0); black, the
+# measure used here (running 50-trial windows at the block's shape, not clipped, a mouse's switches weighted by how
+# far they had to go). C: the overnight change (last 100 trials of a session to the first 100 of the next), signed so
+# that > 0 is back towards the previous distribution; one dot per mouse (its median over nights), with the mean over
+# mice and its 95 % t interval.
 #
 # **Reads.** The `switch_adaptation` runs (`runs.yaml`): `sessions.csv`, `convergence.csv`, `overnight.csv`,
 # `animals.csv`, `bias.csv`.

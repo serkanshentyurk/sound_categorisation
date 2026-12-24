@@ -352,7 +352,7 @@ PREVIOUS_CMAP = LinearSegmentedColormap.from_list('previous_stimulus', ['#e7298a
 
 def plot_conditional_curves(um, ax: plt.Axes | None = None, *, colourbar: bool = True, title: str = '') -> plt.Axes:
     """The conditional psychometric curves of an update matrix (behav_utils' ``UpdateMatrix``: its ``conditional``,
-    P(B) per current bin for each previous bin), as the manuscript's Fig S4C-D draws them: one curve per previous
+    P(choice B) per current bin for each previous bin), as the manuscript's Fig S4C-D draws them: one curve per previous
     bin coloured by the previous stimulus (pink for -1, black for 0, green for +1), and the grand average (the curve
     over all the pairs, its ``unconditional``) thick and dashed. Previous bins without a curve (too few pairs) are left
     out. Returns the axes."""
@@ -368,8 +368,8 @@ def plot_conditional_curves(um, ax: plt.Axes | None = None, *, colourbar: bool =
         ax.legend(frameon=False, fontsize=7, loc='upper left')
     ax.set_xlim(-1.05, 1.05)
     ax.set_ylim(0, 1)
-    ax.set_xlabel('current stimulus')
-    ax.set_ylabel('P(B)')
+    ax.set_xlabel('current stimulus\n(distance from boundary)')
+    ax.set_ylabel('P(choice B)')
     ax.spines[['top', 'right']].set_visible(False)
     if title:
         ax.set_title(title, fontsize=9)

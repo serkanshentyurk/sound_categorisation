@@ -49,7 +49,7 @@ def plot_trial_update(updates: pd.DataFrame, *, legend: bool = True, ax=None):
     ax.set_xlim(*SHOWN)
     ax.set_ylim(bottom=0)
     ax.set_yticks([])
-    ax.set_xlabel('sound')
+    ax.set_xlabel('stimulus')                                    # as the manuscript's Fig 4A-B
     ax.set_ylabel('density')
     ax.spines[['top', 'right']].set_visible(False)
     if legend:

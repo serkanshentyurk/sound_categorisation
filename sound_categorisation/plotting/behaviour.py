@@ -2,7 +2,7 @@
 
 Draw-only, single-panel, ``plot_x(table, ax=None)``:
 
-    plot_curves(curves)        each mouse's fitted psychometric curve, thin, and their mean
+    plot_curves(curves)        each mouse's fitted psychometric curve, thin and pale, and their mean
                                ← columns animal, x, y (``PsychometricCurve.x`` and ``.y`` per mouse)
     plot_midpoints(table)      each mouse's midpoint with its 95 % interval, sorted
                                ← columns animal, mu, mu_lo, mu_hi
@@ -24,17 +24,17 @@ MEAN_COLOUR = 'black'
 
 
 def plot_curves(curves, ax: plt.Axes | None = None, colour: str = MEAN_COLOUR) -> plt.Axes:
-    """Each mouse's fitted psychometric curve (thin grey) and the mean of the curves (``colour``), with the
-    chance level and the category boundary."""
+    """Each mouse's fitted psychometric curve (thin, pale) and the mean of the curves (thick), both in ``colour``,
+    as the manuscript's Fig 1D draws them, with the chance level and the category boundary."""
     if ax is None:
         _, ax = plt.subplots(figsize=(2.4, 2.2))
     for _, c in curves.groupby('animal'):
-        ax.plot(c['x'], c['y'], color=MOUSE_COLOUR, lw=0.5, alpha=0.8)
+        ax.plot(c['x'], c['y'], color=colour, lw=0.5, alpha=0.35)
     mean = curves.groupby('x')['y'].mean()
     ax.plot(mean.index, mean.to_numpy(), color=colour, lw=1.4, label=f'mean of {curves["animal"].nunique()} mice')
     ax.axhline(0.5, color='0.85', lw=0.5, zorder=0)
     ax.axvline(0, color='0.85', lw=0.5, zorder=0)
-    ax.set(xlabel='stimulus', ylabel='P(choose B)', ylim=(0, 1))
+    ax.set(xlabel='distance from boundary', ylabel='P(choice B)', ylim=(0, 1))
     return ax
 
 

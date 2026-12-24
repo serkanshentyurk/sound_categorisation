@@ -298,3 +298,40 @@ def test_plot_mouse_curve(ax):
     assert bars.lines[0].get_xdata().tolist() == [-0.5, 0.5]                    # the empty bin is left out
     assert np.allclose(bars.lines[2][0].get_segments()[0][:, 1], [0.1, 0.3])     # its 95 % interval
     assert ax.get_xticks().tolist() == [-1, 0, 1]
+
+
+def test_the_figures_follow_the_manuscripts_labels_and_colours(ax):
+    """As the manuscript: a choice curve's axes are the distance from boundary and P(choice B), Uniform is green, and
+    a switch takes the colour of the distribution it goes into (Hard-A red, Hard-B blue), the two switches into
+    Hard-B told apart by the line."""
+    from matplotlib.colors import to_hex
+    from sound_categorisation.plotting import opto
+    from sound_categorisation.plotting import switches as sp
+    from sound_categorisation.plotting._style import MANUSCRIPT_COLOURS
+    from sound_categorisation.plotting.behaviour import plot_curves
+    assert sp.DIRECTION_COLOURS == {'Uniform → Hard-B': MANUSCRIPT_COLOURS['Hard-B'],
+                                    'Hard-B → Hard-A': MANUSCRIPT_COLOURS['Hard-A'],
+                                    'Hard-A → Hard-B': MANUSCRIPT_COLOURS['Hard-B']}
+    sessions = pd.DataFrame({'animal': ['a'] * 6, 'switch_idx': [0, 0, 1, 1, 2, 2], 'order_in_block': [0, 1] * 3,
+                             'from_distribution': ['Uniform'] * 2 + ['Hard-B'] * 2 + ['Hard-A'] * 2,
+                             'to_distribution': ['Hard-B'] * 2 + ['Hard-A'] * 2 + ['Hard-B'] * 2,
+                             'pse_pinned': [0, 0.1, 0, 0.2, 0, -0.1]})
+    sp.plot_within_block(sessions, ax=ax)
+    means = {ln.get_label(): ln for ln in ax.lines if not ln.get_label().startswith('_')}
+    assert {d: to_hex(ln.get_color()) for d, ln in means.items()} == sp.DIRECTION_COLOURS
+    assert [means[d].get_linestyle() for d in sp.DIRECTION_COLOURS] == ['--', '-', '-']
+    ax.clear()
+    x = np.linspace(-1, 1, 5)
+    plot_curves(pd.DataFrame({'animal': ['a'] * 5, 'x': x, 'y': np.full(5, 0.3)}), ax=ax,
+                colour=MANUSCRIPT_COLOURS['Uniform'])
+    assert {to_hex(ln.get_color()) for ln in ax.lines[:2]} == {MANUSCRIPT_COLOURS['Uniform']}    # the mouse, the mean
+    assert (ax.get_xlabel(), ax.get_ylabel()) == ('distance from boundary', 'P(choice B)')
+    ax.clear()
+    opto.plot_bin_shift(pd.DataFrame({'animal': ['a'] * 2, 'bin': [0, 1], 'centre': [-0.5, 0.5], 'diff': [0.1, 0.0]}),
+                        ax=ax)
+    assert ax.get_xlabel() == 'distance from boundary' and 'P(choice B)' in ax.get_ylabel()
+    ax.clear()
+    curve = np.array([0.1, 0.4, 0.6, 0.9])
+    um = UpdateMatrix(np.zeros((4, 4)), np.tile(curve, (4, 1)).T, curve, np.full(4, 50), 200, 'post_correct')
+    plot_conditional_curves(um, ax=ax, colourbar=False)
+    assert 'distance from boundary' in ax.get_xlabel() and ax.get_ylabel() == 'P(choice B)'

@@ -303,8 +303,8 @@ def sound_handles(cmap=None) -> list:
 
 
 def plot_choice_rule(choice_rules: pd.DataFrame, latent: int, animal: str, *, ax=None):
-    """One latent's choice rule for one mouse (``choice_rules.csv`` rows of one task): P(B) against its value, the
-    other latents at their medians, one curve per current sound. Returns the axes."""
+    """One latent's choice rule for one mouse (``choice_rules.csv`` rows of one task): P(choice B) against its
+    value, the other latents at their medians, one curve per current sound. Returns the axes."""
     ax = ax if ax is not None else plt.gca()
     d = choice_rules[(choice_rules['latent'] == latent) & (choice_rules['animal'] == animal)]
     if d.empty:
@@ -315,7 +315,7 @@ def plot_choice_rule(choice_rules: pd.DataFrame, latent: int, animal: str, *, ax
                 label=f'{sound:+.2f}')
     ax.set_ylim(0, 1)
     ax.set_xlabel(f'L{latent}')
-    ax.set_ylabel('P(B)')
+    ax.set_ylabel('P(choice B)')
     ax.set_title(f'{animal}: L{latent}, choice', fontsize=9)
     ax.spines[['top', 'right']].set_visible(False)
     ax.legend(frameon=False, fontsize=6, title='sound', title_fontsize=6)
@@ -458,7 +458,7 @@ def plot_towards_choice(by_mouse: pd.DataFrame, *, models=('mouse', 'BE (SBI poo
     ax.set_xticks(x)
     ax.set_xticklabels([f'{names[m]}\n(n={d[m].notna().sum()})' for m in present], fontsize=7)
     ax.set_xlim(-0.6, len(present) - 0.4)
-    ax.set_ylabel('P(B | prev. B) - P(B | prev. A)')
+    ax.set_ylabel('P(choice B | prev. B)\n\u2212 P(choice B | prev. A)')
     ax.spines[['top', 'right']].set_visible(False)
     return ax
 

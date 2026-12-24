@@ -16,11 +16,11 @@
 # %% [markdown]
 # # Fig 3.1 · Expert behaviour on the Uniform distribution
 #
-# **Shows.** The expert mice on Uniform, the sessions model identification fits (preset `model_id_uniform`, at
-# least four sessions; aborted trials dropped). A: each mouse's fitted psychometric curve (grey) and the mean of the
-# curves (black). B: each mouse's midpoint with its 95 % interval from 1,000 trial resamples, sorted; filled = the
-# interval is clear of 0. C: the width (σ) and the two lapse rates, one dot per mouse, with the mean over mice and
-# its 95 % t interval.
+# **Shows.** The expert mice on Uniform, the sessions model identification fits (preset `model_id_uniform`, at least
+# four sessions; aborted trials dropped). A: each mouse's fitted psychometric curve (thin) and the mean of the curves
+# (thick), in the manuscript's Uniform green. B: each mouse's midpoint with its 95 % interval from 1,000 trial
+# resamples, sorted; filled = the interval is clear of 0. C: the width (σ) and the two lapse rates, one dot per mouse,
+# with the mean over mice and its 95 % t interval.
 #
 # **Reads.** The snapshot (`load_experiment_any`), the register's cohort (`runs.yaml`: `cohort`). Notebook 10 is the
 # same analysis.
@@ -36,6 +36,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path.cwd().parents[1]))                  # figures/
 from common import *
 
+from sound_categorisation.plotting._style import MANUSCRIPT_COLOURS
 from sound_categorisation.plotting.behaviour import plot_curves, plot_dots, plot_midpoints
 
 style()
@@ -94,7 +95,7 @@ MICE[FIT].agg(['mean', 'median', 'min', 'max']).round(3)
 fig = plt.figure(figsize=(WIDTH, 2.3))
 grid = fig.add_gridspec(1, 3, width_ratios=[1.2, 1, 1], wspace=0.55, left=0.08, right=0.97, bottom=0.2, top=0.9)
 axes = [fig.add_subplot(grid[0, i]) for i in range(3)]
-plot_curves(CURVES, ax=axes[0])
+plot_curves(CURVES, ax=axes[0], colour=MANUSCRIPT_COLOURS['Uniform'])
 axes[0].legend(frameon=False, loc='upper left')
 plot_midpoints(MICE, ax=axes[1])
 axes[1].tick_params(axis='y', labelsize=5)

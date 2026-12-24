@@ -30,11 +30,15 @@ from matplotlib.patches import Patch
 from matplotlib.ticker import FuncFormatter, MaxNLocator
 
 from sound_categorisation.behaviour.switches import DAY_KINDS, DIRECTIONS, MOVES, pooled_curve, t_interval
+from sound_categorisation.plotting._style import MANUSCRIPT_COLOURS
 
 BIAS_LIMIT = 1.0                  # the criterion's colour scale, ±; the stimulus range
 BIAS_CMAP = 'PuOr_r'
 BIAS_NORM = TwoSlopeNorm(vmin=-BIAS_LIMIT, vcenter=0.0, vmax=BIAS_LIMIT)
-DIRECTION_COLOURS = dict(zip(DIRECTIONS, ('0.55', '#1f77b4', '#d62728')))
+# a switch takes the colour of the distribution it goes into, in the manuscript's palette (Fig 1.1: Hard-A red, Hard-B
+# blue); the two switches into Hard-B differ by the line, dashed for the first one, from Uniform
+DIRECTION_COLOURS = {d: MANUSCRIPT_COLOURS[d.split(' → ')[1]] for d in DIRECTIONS}
+DIRECTION_LINES = {d: '--' if d.startswith('Uniform') else '-' for d in DIRECTIONS}
 DAY_COLOURS = {'masking day': '#2ca02c', 'laser day': '#9467bd'}
 MOVE_COLOURS = {'towards': '#4d4d4d', 'none': '#bdbdbd', 'away': '#d6604d', 'no fit': 'white'}
 METHOD_COLOURS = {'manuscript': '#5db9bb', 'pinned_running': 'black'}
@@ -178,21 +182,22 @@ def plot_move_counts(counts, ax: plt.Axes | None = None) -> plt.Axes:
 
 def plot_within_block(sessions, ax: plt.Axes | None = None) -> plt.Axes:
     """The criterion session by session within each block (``pse_pinned``, the block's shape), less the block's
-    first session: one thin line per mouse and block, the mean per direction of switch thick."""
+    first session: one thin line per mouse and block, the mean per direction of switch thick, in the colour of the
+    distribution it goes into (``DIRECTION_COLOURS``; dashed: the switch from Uniform, ``DIRECTION_LINES``)."""
     if ax is None:
         _, ax = plt.subplots(figsize=(2.4, 2.2))
     d = sessions.assign(direction=_direction(sessions), pse_pinned=pd.to_numeric(sessions['pse_pinned'], errors='coerce'))
     for direction in [x for x in DIRECTIONS if x in set(d['direction'])]:
         sub = d[d['direction'] == direction]
-        colour = DIRECTION_COLOURS[direction]
+        colour, line = DIRECTION_COLOURS[direction], DIRECTION_LINES[direction]
         rel = []
         for _, s in sub.groupby(['animal', 'switch_idx']):
             s = s.sort_values('order_in_block')
             r = s.assign(change=s['pse_pinned'] - s['pse_pinned'].iloc[0])
-            ax.plot(r['order_in_block'], r['change'], color=colour, lw=0.4, alpha=0.35)
+            ax.plot(r['order_in_block'], r['change'], color=colour, ls=line, lw=0.4, alpha=0.35)
             rel.append(r)
         m = pd.concat(rel).groupby('order_in_block')['change'].mean()
-        ax.plot(m.index, m.to_numpy(), color=colour, lw=1.6, label=direction)
+        ax.plot(m.index, m.to_numpy(), color=colour, ls=line, lw=1.6, label=direction)
     ax.axhline(0, color='0.6', lw=0.6)
     ax.set(xlabel='session within the block', ylabel="criterion \u2212 the block's\nfirst session")
     ax.xaxis.get_major_locator().set_params(integer=True)

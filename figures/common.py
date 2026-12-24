@@ -298,7 +298,7 @@ def legend_handles(ax):
 def matrix_colourbar(fig, axes=None, cax=None, **kw):
     """One colour bar for update matrices drawn at the fixed scale: beside ``axes``, or in ``cax``."""
     bar = fig.colorbar(ScalarMappable(norm=Normalize(-SCALE, SCALE), cmap=MATRIX_CMAP), ax=axes, cax=cax,
-                       fraction=0.025, pad=0.02, label='shift in P(B)', **kw)
+                       fraction=0.025, pad=0.02, label='shift in P(choice B)', **kw)
     bar.set_ticks([-SCALE, 0, SCALE], labels=[f'{-SCALE:g}'.replace('-', '\u2212'), '0', f'{SCALE:g}'])
     return bar
 

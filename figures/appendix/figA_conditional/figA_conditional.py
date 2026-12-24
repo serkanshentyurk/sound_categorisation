@@ -16,10 +16,10 @@
 # %% [markdown]
 # # Appendix · Conditional psychometric curves by call
 #
-# **Shows.** As the manuscript's Fig S4C–D: P(B) against the current stimulus after each previous stimulus (pink −1,
-# black 0, green +1; dashed: over all the pairs), the mice grouped by their split-1 call, the data above BE and SC at
-# each mouse's fit (its pooled-SBI posterior median), simulated 16 times on the mouse's own trials (all its sessions,
-# after correct trials).
+# **Shows.** As the manuscript's Fig S4C–D: P(choice B) against the current stimulus after each previous stimulus
+# (pink −1, black 0, green +1; dashed: over all the pairs), the mice grouped by their split-1 call, the data above BE
+# and SC at each mouse's fit (its pooled-SBI posterior median), simulated 16 times on the mouse's own trials (all its
+# sessions, after correct trials).
 #
 # **Reads.** The split-1 model-identification run (calls, fits) and each mouse's sessions (the snapshot).
 # **Builds** (either environment, up to 10 min with `JOBS` 4): each mouse's update matrices, seeded.
@@ -97,7 +97,8 @@ for k, call in enumerate(CALLS_HERE):
         plot_conditional_curves(um, ax=axes[i, k], colourbar=False,
                                 title=f"{CALL_NAMES.get(call, call)}{'-called' if call in ('BE', 'SC') else ''} "
                                       f"(n = {len(group)})" if i == 0 else '')
-        axes[i, k].set_ylabel(f"{'data' if source == 'data' else source + ' prediction'}\nP(B)" if k == 0 else '')
+        name = 'data' if source == 'data' else source + ' prediction'
+        axes[i, k].set_ylabel(f'{name}\nP(choice B)' if k == 0 else '')
         if i < 2:
             axes[i, k].set_xlabel('')
 for ax in axes.ravel():

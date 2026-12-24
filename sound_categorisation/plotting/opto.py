@@ -15,7 +15,7 @@ are the reports' tidy tables:
                                       ← contrasts.csv, one kind, unit and stat
     plot_set_dots(rows, sets)         light-on − light-off per animal on each light-carrying session set, WT beside
                                       HET   ← light_contrasts.csv, one stat and unit
-    plot_bin_shift(bins)              P(B) light-on − light-off per stimulus bin, one line per animal and their
+    plot_bin_shift(bins)              P(choice B) light-on − light-off per stimulus bin, one line per animal and their
                                       mean   ← choice_by_bin.csv, one set
 
 Genotype palette: HET warm, WT cool (``GENOTYPE_COLOURS``). Rows list HET animals first (``animal_order``), each
@@ -289,9 +289,9 @@ def plot_set_dots(rows: pd.DataFrame, sets: Sequence[str], *, labels: dict | Non
 
 
 def plot_bin_shift(bins: pd.DataFrame, *, colour: str = '0.25', label: str | None = None, ax=None):
-    """P(B) light-on − light-off per stimulus bin (``diff`` at ``centre``): one thin line per animal and, thick,
-    their mean per bin (at the bins' mean centre). ``bins`` holds one set. A criterion shift moves every bin by a
-    similar amount; a change of sensitivity moves the middle bins most. Returns the axes."""
+    """P(choice B) light-on − light-off per stimulus bin (``diff`` at ``centre``): one thin line per animal and,
+    thick, their mean per bin (at the bins' mean centre). ``bins`` holds one set. A criterion shift moves every bin
+    by a similar amount; a change of sensitivity moves the middle bins most. Returns the axes."""
     ax = ax if ax is not None else plt.gca()
     ax.axhline(0, color='0.6', lw=0.6, ls='--', zorder=0)
     for _, b in bins.groupby('animal'):
@@ -303,7 +303,7 @@ def plot_bin_shift(bins: pd.DataFrame, *, colour: str = '0.25', label: str | Non
             label=label or f'mean of {n} animals')
     ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f'{v:g}'.replace('-', _MINUS)))
     ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f'{v:g}'.replace('-', _MINUS)))
-    ax.set_xlabel('stimulus')
-    ax.set_ylabel('P(B), light-on − light-off')
+    ax.set_xlabel('distance from boundary')
+    ax.set_ylabel('Δ P(choice B), light-on − off')                # as Fig 6.3's other panels
     ax.spines[['top', 'right']].set_visible(False)
     return ax

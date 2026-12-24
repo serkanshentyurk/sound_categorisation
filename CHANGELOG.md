@@ -3,6 +3,14 @@
 
 ## Unreleased
 
+- **The older thesis figures follow the manuscript's labels and colours (24 December 2026).** No number changes;
+  the figures redraw from their data/ folders. A switch takes the colour of the distribution it goes into, as in
+  Fig 1.1 (Hard-A red, Hard-B blue; `plotting.switches.DIRECTION_COLOURS`, Figs 3.5 A and 3.6 C), the two
+  switches into Hard-B told apart by the line (`DIRECTION_LINES`: dashed from Uniform). Fig 3.1 A's curves are
+  Uniform green, as Appendix F's. Choice axes read 'distance from boundary' and 'P(choice B)' (Fig 3.1 A, Fig 6.3
+  C, Appendix conditional, Fig 5.3 G, the update matrices' colour bar), the model panels of Fig 4.1 C-D
+  'stimulus', as the manuscript's Figs 1, 4 and S4.
+
 - **Table 2.1, the mice per cohort and genotype (24 December 2026).** No number changes.
   `figures/chapter2/tab2_1` counts, for behaviour1 and opto1 and for HET and WT, the mice with data and the mice
   each analysis used: Fig 3.1's expert mice, the switch runs' mice (Figs 3.3-3.6), the laser-trial contrasts at

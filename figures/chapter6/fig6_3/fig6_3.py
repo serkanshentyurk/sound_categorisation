@@ -16,14 +16,14 @@
 # %% [markdown]
 # # Fig 6.3 · The light itself: WT mice, and the ALM sessions
 #
-# **Shows.** Expert Uniform, light-on − light-off trials on every session set that carries light: PPC laser
-# sessions, PPC masking sessions (blue light, no laser; their flagged trials against the rest), and laser at ALM,
-# unilateral and bilateral. A: the change in the signal-detection criterion c (positive: towards A); B: the change in
-# sensitivity d′. One dot per mouse with its 95 % trial-bootstrap interval, WT left and HET right in each set; bar:
-# the genotype's median. A WT mouse has no opsin, so every WT dot is what the light (and anything that comes with
-# it) does; a HET dot at PPC adds the silencing, and at ALM the silencing of ALM. C: the WT mice on PPC laser
-# sessions, P(B) light-on − light-off per stimulus bin (8 bins of equal trial counts), one line per mouse and their
-# mean: a criterion shift moves every bin by about the same amount.
+# **Shows.** Expert Uniform, light-on − light-off trials on every session set that carries light: PPC laser sessions,
+# PPC masking sessions (blue light, no laser; their flagged trials against the rest), and laser at ALM, unilateral and
+# bilateral. A: the change in the signal-detection criterion c (positive: towards A); B: the change in sensitivity d′.
+# One dot per mouse with its 95 % trial-bootstrap interval, WT left and HET right in each set; bar: the genotype's
+# median. A WT mouse has no opsin, so every WT dot is what the light (and anything that comes with it) does; a HET dot
+# at PPC adds the silencing, and at ALM the silencing of ALM. C: the WT mice on PPC laser sessions, P(choice B)
+# light-on − light-off per stimulus bin (8 bins of equal trial counts), one line per mouse and their mean: a criterion
+# shift moves every bin by about the same amount.
 #
 # **Reads.** The `light_artefact` run (`runs.yaml`), Uniform: each mouse's `light_contrasts.csv` and
 # `choice_by_bin.csv`, and the group folder's `group_tests.csv` (WT against HET per set, printed in the checks).

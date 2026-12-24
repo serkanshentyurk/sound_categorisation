@@ -21,7 +21,7 @@
 # of day, mean over mice and 95 % t interval (running 50-trial windows at the phase's shape, not clipped; laser days
 # on their laser-off trials); grey band: trials 100–300. B: the days as one number per mouse, the mean over trials
 # 100–300, with the mean over mice and its 95 % t interval. C: the blocks (behaviour1) as one number per mouse and
-# direction, the whole block's PSE change as a share of the normative shift.
+# direction, the whole block's PSE change as a share of the normative shift, coloured as in Fig 3.5 A.
 #
 # **Reads.** The `switch_adaptation` runs of both cohorts (`runs.yaml`): `convergence.csv`, `animals.csv`,
 # `pre_post.csv`, `bias.csv`. Mice the bias check flags are left out.
