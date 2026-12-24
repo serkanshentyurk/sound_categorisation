@@ -64,8 +64,10 @@ if needs_build(DATA, REBUILD):
         raise SystemExit(f'{run.name} has no range check (range/uniform/<prior>/summary.csv): run sc-sbi-range '
                          f'--cohort {COHORT} --distribution uniform --prior all --run-id {run.name}')
     mice = set(read_calls(run)['id'])
-    summaries = {p: pd.read_csv(root / p / 'summary.csv') for p in priors}
-    animals = {p: pd.read_csv(root / p / 'animals.csv') for p in priors}
+    summaries = {p: drop_excluded(pd.read_csv(root / p / 'summary.csv'), 'animal_id', f'{run.name} range, {p}')
+                 for p in priors}
+    animals = {p: drop_excluded(pd.read_csv(root / p / 'animals.csv'), 'animal_id', f'{run.name} range, {p}')
+               for p in priors}
     extra = sorted(set().union(*(s['animal_id'] for s in summaries.values())) - mice)
     if extra:
         print('in the range check, not among the called mice (left out):', ', '.join(extra))

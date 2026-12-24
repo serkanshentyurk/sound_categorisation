@@ -101,13 +101,19 @@ class Plan:
 
 
 def make_plan(fast: bool = False, strengths=None, gru_sizes=None, copies=None, steps=None,
-              all_mice_only: bool = False, gru_only: bool = False, learning_rate=None) -> Plan:
+              all_mice_only: bool = False, gru_only: bool = False, learning_rate=None,
+              disrnn_only: bool = False) -> Plan:
     """The settings' defaults (``settings.DISRNN_*``, or ``FAST_DISRNN_*``), with any given value instead.
     ``gru_only``: no disRNN strengths, and the GRU's checkpoints (``GRU_STEPS``, or ``FAST_GRU_STEPS``) unless
-    ``steps`` are given. ``learning_rate``: Adam's after the warm-up (``DISRNN_LEARNING_RATE``, the paper's, unless
+    ``steps`` are given. ``disrnn_only``: no GRU sizes, for a run whose GRU comes from a GRU-only run (24 December
+    2026). ``learning_rate``: Adam's after the warm-up (``DISRNN_LEARNING_RATE``, the paper's, unless
     given; the GRUs of 8 and 16 units trained unstably at it on the mice, 16 December 2026)."""
+    if gru_only and disrnn_only:
+        raise ValueError('a plan is GRU-only or disRNN-only, not both')
     if gru_only and strengths:
         raise ValueError('a GRU-only plan takes no strengths')
+    if disrnn_only and gru_sizes:
+        raise ValueError('a disRNN-only plan takes no GRU sizes')
     if learning_rate is not None and not float(learning_rate) > 0:
         raise ValueError(f'the learning rate must be above 0; got {learning_rate}')
     default_steps = ((FAST_GRU_STEPS if fast else GRU_STEPS) if gru_only
@@ -115,7 +121,8 @@ def make_plan(fast: bool = False, strengths=None, gru_sizes=None, copies=None, s
     return Plan(
         strengths=() if gru_only else tuple(float(s) for s in (strengths or (FAST_DISRNN_STRENGTHS if fast
                                                                             else DISRNN_STRENGTHS))),
-        gru_sizes=tuple(int(n) for n in (gru_sizes or (FAST_DISRNN_GRU_SIZES if fast else DISRNN_GRU_SIZES))),
+        gru_sizes=() if disrnn_only else tuple(int(n) for n in (gru_sizes or (FAST_DISRNN_GRU_SIZES if fast
+                                                                            else DISRNN_GRU_SIZES))),
         copies=int(copies or (FAST_DISRNN_COPIES if fast else DISRNN_COPIES)),
         steps=tuple(int(s) for s in (steps or default_steps)),
         warmup=FAST_DISRNN_WARMUP_STEPS if fast else DISRNN_WARMUP_STEPS,

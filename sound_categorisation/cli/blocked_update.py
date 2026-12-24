@@ -32,7 +32,12 @@ from pathlib import Path
 import pandas as pd
 from behav_utils.config import load_cohorts
 
-from sound_categorisation.data.cohort import collect_sessions_ppc, gather_genotypes, load_experiment_any
+from sound_categorisation.data.cohort import (
+    collect_sessions_ppc,
+    gather_genotypes,
+    load_experiment_any,
+    without_excluded,
+)
 from sound_categorisation.data.paths import REPO_ROOT, build_metadata, resolve_run, start_run
 from sound_categorisation.inference.blocked_update import (
     DRAWS,
@@ -103,7 +108,7 @@ def main(argv=None):
     fit_run = _fit_run(a.fits)
     opto_run = resolve_run('opto_contrasts', a.cohort, a.opto_run)
     experiment = load_experiment_any(a.config, a.snapshot)
-    named = list(a.animals or cohorts[a.cohort])
+    named = without_excluded(a.animals or cohorts[a.cohort], a.config, a.cohort)   # config.yaml's exclusions
     animals = [aid for aid in named if aid in experiment.animals]
     if len(animals) < len(named):
         print(f'not in the snapshot: {[aid for aid in named if aid not in experiment.animals]}')

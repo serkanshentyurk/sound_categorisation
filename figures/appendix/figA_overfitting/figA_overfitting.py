@@ -16,10 +16,13 @@
 # %% [markdown]
 # # Appendix · Overfitting
 #
-# **Shows.** As Miller et al.'s Figs A4–A5: round 1's held-back likelihood over training for six one-mouse networks
-# (split 1, fold 0), each strength a line, the GRU sizes dashed, the chosen setting marked.
+# **Shows.** As Miller et al.'s Figs A4–A5: round 1's held-back likelihood over training for the one-mouse networks
+# of the mice in `MICE` that `config.yaml` does not leave out (five: SS12 is left out; split 1, fold 0), each strength
+# a line, the GRU sizes dashed, the chosen setting marked. Each mouse's common strength was chosen across all the
+# one-mouse networks of the run, SS12's among them (a caption note).
 #
-# **Reads.** The split-1 disRNN run's `curves.csv` and `chosen.csv`, with the GRU-only run's GRU (`runs.yaml`).
+# **Reads.** `curves.csv` and `chosen.csv` of the run that trained the one-mouse networks (`one_mouse` in `runs.yaml`:
+# split 1, 6 December; the runs after it train the all-mice network alone), with the GRU-only run's GRU.
 
 # %%
 import sys
@@ -36,14 +39,15 @@ style()
 banner()
 REBUILD = False                       # True: build data/ again from the runs
 DATA = data_dir()
-MICE = ('SS02', 'SS06', 'SS11', 'SS12', 'SS13', 'SS21')       # the six drawn (others: the first six there are)
+MICE = ('SS02', 'SS06', 'SS11', 'SS12', 'SS13', 'SS21')       # drawn, less those config.yaml leaves out (else the
+                                                                # first six there are)
 
 # %% [markdown]
-# ## Build: the six mice's curves, fold 0
+# ## Build: the mice's curves, fold 0
 
 # %%
 if needs_build(DATA, REBUILD):
-    tables, used = disrnn_tables('session', names=('curves', 'chosen'))
+    tables, used = disrnn_tables('session', names=('curves', 'chosen'), entry='one_mouse')
     curves, chosen = tables['curves'], tables['chosen']
     present = sorted(set(chosen['network']) - {sweep.ALL})
     if not present:
@@ -51,7 +55,7 @@ if needs_build(DATA, REBUILD):
     shown = ([m for m in MICE if m in present] or present)[:6]
     write_tables(DATA, curves=curves[curves['network'].isin(shown) & (curves['fold'] == 0)],
                  chosen=chosen[chosen['network'].isin(shown)])
-    write_meta(DATA, {'disrnn, split 1': used['disrnn'], 'gru, split 1': used['gru']}, mice=shown)
+    write_meta(DATA, {'one-mouse networks, split 1': used['disrnn'], 'gru, split 1': used['gru']}, mice=shown)
 
 # %% [markdown]
 # ## Checks: each mouse's chosen settings

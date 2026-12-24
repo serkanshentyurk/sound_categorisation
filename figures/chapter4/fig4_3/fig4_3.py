@@ -105,8 +105,8 @@ for i, m in enumerate(MODELS):
         if i == 0:
             ax.set_xlabel('')
         if k == 0:
-            letter(ax, 'AB'[i], x=-0.45)
-bottom = outer[1].subgridspec(1, 4, width_ratios=[1, 0.8, 1, 0.8], wspace=0.1)
+            letter(ax, 'AB'[i], x=-0.62)        # left of the y label, which is taller than the panel
+bottom = outer[1].subgridspec(1, 4, width_ratios=[1, 0.8, 1, 0.8], wspace=0.35)   # C's legend clear of D's ticks
 for i, m in enumerate(MODELS):
     ax = fig.add_subplot(bottom[0, 2 * i])
     plot_coverage(rows(COVERAGE, rep=REP, model=m, n_sessions=SESSIONS), ax=ax)

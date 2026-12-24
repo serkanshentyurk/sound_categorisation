@@ -25,6 +25,11 @@ GRU-only run is scored like any other, and the figures take its GRU beside the d
 
     sc-disrnn-train --cohort all-mice --split session --round choose --gru-only --all-mice-only --jobs 8
 
+``--disrnn-only``: the disRNN alone, no GRU (round 1; plan.json holds no GRU sizes), for a run whose GRU comes from a
+GRU-only run, as the figures take it (24 December 2026: the all-mice networks trained again without SS12):
+
+    sc-disrnn-train --cohort all-mice --split session --round choose --disrnn-only --all-mice-only --jobs 8
+
 ``--learning-rate``: Adam's after the warm-up (round 1; kept in plan.json, which round 2 reads), the paper's 5e-3
 unless given. The GRUs of 8 and 16 units trained unstably at 5e-3 on the mice (16 December 2026), so the GRU-only
 runs after that give a lower one.
@@ -67,6 +72,9 @@ def main(argv=None):
                    help='round 1: train the all-mice network alone, not the one-mouse ones (kept in plan.json)')
     p.add_argument('--gru-only', action='store_true',
                    help='round 1: train the GRU alone, no disRNN strengths (kept in plan.json)')
+    p.add_argument('--disrnn-only', action='store_true',
+                   help='round 1: train the disRNN alone, no GRU sizes (kept in plan.json); its GRU comes from a '
+                        'GRU-only run')
     p.add_argument('--learning-rate', type=float, default=None,
                    help="round 1: Adam's after the warm-up (default settings.DISRNN_LEARNING_RATE; kept in plan.json)")
     p.add_argument('--preset', default='model_id_uniform', help="sessions, as the BE/SC fits'")
@@ -75,6 +83,8 @@ def main(argv=None):
         p.error('--task-id, --print-array and --print-missing need --run-id')
     if a.gru_only and a.strengths:
         p.error('--gru-only trains no disRNN: give no --strengths')
+    if a.disrnn_only and (a.gru_sizes or a.gru_only):
+        p.error('--disrnn-only trains no GRU: give no --gru-sizes and no --gru-only')
     for name, value in THREADS.items():
         os.environ.setdefault(name, value)
     run(a)
@@ -99,7 +109,8 @@ def run(a):
     animal_ids = folds[0].train.animal_ids
     if a.round_name == 'choose':
         plan = sweep.fix_plan(directory, sweep.make_plan(a.fast, a.strengths, a.gru_sizes, a.copies, a.steps,
-                                                         a.all_mice_only, a.gru_only, a.learning_rate))
+                                                         all_mice_only=a.all_mice_only, gru_only=a.gru_only,
+                                                         learning_rate=a.learning_rate, disrnn_only=a.disrnn_only))
         grid = sweep.choose_grid(animal_ids, len(folds), plan)
         rows = None
     else:

@@ -55,8 +55,10 @@ PANELS = {('pse_block', None): 'blocks: PSE', ('block_convergence', None): 'bloc
 # %%
 if needs_build(DATA, REBUILD):
     runs = {f'hard predictions, {c}': find_run('hard_predictions', c, r) for c, r in RUNS['hard_predictions'].items()}
-    scores = pd.concat([pd.read_csv(r / 'scores.csv') for r in runs.values()], ignore_index=True)
-    totals = pd.concat([pd.read_csv(r / 'totals.csv') for r in runs.values()], ignore_index=True)
+    scores = pd.concat([drop_excluded(pd.read_csv(r / 'scores.csv'), 'animal', f'{r.name} scores', pooled=True)
+                        for r in runs.values()], ignore_index=True)
+    totals = pd.concat([drop_excluded(pd.read_csv(r / 'totals.csv'), 'animal', f'{r.name} totals', pooled=True)
+                        for r in runs.values()], ignore_index=True)
     wanted = scores['readout'].isin({r for r, _ in PANELS})
     write_tables(DATA, scores=scores[wanted], totals=totals)
     write_meta(DATA, runs)

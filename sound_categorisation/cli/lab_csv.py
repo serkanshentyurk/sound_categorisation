@@ -31,7 +31,8 @@ def _export(args) -> int:
     config_path = Path(args.config) if args.config else DEFAULT_CONFIG
     experiment = load_experiment_any(config_path=config_path,
                                      snapshot_path=Path(args.snapshot) if args.snapshot else None)
-    experiment = cohort_experiment(args.cohort, config_path=config_path, experiment=experiment)
+    experiment = cohort_experiment(args.cohort, config_path=config_path, experiment=experiment,
+                                   keep_excluded=True)        # the lab's file lists every mouse of the cohort
     sessions = choose_sessions(experiment, args.preset, args.include_light)
     table = lab_table(sessions, load_cohorts(config_path), config_path)
     output = Path(args.output) if args.output else _default_output(args.cohort)

@@ -23,7 +23,8 @@ project:
 # Cohorts (animal membership; the canonical split). Genotype is NOT stored here
 # — it is sourced per-animal from animal_metadata.json (single owner). Report
 # scripts take a cohort KEY and resolve it to its list; notebooks read the same
-# via load_cohorts(). Prune here if the ID ranges have gaps.
+# via load_cohorts(). Prune here if the ID ranges have gaps. Animals left out of
+# every analysis stay listed here: custom.excluded_animals, at the end, names them.
 # =============================================================================
 cohorts:
   behaviour1-cohort: [SS01, SS02, SS03, SS04, SS05, SS06, SS07, SS08, SS09, SS10, SS11, SS12, SS13]
@@ -555,6 +556,16 @@ session_types:
     SS23: ['20260713', '20260714', '20260715', '20260716', '20260717', '20260718', '20260719']
 
 # =============================================================================
+# Animals left out of every analysis: custom.excluded_animals
+# =============================================================================
+# Each with the reason, which is printed wherever the animal is left out. data.cohort.without_excluded drops them
+# wherever an analysis takes a cohort's animals (model identification, the noise floor, the range check, the
+# networks, the reports, hard predictions, the blocked-update test), and the thesis figures drop their rows from
+# runs made before (figures/common.py). The lab CSV export and the daily tracker still list them. A run made while
+# an animal was in the analyses keeps it: the figures drop its rows, but a result that pools the animals (a network
+# trained on all mice, a group test) must be made again to leave it out.
+#
+# =============================================================================
 # Daily tracker (sc-daily-tracker): custom.daily_tracker
 # =============================================================================
 # Every number the tracker uses is here; the code has no copies of them. To change one: edit, commit, then
@@ -562,6 +573,8 @@ session_types:
 # The move-on criteria follow behaviour_rig/TRAINING.md. The side-bias thresholds are not here: they are
 # adaptation.BiasRule's (sound_categorisation/behaviour/adaptation.py), shared with the switch report.
 custom:                     # project-only settings: behav_utils 1.0 refuses unknown top-level keys
+  excluded_animals:           # animal: reason (24 December 2026)
+    SS12: no genotype recorded
   daily_tracker:
     days: 14                  # days shown, ending today; --days overrides it
     last_sessions: 5          # per condition (preset): the pooled and mean summaries use its last 5 sessions

@@ -3,6 +3,20 @@
 
 ## Unreleased
 
+- **SS12 left out of every analysis (24 December 2026).** `config.yaml` names the animals left out
+  (`custom.excluded_animals`, with the reason: SS12, no genotype recorded). `data.cohort.excluded_animals` and
+  `without_excluded` drop them wherever an analysis takes a cohort's animals (`select_animals`,
+  `cohort_experiment`, `sc-reports`, `sc-blocked-update`, `sc-hard-predictions`), and the log says who and why;
+  `sc-lab-csv` (`keep_excluded=True`) and the daily tracker keep them. The thesis figures drop their rows from
+  runs made before (`figures/common.drop_excluded`), stop at a run that pools its animals, and record the
+  animals left out in `meta.json`; `figures/model_runs.py` warns when a disRNN or GRU run's all-mice networks
+  were trained with one. Table 2.1 leaves SS12 out and says so in its caption; Appendix overfitting draws five
+  mice, from the one-mouse networks of the split-1 run (`one_mouse` in `figures/runs.yaml`). New
+  `sc-disrnn-train --disrnn-only` (`sweep.make_plan(disrnn_only=True)`): the disRNN without its GRUs, for the
+  all-mice networks trained again on the 18 mice, whose figures take the GRU from GRU-only runs.
+- **Figs 4.3 and 5.2: letters clear of the y labels (24 December 2026).** Fig 5.2's y labels go on two lines,
+  and Fig 4.3's letters A-B move left of theirs; each label was taller than its panel and ran into the letter.
+  Fig 4.3's bottom row is spaced so that C's legend no longer runs into D's ticks.
 - **Fig 6.3 C's y label on two lines (24 December 2026).** On one line, 'Δ P(choice B), light-on − off' was
   longer than the panel is tall and ran into its letter (`plotting.opto.plot_bin_shift`). The figure's left margin
   grows from 0.09 to 0.105 so that it stays 149 mm wide.

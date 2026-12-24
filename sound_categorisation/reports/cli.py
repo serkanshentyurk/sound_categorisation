@@ -47,6 +47,7 @@ from sound_categorisation.data.cohort import (
     load_experiment_any,
     site_label,
     split_site,
+    without_excluded,
 )
 from sound_categorisation.data.paths import REPO_ROOT, provenance, resolve_run, start_run
 from sound_categorisation.reports.compute import Settings, compute_animal, compute_group
@@ -80,11 +81,12 @@ def _meta(a, **extra) -> dict:
 
 def _animals(experiment, cohorts: Dict[str, List[str]], a) -> List[str]:
     """The animals to run: --animals if given (each must exist), else the cohort's animals that have data
-    (members without data are left out with a warning)."""
+    (members without data are left out with a warning); in both cases without the animals config.yaml leaves out
+    (``custom.excluded_animals``; ``cohort.without_excluded`` prints them)."""
     if a.cohort not in cohorts:
         sys.exit(f'unknown cohort {a.cohort!r}; cohorts in config.yaml: {sorted(cohorts)}')
     named = getattr(a, 'animals', None)
-    ids = list(named) if named else list(cohorts[a.cohort])
+    ids = without_excluded(list(named) if named else list(cohorts[a.cohort]), getattr(a, 'config', None), a.cohort)
     unknown = [i for i in ids if i not in experiment.animals]
     if unknown and named:
         sys.exit(f'animals not in the experiment: {unknown}; available: {sorted(experiment.animals)}')

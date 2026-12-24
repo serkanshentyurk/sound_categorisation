@@ -41,7 +41,7 @@ import pandas as pd
 from behav_utils.config import load_cohorts
 
 from sound_categorisation.behaviour.adaptation import bias_sessions
-from sound_categorisation.data.cohort import gather_genotypes, load_experiment_any
+from sound_categorisation.data.cohort import gather_genotypes, load_experiment_any, without_excluded
 from sound_categorisation.data.paths import REPO_ROOT, build_metadata, resolve_run, start_run
 from sound_categorisation.inference.blocked_update import posterior_draws
 from sound_categorisation.inference.hard_predictions import (
@@ -153,6 +153,7 @@ def main(argv=None):
     unknown = [aid for aid in named if aid not in cohorts[a.cohort]]
     if unknown:
         sys.exit(f'not in {a.cohort}: {unknown}; its animals: {cohorts[a.cohort]}')
+    named = without_excluded(named, a.config, a.cohort)         # without config.yaml's excluded animals
     animals = [aid for aid in named if aid in experiment.animals]
     if len(animals) < len(named):
         print(f'not in the snapshot: {[aid for aid in named if aid not in experiment.animals]}')

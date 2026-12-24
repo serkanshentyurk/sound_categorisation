@@ -26,7 +26,8 @@
 # blocked-update summary (Fig 6.4). **Writes** `tab2_1.tex`: in Overleaf, `\input{tab2_1}` where the table goes.
 #
 # **Caption notes** are in the caption below. The checks list every cell's mice and any mouse whose genotype in a
-# run differs from the snapshot's; a mouse that `config.yaml` lists but the snapshot lacks is named there too.
+# run differs from the snapshot's; a mouse that `config.yaml` lists but the snapshot lacks is named there too. A mouse
+# that `config.yaml` leaves out of every analysis (`custom.excluded_animals`) is in no row; the caption names it.
 
 # %%
 import sys
@@ -57,18 +58,19 @@ if needs_build(DATA, REBUILD):
     from behaviour_runs import expert_animals, load_experiment, read_switches, switch_runs
     from opto_runs import OPTO_STATS, condition, opto_run, read_blocked, read_opto
 
-    from sound_categorisation.data.cohort import gather_genotypes, mouse_counts
+    from sound_categorisation.data.cohort import gather_genotypes, mouse_counts, without_excluded
     from sound_categorisation.data.paths import REPO_ROOT
 
     experiment = load_experiment()
     genotype_of, _ = gather_genotypes(experiment)
     if SYNTHETIC:
-        members, absent = {experiment.metadata.get('cohort', 'synthetic'): sorted(experiment.animals)}, {}
+        members, absent, left_out = {experiment.metadata.get('cohort', 'synthetic'): sorted(experiment.animals)}, {}, {}
     else:
         listed = load_cohorts(REPO_ROOT / 'config.yaml')
-        members = {c: [a for a in listed[c] if a in experiment.animals] for c in COHORTS}
+        members = {c: [a for a in without_excluded(listed[c], what=c) if a in experiment.animals] for c in COHORTS}
         absent = {c: sorted(set(listed[c]) - set(experiment.animals)) for c in COHORTS}
         absent = {c: animals for c, animals in absent.items() if animals}
+        left_out = {a: [c, EXCLUDED[a]] for c in COHORTS for a in listed[c] if a in EXCLUDED}
     cohort_of = {a: c for c, animals in members.items() for a in animals}
 
     switches = switch_runs()
@@ -94,7 +96,7 @@ if needs_build(DATA, REBUILD):
     write_tables(DATA, counts=mouse_counts(sets, cohort_of, genotype_of, cohorts=list(members)),
                  genotypes=in_runs.drop_duplicates().assign(snapshot=lambda t: t['animal'].map(genotype_of)))
     write_meta(DATA, {**{f'switch adaptation, {c}': r for c, r in switches.items()}, 'opto contrasts': opto,
-                      'blocked update': blocked}, absent_from_snapshot=absent)
+                      'blocked update': blocked}, absent_from_snapshot=absent, left_out=left_out)
 
 # %% [markdown]
 # ## Checks: the counts, every cell's mice, genotypes that disagree
@@ -109,6 +111,9 @@ for name, cells in COUNTS[COUNTS['n'] > 0].groupby('set', sort=False):
 odd = GENOTYPES[GENOTYPES['genotype'] != GENOTYPES['snapshot'].astype(str).str.lower()]
 print('genotype in a run differs from the snapshot:', odd.to_dict('records') or 'none')
 print('listed in config.yaml, not in the snapshot:', read_meta(DATA).get('absent_from_snapshot') or 'none')
+LEFT_OUT = read_meta(DATA).get('left_out') or {}                # {mouse: [cohort, reason]}
+print('left out of every analysis by config.yaml:',
+      '; '.join(f'{a} ({c}): {reason}' for a, (c, reason) in LEFT_OUT.items()) or 'none')
 
 # %% [markdown]
 # ## Table
@@ -122,6 +127,9 @@ CAPTION = (r'Mice per cohort and genotype, and how many each analysis used. HET,
            r'Figs~3.3--3.6 (Hard blocks in behaviour1, daily alternation in opto1). Laser at PPC: mice with '
            r'laser-trial contrasts at PPC on that distribution (Figs~6.1 and 6.5; Hard, Hard-A or Hard-B). '
            r'Blocked-update test: the mice of Fig.~6.4.')
+if LEFT_OUT:
+    CAPTION += (' Left out of every analysis, and of this table: '
+                + ', '.join(f'{a} ({COHORTS.get(c, c)})' for a, (c, _) in LEFT_OUT.items()) + '.')
 pairs = list(dict.fromkeys(zip(COUNTS['cohort'], COUNTS['genotype'])))
 groups = list(dict.fromkeys(c for c, _ in pairs))
 n = COUNTS.set_index(['set', 'cohort', 'genotype'])['n']

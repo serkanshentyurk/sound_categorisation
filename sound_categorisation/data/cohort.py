@@ -2,6 +2,7 @@
 Cohort assembly: load the experiment, read genotypes, collect per-animal session sets.
 
     experiment = load_experiment_any()                  # snapshot if present, else CSV
+    mice = without_excluded(cohorts['all-mice'])        # the cohort without config.yaml's custom.excluded_animals
     by_animal, groups = gather_genotypes(experiment)    # {'SS15': 'het'}, {'het': [...]}
     counts = mouse_counts({'expert': [...]}, cohort_of, by_animal)   # mice per cohort and genotype
     sets = collect_sessions_ppc(animal, 'Uniform')      # {'opto': [...], 'masking': [...]}
@@ -32,7 +33,8 @@ from behav_utils.data import (
 from sound_categorisation.data.paths import REPO_ROOT, cohort_path
 from sound_categorisation.settings import MODEL_ID_MIN_SESSIONS
 
-__all__ = ['load_experiment_any', 'cohort_experiment', 'gather_genotypes', 'mouse_counts', 'collect_sessions_ppc',
+__all__ = ['load_experiment_any', 'cohort_experiment', 'excluded_animals', 'without_excluded', 'gather_genotypes',
+           'mouse_counts', 'collect_sessions_ppc',
            'collect_sessions_alm', 'ensure_presets', 'SITE_TYPE', 'GENOTYPES', 'CONTROL_TYPES',
            'AnimalRecord', 'load_animals', 'select_animals', 'is_synthetic_cohort',
            'preset_min_accuracy', 'LASER_TYPES']
@@ -95,9 +97,48 @@ def load_experiment_any(config_path: Path | None = None, snapshot_path: Path | N
     raise FileNotFoundError(f'no snapshot at {snapshot_path!r} and no config at {config_path}')
 
 
-def cohort_experiment(cohort: str, config_path: Path | None = None, experiment=None):
+def excluded_animals(config_path: Path | None = None) -> Dict[str, str]:
+    """``custom.excluded_animals`` of ``config.yaml``: ``{animal_id: reason}``, the animals left out of every analysis
+    (none when the block or the file is absent).
+
+    Every analysis takes its animals through ``without_excluded``, which leaves these out and prints who and why
+    (``select_animals``, so model identification, the noise floor, the range check and the networks;
+    ``cohort_experiment``; the reports, hard predictions and the blocked-update test), and the thesis figures drop
+    their rows from runs made before (``figures/common.py``). The lab CSV export and the daily tracker keep them: they
+    describe the cohort, not an analysis.
+
+    Raises:
+        ValueError: the block is not a mapping of animal ids to reasons.
+    """
+    import yaml
+    path = Path(config_path) if config_path else REPO_ROOT / 'config.yaml'
+    if not path.exists():
+        return {}
+    block = ((yaml.safe_load(path.read_text()) or {}).get('custom') or {}).get('excluded_animals') or {}
+    if not isinstance(block, dict):
+        raise ValueError(f'custom.excluded_animals in {path} must map each animal id to its reason, '
+                         f'e.g. {{SS12: no genotype recorded}}; got {type(block).__name__}')
+    return {str(animal): str(reason) for animal, reason in block.items()}
+
+
+def without_excluded(animals: Iterable[str], config_path: Path | None = None, what: str = 'animals') -> List[str]:
+    """``animals``, in order, without those ``custom.excluded_animals`` leaves out (``excluded_animals``); a printed
+    line names them, with the reason. ``what``: whose animals they are (a cohort's name), for that line."""
+    excluded = excluded_animals(config_path)
+    animals = [str(a) for a in animals]
+    left_out = [a for a in animals if a in excluded]
+    if left_out:
+        print(f'[cohort] {what}: left out by config.yaml (custom.excluded_animals): '
+              + ', '.join(f'{a} ({excluded[a]})' for a in left_out))
+    return [a for a in animals if a not in excluded]
+
+
+def cohort_experiment(cohort: str, config_path: Path | None = None, experiment=None, *,
+                      keep_excluded: bool = False):
     """The experiment cut to one cohort of ``config.yaml``: the animals the cohort lists that the experiment
-    holds, with its metadata and config (the animals themselves are shared, not copied).
+    holds, with its metadata and config (the animals themselves are shared, not copied). The animals
+    ``custom.excluded_animals`` leaves out are left out too (``without_excluded``), unless ``keep_excluded``: the lab
+    CSV export describes the cohort, so it keeps them.
 
     ``experiment`` defaults to ``load_experiment_any`` (the snapshot). Raises ValueError for a cohort the
     config does not name.
@@ -107,8 +148,9 @@ def cohort_experiment(cohort: str, config_path: Path | None = None, experiment=N
     cohorts = load_cohorts(cfg)
     if cohort not in cohorts:
         raise ValueError(f'unknown cohort {cohort!r}; cohorts in config.yaml: {sorted(cohorts)}')
+    animals = cohorts[cohort] if keep_excluded else without_excluded(cohorts[cohort], cfg, cohort)
     full = experiment if experiment is not None else load_experiment_any(config_path=cfg)
-    return ExperimentData(animals={a: full.animals[a] for a in cohorts[cohort] if a in full.animals},
+    return ExperimentData(animals={a: full.animals[a] for a in animals if a in full.animals},
                           metadata=dict(full.metadata), config=full.config)
 
 
@@ -251,7 +293,7 @@ def _real_records(cohort, config_path=None, preset='model_id_uniform', experimen
     if preset not in list_presets():
         raise ValueError(f'unknown preset {preset!r}; presets: {sorted(list_presets())}')
     records = []
-    for aid in cohorts[cohort]:
+    for aid in without_excluded(cohorts[cohort], cfg, cohort):
         if aid not in experiment.animals:
             continue
         # Aborts dropped, as pool_arrays and to_stat_vector require: the rig writes the previous trial's lick on an
@@ -288,7 +330,8 @@ def select_animals(cohort, config_path=None, preset='model_id_uniform', experime
     the animal is in ``records``; ``reason`` why not). Writers put the table next to the fits.
 
     ``cohort`` is either a synthetic cohort (``sc-make-synthetic-cohort``; truth populated) or a
-    cohort name from ``config.yaml`` (real animals, sessions selected with ``preset``, their aborted
+    cohort name from ``config.yaml`` (real animals, without those ``custom.excluded_animals`` leaves out, which
+    are in neither the records nor the table; sessions selected with ``preset``, their aborted
     trials dropped with ``filter_trials(trial_type='all')``; no-response trials stay, choice NaN).
     A name that is both raises.
     """

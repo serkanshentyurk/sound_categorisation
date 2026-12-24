@@ -1,6 +1,7 @@
 """
-What every thesis figure shares: the page size and print style, the run register (``runs.yaml``), where a figure's
-data and PDF go, the ``data/`` tables (update matrices included) and ``meta.json``, saving, panel letters.
+What every thesis figure shares: the page size and print style, the run register (``runs.yaml``), the animals
+``config.yaml`` leaves out, where a figure's data and PDF go, the ``data/`` tables (update matrices included) and
+``meta.json``, saving, panel letters.
 
 Each figure's first cell finds this file and imports it:
 
@@ -36,6 +37,7 @@ from behav_utils.plotting import UM_CMAP, apply_style
 from behav_utils.readouts import UpdateMatrix
 from matplotlib.cm import ScalarMappable
 from matplotlib.colors import Normalize
+from sound_categorisation.data.cohort import excluded_animals
 from sound_categorisation.data.paths import REPO_ROOT, list_runs, read_split, resolve_run
 
 try:                                                   # Jupyter shows tables; a plain run prints them
@@ -47,8 +49,9 @@ warnings.filterwarnings('ignore', message='FigureCanvasAgg is non-interactive') 
 pd.set_option('display.width', 160)                    # a plain run prints a table whole
 pd.set_option('display.max_columns', 30)
 
-__all__ = ['FIGURES', 'SYNTHETIC', 'WIDTH', 'WIDTH_MM', 'SCALE', 'MATRIX_CMAP', 'RUNS', 'Path', 'UpdateMatrix', 'np',
-           'pd', 'plt', 'display', 'style', 'register', 'find_run', 'data_dir', 'needs_build', 'write_tables',
+__all__ = ['FIGURES', 'SYNTHETIC', 'WIDTH', 'WIDTH_MM', 'SCALE', 'MATRIX_CMAP', 'RUNS', 'EXCLUDED', 'Path',
+           'UpdateMatrix', 'np', 'pd', 'plt', 'display', 'style', 'register', 'find_run', 'drop_excluded', 'data_dir',
+           'needs_build', 'write_tables',
            'read_table', 'write_meta', 'read_meta', 'um_rows', 'read_um', 'matrix_rows', 'read_matrix', 'save',
            'save_tex', 'letter', 'shrink', 'legend_handles', 'matrix_colourbar', 'matrix_ticks', 'banner']
 
@@ -108,6 +111,31 @@ def find_run(report: str, cohort: str, run_id: str | None, split: str | None = N
     return path
 
 
+# ── the animals config.yaml leaves out ───────────────────────────────────────
+
+EXCLUDED = excluded_animals()           # custom.excluded_animals: {animal: reason}
+
+
+def drop_excluded(table: pd.DataFrame | None, column: str = 'animal', what: str = 'a run', *,
+                  pooled: bool = False) -> pd.DataFrame | None:
+    """``table`` without the rows of the animals ``config.yaml`` leaves out (``EXCLUDED``), with a printed line naming
+    them: a per-animal table of a run made before they were left out (the analyses leave them out themselves:
+    ``data.cohort.without_excluded``). ``column`` holds the animal (a network's: 'network'). ``pooled``: the run also
+    pools its animals (group tests, pooled curves), which no row can take back, so the figure stops instead: such a run
+    must be made again. A table that is None or has no ``column`` comes back as it is."""
+    if table is None or column not in table.columns:
+        return table
+    held = sorted(set(table[column].astype(str)) & set(EXCLUDED))
+    if not held:
+        return table
+    listed = ', '.join(f'{a} ({EXCLUDED[a]})' for a in held)
+    if pooled:
+        raise SystemExit(f'{what} holds {listed}, which config.yaml leaves out (custom.excluded_animals), and pools its '
+                         f'animals: make it again, so that it leaves them out')
+    print(f'{what}: left out {listed} (config.yaml: custom.excluded_animals)')
+    return table[~table[column].astype(str).isin(held)].reset_index(drop=True)
+
+
 # ── a figure's folder: data/, meta.json ──────────────────────────────────────
 
 def data_dir(here: Path | None = None) -> Path:
@@ -153,8 +181,8 @@ def _git(*args) -> str:
 def write_meta(data: Path, runs: dict, **extra) -> dict:
     """``data/meta.json``, written last by every build: the runs read (``{what: run directory}``, kept as
     ``report/cohort/run id``), the commit
-    (with ``-dirty`` for uncommitted changes), the package versions, when, and anything else given (seeds, settings).
-    Returns what it wrote."""
+    (with ``-dirty`` for uncommitted changes), the package versions, the animals config.yaml left out, when, and
+    anything else given (seeds, settings). Returns what it wrote."""
     import behav_utils
     import sound_categorisation
     dirty = _git('status', '--porcelain', '--untracked-files=no')
@@ -165,6 +193,7 @@ def write_meta(data: Path, runs: dict, **extra) -> dict:
             'sound_categorisation': sound_categorisation.__version__,
             'behav_utils': behav_utils.__version__,
             'python': platform.python_version(),
+            'excluded_animals': EXCLUDED,
             **extra}
     data.mkdir(parents=True, exist_ok=True)
     (data / 'meta.json').write_text(json.dumps(meta, indent=1, default=str) + '\n')

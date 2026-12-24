@@ -1,7 +1,8 @@
 """GRU-only runs and the GRU's readout (15 December 2026), without JAX: the plan records which GRU a run trained
 (plans and task files from before have none, and read as the linear readout), a GRU-only plan has no strengths and
-the GRU's checkpoints, the command refuses strengths with ``--gru-only``, and ``score.replace_kind`` takes one run's
-GRU beside another run's disRNN. The networks themselves are tested in ``tests/disrnn``."""
+the GRU's checkpoints, the command refuses strengths with ``--gru-only``, a disRNN-only plan has no GRU sizes, and
+``score.replace_kind`` takes one run's GRU beside another run's disRNN. The networks themselves are tested in
+``tests/disrnn``."""
 
 import json
 
@@ -111,8 +112,8 @@ def test_the_learning_rate_is_the_plans(tmp_path):
 def test_the_command_passes_the_learning_rate(monkeypatch):
     seen = {}
 
-    def fake_make_plan(*args):
-        seen['args'] = args
+    def fake_make_plan(*args, **kwargs):
+        seen.update(kwargs)
         raise SystemExit('stop here')
 
     monkeypatch.setattr(sweep, 'make_plan', fake_make_plan)
@@ -122,7 +123,43 @@ def test_the_command_passes_the_learning_rate(monkeypatch):
     with pytest.raises(SystemExit, match='stop here'):
         disrnn_train.main(['--cohort', 'c', '--split', 'session', '--round', 'choose', '--gru-only',
                            '--all-mice-only', '--learning-rate', '1e-3', '--run-id', 'r'])
-    assert seen['args'][-1] == 1e-3 and seen['args'][-2] is True
+    assert seen['learning_rate'] == 1e-3 and seen['gru_only'] is True and seen['disrnn_only'] is False
+
+
+def test_a_disrnn_only_plan(tmp_path, monkeypatch):
+    """24 December 2026: a disRNN run whose GRU comes from a GRU-only run trains no GRU (the all-mice networks
+    trained again without SS12); plan.json holds no GRU sizes, so a later call must give the option too."""
+    from sound_categorisation.settings import DISRNN_STRENGTHS
+    plan = sweep.make_plan(disrnn_only=True, all_mice_only=True)
+    assert plan.gru_sizes == () and plan.strengths == DISRNN_STRENGTHS and plan.steps == DISRNN_STEPS
+    assert {kind for kind, _ in plan.settings} == {'disrnn'}
+    assert sweep.choose_grid(['M1', 'M2'], 2, plan).n == 2 * 1 * len(DISRNN_STRENGTHS) * plan.copies
+    assert sweep.fix_plan(tmp_path, plan) == sweep.read_plan(tmp_path) == plan
+    with pytest.raises(ValueError, match='another plan'):                       # the call without the option
+        sweep.fix_plan(tmp_path, sweep.make_plan(all_mice_only=True))
+    with pytest.raises(ValueError, match='no GRU sizes'):
+        sweep.make_plan(disrnn_only=True, gru_sizes=[2])
+    with pytest.raises(ValueError, match='not both'):
+        sweep.make_plan(disrnn_only=True, gru_only=True)
+    seen = {}
+
+    def fake_make_plan(*args, **kwargs):
+        seen.update(kwargs)
+        raise SystemExit('stop here')
+
+    monkeypatch.setattr(sweep, 'make_plan', fake_make_plan)
+    monkeypatch.setattr(disrnn_train, 'THREADS', {})
+    monkeypatch.setattr('sound_categorisation.data.paths.start_run', lambda *a, **k: __import__('pathlib').Path('.'))
+    monkeypatch.setattr('sound_categorisation.disrnn.data.load_folds', lambda *a, **k: [_FakeFold()])
+    with pytest.raises(SystemExit, match='stop here'):
+        disrnn_train.main(['--cohort', 'c', '--split', 'session', '--round', 'choose', '--disrnn-only',
+                           '--all-mice-only', '--run-id', 'r'])
+    assert seen['disrnn_only'] is True and seen['gru_only'] is False
+    for clash in (['--gru-sizes', '2'], ['--gru-only']):
+        with pytest.raises(SystemExit) as stopped:
+            disrnn_train.main(['--cohort', 'c', '--split', 'session', '--round', 'choose', '--disrnn-only',
+                               '--run-id', 'r', *clash])
+        assert stopped.value.code == 2                                          # refused by the parser
 
 
 class _FakeFold:

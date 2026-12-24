@@ -1,6 +1,7 @@
-"""The thesis figures folder (``figures/``): its data/ tables keep every update-matrix field, the register has the
-same entries in both modes, each figure's script and notebook hold the same cells, and no notebook carries outputs
-(the real numbers; the repository is public)."""
+"""The thesis figures folder (``figures/``): its data/ tables keep every update-matrix field, the rows of the animals
+config.yaml leaves out are dropped from older runs, the register has the same entries in both modes, each figure's
+script and notebook hold the same cells, and no notebook carries outputs (the real numbers; the repository is
+public)."""
 
 import importlib.util
 import json
@@ -61,6 +62,7 @@ def test_data_folder_and_meta(tmp_path, monkeypatch):
     meta = common.write_meta(data, {'model identification': tmp_path / 'model_identification' / 'all-mice' / 'R1'},
                              seed=3)
     assert meta['runs'] == {'model identification': 'model_identification/all-mice/R1'} and meta['seed'] == 3
+    assert meta['excluded_animals'] == common.EXCLUDED                # config.yaml's, as the build saw it
     assert not common.needs_build(data) and common.needs_build(data, rebuild=True)
     monkeypatch.setenv('SC_FIG_REBUILD', '1')
     assert common.needs_build(data)
@@ -68,6 +70,41 @@ def test_data_folder_and_meta(tmp_path, monkeypatch):
     assert common.read_table(data, 'none', required=False) is None
     with pytest.raises(FileNotFoundError, match='REBUILD'):
         common.read_table(data, 'none')
+
+
+def test_rows_of_left_out_animals_are_dropped_or_stop_the_figure(monkeypatch, capsys):
+    """A per-animal table of a run made before an animal was left out (config.yaml's custom.excluded_animals) loses
+    its rows, with a line; a run that pools its animals stops the figure instead."""
+    monkeypatch.setattr(common, 'EXCLUDED', {'M2': 'no genotype recorded'})
+    table = pd.DataFrame({'animal': ['M1', 'M2', 'M3'], 'x': [1, 2, 3]})
+    kept = common.drop_excluded(table, 'animal', 'run R')
+    assert kept['animal'].tolist() == ['M1', 'M3'] and kept.index.tolist() == [0, 1] and len(table) == 3
+    assert 'run R: left out M2 (no genotype recorded)' in capsys.readouterr().out
+    assert common.drop_excluded(None) is None
+    assert common.drop_excluded(table, 'network') is table                  # no such column: as it is
+    assert common.drop_excluded(table.iloc[[0, 2]], pooled=True)['animal'].tolist() == ['M1', 'M3']
+    with pytest.raises(SystemExit, match='pools its animals'):
+        common.drop_excluded(table, 'animal', 'run R', pooled=True)
+
+
+def test_disrnn_tables_lose_left_out_animals_and_say_how_the_networks_were_trained(monkeypatch, tmp_path, capsys):
+    model_runs = pytest.importorskip('model_runs')
+    monkeypatch.setattr(common, 'EXCLUDED', {'M2': 'no genotype recorded'})
+    split = tmp_path / 'R1' / 'session'
+    split.mkdir(parents=True)
+    pd.DataFrame({'animal': ['M1', 'M2'], 'model': ['disrnn all'] * 2, 'stat': ['over_floor'] * 2,
+                  'value': [1.1, 1.2]}).to_csv(split / 'summary.csv', index=False)
+    pd.DataFrame({'fold': [0, 0, 0], 'network': ['M1', 'M2', 'all'], 'kind': ['disrnn'] * 3}).to_csv(
+        split / 'chosen.csv', index=False)
+    tables = model_runs._read_split(split, ('summary', 'chosen', 'curves'))
+    assert tables['summary']['animal'].tolist() == ['M1'] and tables['curves'] is None
+    assert tables['chosen']['network'].tolist() == ['M1', 'all']
+    assert 'WARNING R1/session: its all-mice networks were trained with these mice too' in capsys.readouterr().out
+    model_runs._read_split(split, ('summary',), all_mice=False)          # the one-mouse networks' figure
+    assert 'WARNING' not in capsys.readouterr().out
+    monkeypatch.setattr(common, 'EXCLUDED', {})
+    model_runs._read_split(split, ('summary', 'chosen'))
+    assert capsys.readouterr().out == ''
 
 
 BY_COHORT = ('hard_predictions', 'switch_adaptation', 'opto_contrasts', 'light_artefact', 'blocked_update')

@@ -96,18 +96,21 @@ for i, s in enumerate(SPLITS):
     b = BANDS.loc[s]
     plot_noise_floor(view, models=[m for m in FLOOR_MODELS if m in view],
                      band=None if pd.isna(b['lo']) else (b['lo'], b['hi']), order=ORDER, legend=(i == 0), ax=ax)
+    ax.set_ylabel('held-out error /\nnoise floor')   # in two lines, or it is taller than the panel and meets the letter
     ax.set_title(f'{SPLITS[s]}: held-out error over the noise floor')
     if i == 0:
         ax.legend(*legend_handles(ax), frameon=False, ncol=4, loc='lower center', bbox_to_anchor=(0.5, 1.12),
                   handletextpad=0.3, columnspacing=1.2)
 ax = fig.add_subplot(grid[2, 0])
 plots.plot_sweep(CURVES, CHOSEN, sweep.ALL, fold=0, ax=ax)
+ax.set_ylabel('held-back likelihood\nper trial')
 ax.legend(*legend_handles(ax), frameon=False, ncol=4, loc='upper center', bbox_to_anchor=(0.5, -0.34),
           handlelength=1.5, columnspacing=1.0)                      # below the axes: inside, it covers the points
 ax.set_title('all mice, split 1, fold 0')
 letter(ax, 'C', x=-0.18)
 ax = fig.add_subplot(grid[2, 1])
 plots.plot_likelihoods(LIKELIHOODS, models=LIKELIHOOD_MODELS, ax=ax)
+ax.set_ylabel('held-out likelihood\nper trial')
 ax.legend(*legend_handles(ax), frameon=False, loc='upper left')
 ax.set_title('split 1')
 letter(ax, 'D', x=-0.18)

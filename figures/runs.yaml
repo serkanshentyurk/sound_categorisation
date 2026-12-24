@@ -6,7 +6,7 @@
 # for model identification, the newest run whose fits use that split.
 
 real:
-  cohort: all-mice                          # the 19 mice
+  cohort: all-mice                          # the 19 expert mice, less those config.yaml leaves out (SS12)
   example_mouse: SS02                       # Fig 5.3: the mouse whose session and update rules are drawn
   model_identification:                     # model_identification/all-mice: calls, fits, range check
     session: 2026-11-30_1603_92f93bc        # split 1
@@ -20,6 +20,8 @@ real:
   gru:                                      # disrnn/all-mice GRU-only runs (sc-disrnn-train --gru-only, rate 5e-4):
     session: 2026-12-16_2152_8a883d1_gru-lr #   their GRU replaces the disRNN runs' own
     last: 2026-12-16_2152_8a883d1_gru-lr-split2
+  one_mouse:                                # the one-mouse networks (Appendix, overfitting): the one run that trained
+    session: 2026-12-06_1957_2847500        #   them, with all 19 mice; the others train the all-mice network alone
   reference:                                # where a correct model lands: the synthetic cohort's noise floor
     cohort: synthetic_uniform_learning_k100
     noise_floor:
@@ -52,6 +54,7 @@ synthetic:
   noise_floor: {session: latest, last: latest}
   disrnn: {session: latest, last: latest}
   gru: {session: null, last: null}          # the disRNN run's own GRU
+  one_mouse: {session: latest}
   reference:
     cohort: synthetic_uniform
     noise_floor: {session: latest, last: latest}

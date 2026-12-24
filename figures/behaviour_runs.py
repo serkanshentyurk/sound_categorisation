@@ -5,8 +5,9 @@ them. Only the build cells use it; the figure cells read ``data/``.
     from behaviour_runs import *
 
 The expert mice are model identification's (``cohort.select_animals`` on the register's cohort, preset
-``model_id_uniform``, at least four sessions), as in notebook 10 (``nb_setup.expert_animals``, whose few lines
-this repeats so that a figure does not import a notebook's setup).
+``model_id_uniform``, at least four sessions, without the animals ``config.yaml`` leaves out), as in notebook 10
+(``nb_setup.expert_animals``, whose few lines this repeats so that a figure does not import a notebook's setup).
+A switch run that holds an animal ``config.yaml`` leaves out stops the figure: its pooled curves include it.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from common import RUNS, SYNTHETIC, find_run
+from common import RUNS, SYNTHETIC, drop_excluded, find_run
 
 __all__ = ['EXPERT_PRESET', 'SWITCH_TABLES', 'switch_runs', 'read_switches', 'biased_mice', 'design_of',
            'load_experiment', 'expert_animals']
@@ -33,11 +34,11 @@ def switch_runs(*, required: bool = True) -> dict:
 
 def read_switches(runs: dict, names=SWITCH_TABLES) -> dict:
     """{table: the runs' ``switches/<table>.csv`` one after the other} (each row keeps its ``cohort``); a table
-    no run has is empty."""
+    no run has is empty. A run holding an animal config.yaml leaves out stops the figure (``drop_excluded``)."""
     out = {}
     for name in names:
-        frames = [pd.read_csv(p) for r in runs.values() if r is not None
-                  and (p := Path(r) / 'switches' / f'{name}.csv').exists()]
+        frames = [drop_excluded(pd.read_csv(p), 'animal', f'{Path(r).name} switches/{name}', pooled=True)
+                  for r in runs.values() if r is not None and (p := Path(r) / 'switches' / f'{name}.csv').exists()]
         frames = [f for f in frames if len(f)]
         out[name] = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
     return out
