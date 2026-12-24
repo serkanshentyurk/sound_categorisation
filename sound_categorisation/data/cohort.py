@@ -3,6 +3,7 @@ Cohort assembly: load the experiment, read genotypes, collect per-animal session
 
     experiment = load_experiment_any()                  # snapshot if present, else CSV
     by_animal, groups = gather_genotypes(experiment)    # {'SS15': 'het'}, {'het': [...]}
+    counts = mouse_counts({'expert': [...]}, cohort_of, by_animal)   # mice per cohort and genotype
     sets = collect_sessions_ppc(animal, 'Uniform')      # {'opto': [...], 'masking': [...]}
 
 Torch-free. Session selection is ``behav_utils.select_sessions`` on the session
@@ -16,7 +17,7 @@ import pickle
 import warnings
 from collections import namedtuple
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, Iterable, List, Sequence, Tuple
 
 from behav_utils.config import load_cohorts
 from behav_utils.data import (
@@ -31,7 +32,7 @@ from behav_utils.data import (
 from sound_categorisation.data.paths import REPO_ROOT, cohort_path
 from sound_categorisation.settings import MODEL_ID_MIN_SESSIONS
 
-__all__ = ['load_experiment_any', 'cohort_experiment', 'gather_genotypes', 'collect_sessions_ppc',
+__all__ = ['load_experiment_any', 'cohort_experiment', 'gather_genotypes', 'mouse_counts', 'collect_sessions_ppc',
            'collect_sessions_alm', 'ensure_presets', 'SITE_TYPE', 'GENOTYPES', 'CONTROL_TYPES',
            'AnimalRecord', 'load_animals', 'select_animals', 'is_synthetic_cohort',
            'preset_min_accuracy', 'LASER_TYPES']
@@ -139,6 +140,37 @@ def gather_genotypes(experiment) -> Tuple[Dict[str, str], Dict[str, List[str]]]:
     for g in groups:
         groups[g].sort()
     return by_animal, groups
+
+
+def mouse_counts(sets: Dict[str, Iterable[str]], cohort_of: Dict[str, str], genotype_of: Dict[str, str],
+                 cohorts: Sequence[str] = ()):
+    """How many mice of each cohort and genotype each named set of mice holds: a long table with one row per set,
+    cohort and genotype (columns ``set``, ``cohort``, ``genotype``, ``n``, ``animals``; ``animals`` the set's mice
+    in that cell, sorted and space-separated).
+
+    ``sets``: {name: animal ids}, in the order wanted (say the cohorts' mice, then each analysis's); ``cohort_of``
+    and ``genotype_of``: animal -> cohort, animal -> genotype (``gather_genotypes``). A mouse with no cohort counts
+    under 'other', one with no genotype under 'unknown'. Every (cohort, genotype) pair that any set holds gets a row
+    in every set, with n = 0 where the set has none, so the table pivots to a full grid. Cohorts come in ``cohorts``
+    order, then in the order ``cohort_of`` first names them, then 'other'; genotypes HET, WT, then any other."""
+    import pandas as pd
+    members = {name: sorted({str(a) for a in ids}) for name, ids in sets.items()}
+
+    def cell(animal: str) -> Tuple[str, str]:
+        return (str(cohort_of.get(animal, 'other')),
+                str(genotype_of.get(animal) or 'unknown').lower())
+
+    seen = {cell(a) for ids in members.values() for a in ids}
+    cohort_order = list(dict.fromkeys([*cohorts, *map(str, cohort_of.values()), 'other']))
+    genotype_order = [g for g in GENOTYPES[::-1] if g in {g for _, g in seen}]
+    genotype_order += sorted({g for _, g in seen} - set(genotype_order))
+    pairs = [(c, g) for c in cohort_order for g in genotype_order if (c, g) in seen]
+    rows = []
+    for name, ids in members.items():
+        for c, g in pairs:
+            animals = [a for a in ids if cell(a) == (c, g)]
+            rows.append({'set': name, 'cohort': c, 'genotype': g, 'n': len(animals), 'animals': ' '.join(animals)})
+    return pd.DataFrame(rows, columns=['set', 'cohort', 'genotype', 'n', 'animals'])
 
 
 SITES = ('ppc', 'alm_uni', 'alm_bi')      # what the CLI, folders and tables call a condition's site

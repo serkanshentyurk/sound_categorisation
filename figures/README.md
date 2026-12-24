@@ -71,6 +71,7 @@ Building needs the runs on this machine (`sc-fetch results ...`). Figs 4.1 and 5
 |---|---|---|
 | `chapter1/fig1_1` | the coded panels beside the task drawing: the three distributions as the rig draws them and the ideal observer's choice curves at σ = 0.2, in the manuscript's Fig 1 B-C style (no runs: `data/stimuli.py`) | either |
 | `chapter2/fig2_1` | the coded panel beside the rig drawing: the normative midpoint against perceptual noise (no runs) | either |
+| `chapter2/tab2_1` | the mice per cohort and genotype, and how many each analysis used (LaTeX): the snapshot, the switch runs and the opto-contrast and blocked-update runs | either |
 | `chapter3/fig3_1` | expert behaviour on Uniform: each mouse's curve and their mean, the midpoints with 95 % intervals, width and lapses (the snapshot) | either |
 | `chapter3/fig3_2` | trial history in the experts: recency, win-stay, lose-shift per mouse; the mean update matrix after correct trials (the snapshot) | either |
 | `chapter3/fig3_3` | the bias check: every Hard session's criterion per mouse, the flagged sessions, the biased mice, both designs (the switch runs) | either |

@@ -3,6 +3,12 @@
 
 ## Unreleased
 
+- **Table 2.1, the mice per cohort and genotype (24 December 2026).** No number changes.
+  `figures/chapter2/tab2_1` counts, for behaviour1 and opto1 and for HET and WT, the mice with data and the mice
+  each analysis used: Fig 3.1's expert mice, the switch runs' mice (Figs 3.3-3.6), the laser-trial contrasts at
+  PPC on Uniform and on Hard (Figs 6.1 and 6.5) and the blocked-update test (Fig 6.4). Its checks list every
+  cell's mice and any mouse whose genotype in a run differs from the snapshot's. New `data.cohort.mouse_counts`.
+
 - **Figs 1.1 and 2.1's coded panels and Appendix F (23 December 2026).** No number changes. Drawn in the lab
   manuscript's style and colours (its Fig 1 B-C; Uniform green, Hard-A red, Hard-B blue, now
   `plotting._style.MANUSCRIPT_COLOURS`). `figures/chapter1/fig1_1`: the three distributions as the rig draws them
