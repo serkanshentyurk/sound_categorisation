@@ -8,6 +8,8 @@ Draw-only, single-panel, ``plot_x(table, ax=None)``:
                                ← columns animal, mu, mu_lo, mu_hi
     plot_dots(groups)          one dot per mouse in each group, the mean and its 95 % t interval
                                ← {group label: values}
+    plot_mouse_curve(points, curve)   one mouse's binned choices with their intervals and its fitted curve
+                               ← columns centre, p_b, lo, hi; columns x, y
 """
 
 from __future__ import annotations
@@ -72,4 +74,31 @@ def plot_dots(groups: dict, ax: plt.Axes | None = None, colours: dict | None = N
             ax.plot([i, i], [lo, hi], color=MEAN_COLOUR, lw=1.0)
     ax.set_xticks(range(len(groups)), list(groups))
     ax.set_xlim(-0.6, len(groups) - 0.4)
+    return ax
+
+
+def plot_mouse_curve(points, curve, ax: plt.Axes | None = None, colour: str = MOUSE_COLOUR) -> plt.Axes:
+    """One mouse's psychometric data and fit, as the manuscript draws a choice curve (dotted guides at P = 0.5 and at
+    the boundary): the share of B choices in each stimulus bin with its 95 % interval, and the fitted curve.
+
+    Args:
+        points: Columns centre, p_b, lo, hi (one row per bin; a bin without trials, p_b NaN, is left out).
+        curve: Columns x, y (``PsychometricCurve.x`` and ``.y``); NaN where the fit failed, so nothing is drawn.
+        ax: Axes to draw on; None makes a new figure.
+        colour: The points and the curve.
+
+    Returns:
+        The axes drawn on.
+    """
+    ax = ax if ax is not None else plt.subplots(figsize=(2.0, 1.8))[1]
+    p = points[np.isfinite(points['p_b'].to_numpy(float))]
+    ax.errorbar(p['centre'], p['p_b'], yerr=[p['p_b'] - p['lo'], p['hi'] - p['p_b']], fmt='o', color=colour, ms=2,
+                lw=0.6, capsize=0, zorder=3)
+    ax.plot(curve['x'], curve['y'], color=colour, lw=0.9, zorder=2)
+    ax.axhline(0.5, color='0.6', ls=':', lw=0.6, zorder=0)
+    ax.axvline(0, color='0.6', ls=':', lw=0.6, zorder=0)
+    ax.set_xlim(-1.1, 1.1)
+    ax.set_ylim(-0.04, 1.04)
+    ax.set_xticks([-1, 0, 1])
+    ax.set_yticks([0, 0.5, 1])
     return ax

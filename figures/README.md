@@ -18,7 +18,7 @@ figures/
       fig4_1.ipynb   the same cells
       data/          not in git: the numbers drawn (CSV) and meta.json (runs, commit, versions)
       fig4_1_CDE.pdf not in git
-  chapter3/  chapter5/  chapter6/  appendix/  ...
+  chapter1/  chapter2/  chapter3/  chapter5/  chapter6/  appendix/  ...
   _overleaf/         not in git: every PDF and table in one folder, to upload
 ```
 
@@ -69,6 +69,8 @@ Building needs the runs on this machine (`sc-fetch results ...`). Figs 4.1 and 5
 
 | figure | shows | builds in |
 |---|---|---|
+| `chapter1/fig1_1` | the coded panels beside the task drawing: the three distributions as the rig draws them and the ideal observer's choice curves at σ = 0.2, in the manuscript's Fig 1 B-C style (no runs: `data/stimuli.py`) | either |
+| `chapter2/fig2_1` | the coded panel beside the rig drawing: the normative midpoint against perceptual noise (no runs) | either |
 | `chapter3/fig3_1` | expert behaviour on Uniform: each mouse's curve and their mean, the midpoints with 95 % intervals, width and lapses (the snapshot) | either |
 | `chapter3/fig3_2` | trial history in the experts: recency, win-stay, lose-shift per mouse; the mean update matrix after correct trials (the snapshot) | either |
 | `chapter3/fig3_3` | the bias check: every Hard session's criterion per mouse, the flagged sessions, the biased mice, both designs (the switch runs) | either |
@@ -93,7 +95,10 @@ Building needs the runs on this machine (`sc-fetch results ...`). Figs 4.1 and 5
 | `appendix/figA_overfitting` | round-1 training curves of six one-mouse networks | either |
 | `appendix/figA_conditional` | conditional psychometric curves by call | either |
 | `appendix/figA_parameters` | BE and SC parameters per mouse, by call | either |
+| `appendix/figA_per_mouse` | Appendix F, a page each: every expert mouse's binned choices and psychometric fit (`_psychometrics`), its update matrix after correct trials (`_matrices`) (the snapshot) | either |
 | `appendix/figA_equivalence` | Appendix G: every mouse's equivalence verdicts, Uniform, Hard-A, Hard-B (the opto-contrasts run) | either |
 
 Drawings (4.1 A–B, 5.1 and the others the plan lists) go in their figure's folder as their source (SVG or .drawio)
-and the PDF exported from it; `--collect` takes those PDFs too.
+and the PDF exported from it; `--collect` takes those PDFs too. Figs 1.1 and 2.1 are drawings around a coded part:
+their scripts draw only the panels with axes, lettered for the drawing's layout (`LETTERS` and `LETTER` in their
+first cell), to be set beside the drawing.

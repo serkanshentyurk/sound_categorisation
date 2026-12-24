@@ -3,6 +3,17 @@
 
 ## Unreleased
 
+- **Figs 1.1 and 2.1's coded panels and Appendix F (23 December 2026).** No number changes. Drawn in the lab
+  manuscript's style and colours (its Fig 1 B-C; Uniform green, Hard-A red, Hard-B blue, now
+  `plotting._style.MANUSCRIPT_COLOURS`). `figures/chapter1/fig1_1`: the three distributions as the rig draws them
+  and the ideal observer's choice curves at σ = 0.2. `figures/chapter2/fig2_1`: the normative midpoint against
+  perceptual noise, which levels off near ±0.10 from σ ≈ 0.4 (±0.078 at 0.2). Neither reads a run.
+  `figures/appendix/figA_per_mouse` (Appendix F): a page of every expert mouse's binned choices with exact
+  intervals and its psychometric fit, and a page of its update matrices after correct trials, from the snapshot as
+  Figs 3.1-3.2. New `data.stimuli.compute_normative_choice` (the ideal observer's P(choose B): one criterion at the
+  normative PSE, checked against the likelihood rule at small and large noise), `plotting/stimuli.py`
+  (`plot_distribution`, `plot_choice_curves`, `plot_pse_by_noise`) and `plotting.behaviour.plot_mouse_curve`.
+
 - **Chapter 6's figures (23 December 2026).** No number changes. `figures/chapter6/fig6_1` to `fig6_5` and
   `figures/appendix/figA_equivalence` (Appendix G) draw the opto chapter from three runs, now in `runs.yaml`: the
   opto-contrasts run of 19 November (expert Uniform laser-on − laser-off per mouse with the equivalence margins and

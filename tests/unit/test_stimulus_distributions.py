@@ -137,3 +137,39 @@ class TestRigHardDensity:
     def test_rate_is_a_parameter(self):
         from sound_categorisation.data.stimuli import compute_normative_pse
         assert compute_normative_pse('hard_a', 0.2, rate=4.0) > compute_normative_pse('hard_a', 0.2)
+
+
+class TestNormativeChoice:
+    """compute_normative_choice: the ideal observer's P(choose B), a cumulative Gaussian at the normative PSE."""
+
+    def test_half_at_the_normative_pse_and_mirrored(self):
+        from sound_categorisation.data.stimuli import compute_normative_choice, compute_normative_pse
+        pse = compute_normative_pse('hard_a', 0.3)
+        assert compute_normative_choice('hard_a', pse, 0.3) == pytest.approx(0.5, abs=1e-6)
+        s = np.linspace(-1, 1, 9)
+        assert compute_normative_choice('uniform', s, 0.3) == pytest.approx(1 - compute_normative_choice(
+            'uniform', -s, 0.3))
+        assert compute_normative_choice('hard_a', s, 0.3) == pytest.approx(1 - compute_normative_choice(
+            'hard_b', -s, 0.3), abs=1e-4)
+        assert compute_normative_choice('hard_a', 0.0, 0.3) < 0.5 < compute_normative_choice('hard_b', 0.0, 0.3)
+
+    @pytest.mark.parametrize('distribution', ['hard_a', 'hard_b'])
+    @pytest.mark.parametrize('sigma', [0.1, 0.3, 0.7])
+    def test_matches_the_likelihood_rule(self, distribution, sigma):
+        """The curve is the observer that answers B wherever p(x|B) > p(x|A), integrated over its percepts: the
+        single criterion holds at small and large noise alike."""
+        from scipy.stats import norm
+        from sound_categorisation.data.stimuli import compute_distribution_density, compute_normative_choice
+        grid = np.linspace(-1, 1, 2001)
+        dens = compute_distribution_density(distribution, grid)
+        x = np.linspace(-1 - 4 * sigma, 1 + 4 * sigma, 1601)
+        kernel = norm.pdf(x[:, None], grid[None, :], sigma)
+        says_b = (kernel @ dens['density_b']) > (kernel @ dens['density_a'])
+        s = np.linspace(-1, 1, 41)
+        brute = norm.pdf(x[None, :], s[:, None], sigma) @ says_b * (x[1] - x[0])
+        assert compute_normative_choice(distribution, s, sigma) == pytest.approx(brute, abs=0.01)
+
+    def test_sigma_must_be_positive(self):
+        from sound_categorisation.data.stimuli import compute_normative_choice
+        with pytest.raises(ValueError):
+            compute_normative_choice('hard_a', 0.0, 0.0)

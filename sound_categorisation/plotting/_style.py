@@ -41,3 +41,8 @@ CONDITION_COLOURS = {
 # so these live project-side, not in the task-agnostic behav_utils.
 DIST_COLOURS = {'Uniform': '#1f77b4', 'Hard-A': '#d62728', 'Hard-B': '#2ca02c'}
 TYPE_MARKERS = {'regular': 'o', 'masking': 's', 'opto': '^', 'washout': 'D'}
+
+# The lab manuscript's colours for the three distributions (its Fig 1 B-D: Uniform green, Hard-A red, Hard-B blue),
+# for the thesis figures that show the distributions (Figs 1.1 and 2.1, Appendix F). Its green and red look alike to
+# red-green colour-blind readers, so a figure never tells those two apart by colour alone (titles, labels, order).
+MANUSCRIPT_COLOURS = {'Uniform': '#2f9a76', 'Hard-A': '#c23f63', 'Hard-B': '#007dc7'}

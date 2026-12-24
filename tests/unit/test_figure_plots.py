@@ -258,3 +258,43 @@ def test_the_opto_plots_draw(ax):
                          'diff': [0.1, 0.0, 0.3, 0.2]})
     opto.plot_bin_shift(bins, ax=ax)
     assert np.allclose(ax.lines[-1].get_ydata(), [0.2, 0.1])                 # the mean of the two animals
+
+
+def test_the_stimulus_plots_draw(ax):
+    """Figs 1.1 and 2.1's plotters: a distribution filled with its boundary and categories, the observer's curves in
+    the manuscript's colours with their midpoints in the legend, the midpoint against noise named at the line ends."""
+    from matplotlib.colors import to_hex
+    from sound_categorisation.plotting import stimuli
+    from sound_categorisation.plotting._style import MANUSCRIPT_COLOURS
+    s = np.r_[np.linspace(-1, 0, 5), np.linspace(0, 1, 5)]
+    stimuli.plot_distribution(s, np.r_[np.full(5, 0.3), np.full(5, 0.125)], ax=ax, colour=MANUSCRIPT_COLOURS['Hard-A'])
+    assert to_hex(ax.collections[0].get_facecolor()[0]) == MANUSCRIPT_COLOURS['Hard-A']
+    assert [t.get_text() for t in ax.texts] == ['A', 'B'] and [t.get_position()[0] for t in ax.texts] == [-0.5, 0.5]
+    assert ax.lines[0].get_xdata()[0] == 0 and ax.lines[0].get_linestyle() == ':'          # the boundary
+    ax.clear()
+    curves = pd.DataFrame({'distribution': ['Hard-B'] * 3 + ['Uniform'] * 3, 's': [-1, 0, 1] * 2,
+                           'p_b': [0.1, 0.6, 0.9, 0.1, 0.5, 0.9], 'pse': [-0.078] * 3 + [0.0] * 3})
+    stimuli.plot_choice_curves(curves, ax=ax)
+    labelled = [ln for ln in ax.lines if not ln.get_label().startswith('_')]
+    assert [ln.get_label() for ln in labelled] == ['Hard-B, midpoint \u22120.08', 'Uniform, midpoint 0']
+    assert [to_hex(ln.get_color()) for ln in labelled] == [MANUSCRIPT_COLOURS['Hard-B'], MANUSCRIPT_COLOURS['Uniform']]
+    assert ax.get_ylabel() == 'P(choice B)' and ax.get_xlabel() == 'distance from boundary'
+    ax.clear()
+    noise = pd.DataFrame({'distribution': ['Hard-A'] * 3 + ['Hard-B'] * 3, 'sigma': [0.1, 0.2, 0.4] * 2,
+                          'pse': [0.05, 0.08, 0.1, -0.05, -0.08, -0.1]})
+    stimuli.plot_pse_by_noise(noise, ax=ax, mark=0.2)
+    assert [t.get_text() for t in ax.texts] == ['Hard-A', 'Hard-B']
+    dots = [ln for ln in ax.lines if ln.get_marker() == 'o']
+    assert [float(ln.get_ydata()[0]) for ln in dots] == pytest.approx([0.08, -0.08])
+
+
+def test_plot_mouse_curve(ax):
+    """Appendix F's panel: the bins with trials, their intervals and the fit."""
+    from sound_categorisation.plotting.behaviour import plot_mouse_curve
+    points = pd.DataFrame({'centre': [-0.5, 0.0, 0.5], 'p_b': [0.2, np.nan, 0.8], 'lo': [0.1, np.nan, 0.7],
+                           'hi': [0.3, np.nan, 0.9]})
+    plot_mouse_curve(points, pd.DataFrame({'x': [-1, 0, 1], 'y': [0.1, 0.5, 0.9]}), ax=ax, colour='#2f9a76')
+    bars = ax.containers[0]
+    assert bars.lines[0].get_xdata().tolist() == [-0.5, 0.5]                    # the empty bin is left out
+    assert np.allclose(bars.lines[2][0].get_segments()[0][:, 1], [0.1, 0.3])     # its 95 % interval
+    assert ax.get_xticks().tolist() == [-1, 0, 1]

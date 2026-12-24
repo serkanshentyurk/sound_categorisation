@@ -105,8 +105,9 @@ def test_every_pair_holds_the_same_cells():
 
 def test_make_finds_figures_by_name_and_chapter():
     names = [f.name for f in PAIRS]
-    assert {'fig4_1', 'fig5_3', 'figA_sweep'} <= set(names)
+    assert {'fig1_1', 'fig2_1', 'fig4_1', 'fig5_3', 'figA_sweep', 'figA_per_mouse'} <= set(names)
     assert [f.name for f in make.figures(chapter='A')] == sorted(n for n in names if n.startswith('figA'))
+    assert [f.name for f in make.figures(chapter=1)] == ['fig1_1']
     assert [f.name for f in make.figures(['fig5_2'])] == ['fig5_2']
     with pytest.raises(SystemExit, match='no figure'):
         make.figures(['fig9_9'])

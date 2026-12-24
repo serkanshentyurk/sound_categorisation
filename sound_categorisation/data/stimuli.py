@@ -23,6 +23,7 @@ Usage:
 
     stim, cat = sample_distribution(300, 'hard_a', rng=np.random.default_rng(42))
     compute_normative_pse('hard_a', sigma_percep=0.2)    # ≈ +0.078
+    compute_normative_choice('hard_a', s, sigma_percep=0.2)   # the ideal observer's P(choose B) at s
 """
 
 from dataclasses import dataclass
@@ -284,3 +285,34 @@ def compute_normative_pse(
             return float('nan')
 
     return float(pse)
+
+
+def compute_normative_choice(
+    distribution: str,
+    s,
+    sigma_percep: float,
+    boundary: float = 0.0,
+    rate: float = HARD_EXP_RATE,
+) -> np.ndarray:
+    """
+    The ideal observer's choice curve: its P(choose B) at the stimuli ``s``.
+
+    The observer is ``compute_normative_pse``'s: it perceives x ~ N(s, σ²) and answers B where p(x|B) > p(x|A).
+    For all three distributions that ratio rises with x, so one criterion, the normative PSE, is the whole rule
+    (tests/unit/test_stimulus_distributions.py checks it against the likelihoods themselves), and its curve is a
+    cumulative Gaussian at the normative PSE with the noise's SD, without lapses:
+
+        P(B | s) = Φ((s − PSE) / σ)
+
+    Args:
+        distribution: 'uniform' | 'hard_a' | 'hard_b'.
+        s: Stimulus values. Scalar or array.
+        sigma_percep: Perceptual noise standard deviation (> 0), as in ``compute_normative_pse``.
+        boundary: Category boundary (default 0).
+        rate: exponential rate of the hard side (default: the rig's).
+
+    Returns:
+        P(choose B) at each stimulus, the shape of ``s``.
+    """
+    pse = compute_normative_pse(distribution, sigma_percep, boundary=boundary, rate=rate)
+    return norm.cdf((np.asarray(s, dtype=float) - pse) / sigma_percep)
