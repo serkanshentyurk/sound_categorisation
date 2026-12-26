@@ -124,7 +124,7 @@ to test BE against SC.
   by −0.02 and −0.03 (HET medians), against observed 95 % intervals of ±0.14 to ±0.22.
 
 ## Repository shape
-Two packages, imports one way: `sound_categorisation` (project) → `behav_utils` (library, v1.2.0). Both are
+Two packages, imports one way: `sound_categorisation` (project) → `behav_utils` (library, v1.2.1). Both are
 pip installed (`pip install -e .`, which pulls `behav_utils[store]` from its tagged release and installs the
 `sc-*` commands); nothing in the packages manipulates `sys.path`. Import library names from their public
 homes (`behav_utils.data`, `.stats`, `.readouts`, `.models`, …), never from module paths below them. Layout

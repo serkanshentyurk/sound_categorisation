@@ -13,6 +13,9 @@
   `sc-sbi-condition` and `sc-consensus` on the sessions `model_id_uniform` selects, with the posterior draws seeded.
   `notebooks/01_pretrained_networks.ipynb` goes through the same steps for one animal, with figures.
   `data.cohort.model_id_sessions` and `session_preset` are taken out of the code that model identification runs.
+- **behav_utils v1.2.1 (26 December 2026).** The library's code is that of v1.2.0, so no number changes. Its licence is
+  now written in the form that setuptools goes on supporting after 18 February 2027; with v1.2.0, new installs of this
+  project could have failed from then on. `pyproject.toml` and both lock files install v1.2.1.
 - **The pretrained line says when a call is not firm (26 December 2026).** No number changes. `sc-sbi-pretrained` ran on
   the thesis's 18 mice beside the run their calls come from: the same sessions and trials, update-matrix errors within
   3 %, but two of 18 calls changed, because the thesis's posterior draws were not seeded (SS06 from p = 0.12 to 0.003,
