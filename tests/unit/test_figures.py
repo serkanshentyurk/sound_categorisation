@@ -107,6 +107,21 @@ def test_disrnn_tables_lose_left_out_animals_and_say_how_the_networks_were_train
     assert capsys.readouterr().out == ''
 
 
+def test_disrnn_tables_do_not_warn_for_the_rows_of_the_per_mouse_runs(monkeypatch, tmp_path, capsys):
+    # summary.csv takes the floor and BE's and SC's errors from runs made before a mouse was left out
+    model_runs = pytest.importorskip('model_runs')
+    monkeypatch.setattr(common, 'EXCLUDED', {'M2': 'no genotype recorded'})
+    split = tmp_path / 'R2' / 'session'
+    split.mkdir(parents=True)
+    pd.DataFrame({'animal': ['M1', 'M1', 'M2', 'M2'], 'model': ['disrnn all', 'floor', 'floor', 'BE (SBI pooled)'],
+                  'stat': ['over_floor', 'um_error', 'um_error', 'over_floor'],
+                  'value': [1.1, 0.02, 0.03, 0.9]}).to_csv(split / 'summary.csv', index=False)
+    tables = model_runs._read_split(split, ('summary',))
+    assert tables['summary']['animal'].tolist() == ['M1', 'M1']
+    out = capsys.readouterr().out
+    assert 'R2/session summary: left out M2' in out and 'WARNING' not in out
+
+
 BY_COHORT = ('hard_predictions', 'switch_adaptation', 'opto_contrasts', 'light_artefact', 'blocked_update')
 
 

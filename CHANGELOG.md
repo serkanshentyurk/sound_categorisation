@@ -3,6 +3,12 @@
 
 ## Unreleased
 
+- **Figs 5.2 and 5.3 print split 2's numbers; no false warning (26 December 2026).** No number or figure changes.
+  Fig 5.2's checks print both splits' median held-out likelihoods (`likelihoods_last.csv`; D still draws split 1),
+  and Fig 5.3's test the mice's shift after errors against the models on split 2 too (`after_tests_last.csv`, not
+  drawn): the text quotes both. `figures/model_runs.py` warned that a disRNN run's networks were trained with a mouse
+  left out whenever its tables lost that mouse's rows, also the floor's and BE's and SC's rows of `summary.csv`, which
+  come from the per-mouse runs it was scored with; it now looks only at the networks' own rows (`_network_rows`).
 - **The thesis figures read the networks trained without SS12 (26 December 2026).** `figures/runs.yaml` names the
   all-mice disRNN runs `2026-12-24_1402_60caaf8_no-ss12` (split 1) and `2026-12-24_1402_60caaf8_no-ss12-split2`
   (split 2), trained on the 18 mice with `sc-disrnn-train --disrnn-only`, and the GRU-only runs

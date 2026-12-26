@@ -33,8 +33,9 @@
 #   networks (after a correct trial as the reference).
 #
 # **Reads.** The split-1 disRNN run's `latents/` tables, its round-2 networks and `after_errors.csv` (with the
-# GRU-only run's GRU); the synthetic check's run and cohort (`runs.yaml`). **Builds** in `sound_cat_disrnn` (C and F
-# run the networks through one session: JAX), a few minutes.
+# GRU-only run's GRU); the synthetic check's run and cohort (`runs.yaml`). The checks also test split 2's
+# `after_errors.csv`, for the text (not drawn). **Builds** in `sound_cat_disrnn` (C and F run the networks through one
+# session: JAX), a few minutes.
 #
 # **Caption notes.** The latents are read by eye, as Miller et al. read theirs; each is signed so that up means more B
 # choices. A and E draw only the open latents' rows (a closed latent carries nothing); every latent keeps its column.
@@ -151,15 +152,20 @@ if needs_build(DATA, REBUILD):
     else:
         print('the synthetic check has no latents tables here: F is left out')
 
-    # G: after errors
+    # G: after errors; split 2's are tested for the text, not drawn
     after = tables['after_errors']
     shown_models = [m for m in AFTER_MODELS if m in set(after['model'])]
+    last, used_last = disrnn_tables('last', names=('after_errors',))
+    runs['disrnn, split 2'], runs['gru, split 2'] = used_last['disrnn'], used_last['gru']
+    after_last = last['after_errors']
+    tests_last = (None if after_last is None else
+                  score.towards_tests(after_last, [m for m in AFTER_MODELS if m in set(after_last['model'])]))
     towards = pd.concat([score.towards_by_mouse(after, when).reset_index().assign(after=when) for when in score.AFTER],
                         ignore_index=True)
     write_tables(DATA, scored=scored, trace=latents.orient_trace(trace, L['readouts'], 'score', first),
                  rules=rules, readouts=readouts, strengths=strengths, bottlenecks=bottlenecks, tracking=tracking,
                  rules_check=rules_check, truth=truth, towards=towards,
-                 after_tests=score.towards_tests(after, shown_models))
+                 after_tests=score.towards_tests(after, shown_models), after_tests_last=tests_last)
     write_meta(DATA, runs, example_mouse=example, chosen_value=chosen_value, after_models=shown_models)
 
 # %% [markdown]
@@ -178,6 +184,10 @@ display(READOUTS.groupby('copy')[['retention', 'timescale', 'choice_weight']].me
         if 'copy' in READOUTS else READOUTS[['retention', 'timescale', 'choice_weight']].median().round(3))
 print('after errors, the mice against each model (paired over the mice):')
 display(read_table(DATA, 'after_tests').round(4))
+AFTER_LAST = read_table(DATA, 'after_tests_last', required=False)       # data/ built before 26 December has none
+if AFTER_LAST is not None:
+    print("split 2 (each mouse's last session), for the text, not drawn:")
+    display(AFTER_LAST.round(4))
 
 # %% [markdown]
 # ## Figure A–D

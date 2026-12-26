@@ -22,7 +22,7 @@
 # synthetic cohort (its true model, 10–90 %). C as Miller et al.'s Fig 5: the held-back likelihood per trial against
 # the bottleneck strength (the all-mice disRNN's copies as points, each GRU size dashed, the chosen strength marked);
 # the strongest strength closes every latent, the no-history end. D: each mouse's held-out likelihood per trial on its
-# test sessions.
+# test sessions. The checks print both splits' median likelihoods, the numbers of the text; D draws split 1's.
 #
 # **Reads.** The disRNN runs' `summary.csv` (both splits), `curves.csv` and `chosen.csv` (split 1), with the GRU-only
 # runs' GRU; the synthetic reference cohort's noise floors (`runs.yaml`).
@@ -51,7 +51,7 @@ FLOOR_MODELS = ['no_history', 'BE', 'SC', 'BE (grid search)', 'SC (grid search)'
 LIKELIHOOD_MODELS = ('no history', 'disrnn all', 'gru all')
 
 # %% [markdown]
-# ## Build: each split's errors over the floor, split 1's sweep and likelihoods, the bands
+# ## Build: each split's errors over the floor and likelihoods, split 1's sweep, the bands
 
 # %%
 if needs_build(DATA, REBUILD):
@@ -62,9 +62,10 @@ if needs_build(DATA, REBUILD):
         out[f'floor_{s}'] = score.floor_view(tables['summary'])
         b = band(s)
         bands.append({'split': s, 'lo': None if b is None else b[0], 'hi': None if b is None else b[1]})
+        summary = tables['summary']
+        likelihoods = summary[summary['model'].isin(LIKELIHOOD_MODELS) & (summary['stat'] == 'likelihood')]
+        out['likelihoods' if s == 'session' else f'likelihoods_{s}'] = likelihoods
         if s == 'session':
-            summary = tables['summary']
-            out['likelihoods'] = summary[summary['model'].isin(LIKELIHOOD_MODELS) & (summary['stat'] == 'likelihood')]
             out['curves'] = tables['curves'][tables['curves']['network'] == sweep.ALL]
             out['chosen'] = tables['chosen'][tables['chosen']['network'] == sweep.ALL]
     write_tables(DATA, bands=pd.DataFrame(bands), **out)
@@ -80,7 +81,10 @@ CURVES, CHOSEN, LIKELIHOODS = (read_table(DATA, n) for n in ('curves', 'chosen',
 print('medians over the mice, error over the floor:')
 display(pd.DataFrame({SPLITS[s]: v.drop(columns=['animal', 'floor']).median() for s, v in FLOOR.items()}).round(2))
 print('where a correct model lands (10-90 %):', BANDS.round(2).to_dict('index'))
-display(LIKELIHOODS.groupby('model')['value'].median().round(3).rename('median held-out likelihood'))
+LIKELIHOODS_LAST = read_table(DATA, 'likelihoods_last', required=False)    # data/ built before 26 December has none
+print('median held-out likelihood per trial:')
+display(pd.DataFrame({SPLITS[s]: t.groupby('model')['value'].median()
+                      for s, t in (('session', LIKELIHOODS), ('last', LIKELIHOODS_LAST)) if t is not None}).round(3))
 
 # %% [markdown]
 # ## Figure

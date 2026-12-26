@@ -93,16 +93,29 @@ def _scored_with(directory: Path, split: str) -> bool:
     return same
 
 
+def _network_rows(table: pd.DataFrame) -> int:
+    """How many rows of a disRNN run's table come from its networks: every row of one with a ``kind`` column
+    (``chosen.csv``, ``curves.csv``); in one with a ``model`` column, the networks' models (``'disrnn ...'``,
+    ``'gru ...'``). The floor's and BE's and SC's rows of ``summary.csv`` come from the per-mouse runs it was scored
+    with, so they can hold a mouse the networks were not trained with."""
+    if 'kind' in table.columns:
+        return len(table)
+    if 'model' in table.columns:
+        return int(table['model'].astype(str).str.match(r'(disrnn|gru) ').sum())
+    return 0
+
+
 def _read_split(directory: Path, names, *, all_mice: bool = True) -> dict:
     """A disRNN run's split tables, without the rows of the animals config.yaml leaves out (a mouse's scores, its
-    one-mouse networks). ``all_mice``: the figure draws the all-mice networks, so a warning is printed when there
-    were such rows: those networks were trained with the animals left out."""
+    one-mouse networks, the per-mouse runs' rows). ``all_mice``: the figure draws the all-mice networks, so a warning
+    is printed when the networks' own rows held such animals (``_network_rows``): those networks were trained with
+    them."""
     tables = {n: pd.read_csv(directory / f'{n}.csv') if (directory / f'{n}.csv').exists() else None for n in names}
     what = f'{directory.parent.name}/{directory.name}'
-    held = {n: len(t) for n, t in tables.items() if t is not None}
+    held = {n: _network_rows(t) for n, t in tables.items() if t is not None}
     tables = {n: drop_excluded(drop_excluded(t, 'animal', f'{what} {n}'), 'network', f'{what} {n}')
               for n, t in tables.items()}
-    if all_mice and any(len(t) < held[n] for n, t in tables.items() if t is not None):
+    if all_mice and any(_network_rows(t) < held[n] for n, t in tables.items() if t is not None):
         print(f'WARNING {what}: its all-mice networks were trained with these mice too; the thesis figures read '
               f'networks trained without them (docs/runs.md)')
     return tables
