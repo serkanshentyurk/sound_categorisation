@@ -24,7 +24,8 @@ thesis's call for a mouse also needs the grid search (``inference.consensus``).
 The networks know Uniform sessions only, 2 to 5 of them with 250 to 600 trials each, at an accuracy of at least
 0.70, and stimuli from -1 to 1 with the category boundary at 0. They answer whatever they are given: an animal whose
 stimuli are on another scale is not fitted, and ``results['note']`` says where an animal's statistics leave the range
-of the simulations a network was trained on.
+of the simulations a network was trained on, where other random draws can change the winner, and where neither model
+beats a curve with no trial history.
 """
 
 from __future__ import annotations
@@ -71,6 +72,9 @@ PRESET = 'model_id_uniform'         # config.yaml: which sessions of an animal a
 SEEDS = {'BE': BASE_SEED, 'SC': BASE_SEED + 1}      # torch's seed before each step, so a second run gives the same
                                     # numbers, and an animal's do not depend on which others are fitted
 ALPHA = 0.05                        # the winner is called below this p, as in inference.consensus
+UNSURE_P = (0.001, 0.2)             # other random draws can change a call with p in between. The thesis's 18 mice fitted
+                                    # twice: two calls changed (p 0.12 and 0.003 for one mouse, 0.026 and 0.17 for the
+                                    # other), none with p < 0.001
 LOW_ACCEPTANCE = 0.01               # fewer posterior draws than this inside the prior: sbi's own warning level
 
 # results: one row per animal. parameters: one row per animal, model and parameter. sessions: one row per session of
@@ -226,6 +230,16 @@ def _outside_training(sessions, net, training) -> List[str]:
             if is_outside(percentile_of(value, simulated), len(simulated))]
 
 
+def _call_notes(p_value: float, um_error_BE: float, um_error_SC: float, um_error_no_history: float) -> List[str]:
+    """What the winner alone does not say: whether the call is firm, and whether the animal's updating shows at all."""
+    notes = []
+    if UNSURE_P[0] <= p_value < UNSURE_P[1]:
+        notes.append(f'p between {UNSURE_P[0]} and {UNSURE_P[1]}: other random draws can change this call')
+    if min(um_error_BE, um_error_SC) >= um_error_no_history:
+        notes.append('neither model beats the curve with no trial history: the updating is too weak to show')
+    return notes
+
+
 def _fit_animal(animal_id: str, sessions, networks, training_sets, n_repeats: int):
     """One animal: ``(its results row, its parameter rows)``."""
     floor = animal_noise_floor(sessions, animal=animal_id, splits=('session',))[0][0]
@@ -264,6 +278,7 @@ def _fit_animal(animal_id: str, sessions, networks, training_sets, n_repeats: in
         c = comparison.iloc[0]
         row.update(winner=c['winner'] if c['p_value'] < ALPHA else 'Unclear', p_value=c['p_value'],
                    um_error_BE=c['be_mean'], um_error_SC=c['sc_mean'])
+        notes = _call_notes(c['p_value'], c['be_mean'], c['sc_mean'], floor['no_history']) + notes
     row['note'] = '; '.join(notes)
     return row, parameters
 

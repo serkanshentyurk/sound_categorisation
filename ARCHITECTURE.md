@@ -186,8 +186,8 @@ trained with, and is conditioned, calibrated and checked with those.
 The BE/SC call of each method is copied from the manuscript's model selection: repeat the cross-validation
 over seeds and call the model with the lower error if p < 0.05. The manuscript used an ANOVA over 64 seeds;
 here it is a paired Wilcoxon (16 grid-search seeds, or 64 SBI repeats). The seeds change the simulation
-noise, not the data split, so a significant call means it is stable under that noise; the synthetic validation
-run (notebook 91) gives the procedure's correct, wrong and no-call rates. The consensus calls the model with more
+noise, not the data split, so p covers that noise alone, and a call with p above 0.001 can change in a second run (two of
+18 mice did); the synthetic validation run (notebook 91) gives the procedure's correct, wrong and no-call rates. The consensus calls the model with more
 significant votes (at least one) and flags a call with a significant vote against it as contested.
 
 ## Design as executed (opto1 cohort)

@@ -82,6 +82,13 @@ to test BE against SC.
   11 BE, 2 SC, 1 split, 5 unclear): both SC calls (SS14, SS22) and the split (SS07) became BE, three unclear mice
   became BE (SS04, SS15, SS20) and two BE mice unclear (SS18, SS21). The October networks were a first attempt; the
   thesis does not describe them.
+- The same pooled SBI vote run again with other posterior draws (`sc-sbi-pretrained`, 26 December 2026,
+  `results/pretrained/check_4614089`, 18 mice): the same sessions, errors within 3 %, the same vote in 16. SS06 went from
+  unclear (p = 0.12) to BE (0.003) and SS14 from BE (0.026) to unclear (0.17), so the counts stay 14 BE and 4 unclear. No
+  mouse with p below 0.001 changed. On split 1 neither model beats the curve with no trial history for SS01, SS04, SS07
+  (called BE) and SS23 (unclear): weak updating, not a wrong model. The right model with its true parameters fails this
+  too in 14 of 108 simulated BE mice (the real mice's fitted BE parameters and trial counts, six of each;
+  `animal_noise_floor` with `truth`).
 - Validation (`model_identification/synthetic_uniform_learning_k100/2026-11-17_2358_195866b`, 100 synthetic mice
   per model shaped like the real ones): the consensus is right for 136 of 154 calls; SBI-pooled calls 13 % of true
   SC mice BE, 1 % the other way; grid search leaves 83 % of BE mice uncalled; SBC: 2 of 32 KS tests below 0.05.
@@ -210,7 +217,8 @@ cluster folders to the same place on a laptop.
 - `post_opto` is compared with the other laser-off trials; post-opto trials are laser-off trials, and
   `behav_utils` refuses to permute phases that share trials.
 - The model-ID p-values come from seeds that vary simulation noise on a fixed data split (the manuscript's
-  recipe); they say the call is stable under that noise, not that the data favour it.
+  recipe). They cover that noise alone, not the choice of sessions, and a call with p above 0.001 can change in a second
+  run: the thesis's SBI fits draw from the networks without a seed (`sc-sbi-pretrained` sets one).
 - Data before 5 October 2026 carry rig faults (START_HERE.md, caveats); they are kept and stated. About 1 %
   of Hard trials may still be silent (the unchecked end of each run, and 13 Hard sessions with no check).
 - The lab's flat trial CSV (`sc-lab-csv`, `docs/lab_csv.md`) has exactly the 25 columns of the mouse file the lab

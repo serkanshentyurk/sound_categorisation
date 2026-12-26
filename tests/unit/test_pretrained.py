@@ -89,6 +89,7 @@ def test_the_tables(experiment, networks, capsys):
     assert (r.loc['QP001', 'winner'], r.loc['QP001', 'n_sessions']) == ('SC', 5)
     assert r.loc['QP001', 'um_error_SC'] < r.loc['QP001', 'um_error_BE'] and r.loc['QP001', 'p_value'] < 0.05
     assert np.isfinite(r.loc['QP001', ['um_error_floor', 'um_error_no_history']].astype(float)).all()
+    assert r.loc['QP001', 'note'].startswith('p between 0.001 and 0.2: other random draws can change')      # 8 pairs
     assert r.loc['QP001', 'BE_eta_learning'] == 0.9 and r.loc['QP001', 'SC_gamma'] == 0.97
     assert r.loc['QP002', 'winner'] == 'not fitted' and '3 of its 3 sessions qualify, 4 are needed' in r.loc['QP002', 'note']
     assert r.loc['QP002', ['p_value', 'um_error_BE', 'SC_gamma']].isna().all()
@@ -154,6 +155,21 @@ def test_notes_flag_data_a_network_was_not_trained_for(experiment, networks, tmp
     note = fit_pretrained(experiment, networks, ['QP001'], n_repeats=2).results['note'][0]
     assert 'SC: outside what the network was trained on: n_valid_trials 1.5e+03' in note
     assert 'BE: the network finds hardly any parameters for these sessions (0.2 %' in note
+
+
+@pytest.mark.parametrize('p, errors, says', [
+    (0.0005, (1.0, 2.0, 3.0), []),
+    (0.001, (1.0, 2.0, 3.0), ['other random draws']),
+    (0.12, (2.0, 1.0, 3.0), ['other random draws']),
+    (0.2, (1.0, 2.0, 3.0), []),
+    (0.0005, (1.0, 2.0, 0.9), ['no trial history']),
+    (0.026, (2.0, 1.0, 0.9), ['other random draws', 'no trial history']),
+    (0.0005, (1.0, 2.0, np.nan), []),
+])
+def test_what_the_winner_alone_does_not_say(p, errors, says):
+    """``errors``: BE's, SC's and the no-history curve's."""
+    notes = pretrained._call_notes(p, *errors)
+    assert len(notes) == len(says) and all(words in note for words, note in zip(says, notes))
 
 
 def test_choose_animals(experiment):

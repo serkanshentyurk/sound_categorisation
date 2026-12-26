@@ -35,6 +35,7 @@ from sound_categorisation.data.paths import build_metadata, start_run
 from sound_categorisation.inference.pretrained import (
     ALPHA,
     PRESET,
+    UNSURE_P,
     choose_animals,
     describe_networks,
     fit_pretrained,
@@ -55,12 +56,23 @@ Written by `sc-sbi-pretrained`. Data: `{data}`. Networks: `{networks}`.
 |---|---|
 | `n_sessions`, `n_trials` | the sessions used and their answered trials. `sessions.csv` lists every session and why it was left out |
 | `winner` | BE or SC: the model with the lower update-matrix error, if `p_value` is below {alpha}; `Unclear` otherwise; `not fitted` with fewer than {min_sessions} sessions that qualify, or with stimuli on another scale |
-| `p_value` | paired Wilcoxon over {n_repeats} repeats of the comparison. The repeats reuse the same sessions, so it says how stable the call is under simulation noise, not how likely the animal is to be BE or SC. A p near {alpha} can land on its other side with other random draws |
+| `p_value` | paired Wilcoxon over {n_repeats} repeats of the comparison, each with new random draws on the same sessions: not how likely the animal is to be BE or SC. A second run with other draws gives another p. In two runs of the thesis's 18 mice no call with p below {unsure_low} changed; two of the others did, one mouse going from 0.12 to 0.003 |
 | `um_error_BE`, `um_error_SC` | the update-matrix error: parameters estimated from half of the sessions, the model simulated on the other half, mean squared difference between its update matrix and the animal's there. Both directions, mean over the repeats. Lower is better |
 | `um_error_floor` | the same error between the animal's own two halves. A correct model scores about this |
-| `um_error_no_history` | the same error for the animal's psychometric curve with no effect of the previous trial. A model that does not beat it explains none of the updating |
+| `um_error_no_history` | the same error for the animal's psychometric curve with no effect of the previous trial. A model that does not beat it adds nothing on these sessions |
 | `BE_...`, `SC_...` | the best parameters: the median of the network's posterior given all the sessions used. `parameters.csv` adds the 5 % and 95 % points and the range the network was trained over |
-| `note` | what to check before using the row |
+| `note` | what to check before using the row (below) |
+
+## The notes
+
+- **p between {unsure_low} and {unsure_high}: other random draws can change this call.** Do not rest a conclusion on it.
+- **neither model beats the curve with no trial history: the updating is too weak to show.** The winner is only the better
+  of the two. It is no sign of a wrong model: the right one did not beat the curve either in 14 of 108 simulated BE mice
+  with the thesis mice's parameters and trial counts.
+- **outside what the network was trained on.** The named statistics of the animal lie outside the central 99 % of the
+  simulations, so the network extrapolates, and the parameters are less certain than their intervals say. 16 of the
+  thesis's 18 mice have such a note, mostly for the side bias (`mu`, the midpoint of the psychometric curve) or for
+  `perseveration`: neither model has a parameter for these.
 
 ## The parameters
 
@@ -160,7 +172,7 @@ def main(argv=None):
     fits.sessions.to_csv(folder / 'sessions.csv', index=False)
     (folder / 'README.md').write_text(README.format(
         data=args.data, networks=args.networks, alpha=ALPHA, min_sessions=MODEL_ID_MIN_SESSIONS, preset=PRESET,
-        n_repeats=args.n_repeats))
+        n_repeats=args.n_repeats, unsure_low=UNSURE_P[0], unsure_high=UNSURE_P[1]))
     meta = build_metadata('sbi_pretrained', vars(args), run_id=folder.name)
     meta['networks'] = {model: str(net.path) for model, net in networks.items()}
     (folder / 'meta.json').write_text(json.dumps(meta, indent=2, default=str))

@@ -13,6 +13,15 @@
   `sc-sbi-condition` and `sc-consensus` on the sessions `model_id_uniform` selects, with the posterior draws seeded.
   `notebooks/01_pretrained_networks.ipynb` goes through the same steps for one animal, with figures.
   `data.cohort.model_id_sessions` and `session_preset` are taken out of the code that model identification runs.
+- **The pretrained line says when a call is not firm (26 December 2026).** No number changes. `sc-sbi-pretrained` ran on
+  the thesis's 18 mice beside the run their calls come from: the same sessions and trials, update-matrix errors within
+  3 %, but two of 18 calls changed, because the thesis's posterior draws were not seeded (SS06 from p = 0.12 to 0.003,
+  SS14 from 0.026 to 0.17). No call with p below 0.001 did. The `note` now marks a call with p between 0.001 and 0.2, and
+  an animal whose no-history reference neither model beats (four of the 18: weak updating; the right model fails this too
+  in 14 of 108 simulated BE mice). START_HERE, ARCHITECTURE, LLM_CONTEXT, notebooks 01, 11 and 91 and
+  `inference/consensus.py` no longer say that a significant call is stable under simulation noise. START_HERE has the time
+  measured on the cluster. `tests/fit/test_pretrained.py` is renamed `test_pretrained_networks.py`: a second test file of
+  the same name stopped a plain `pytest`.
 - **The lab CSV read back selects the sessions the snapshot does (26 December 2026).** The file cannot say what kind of
   session a day was, so this project's washout days came back as 'regular' and a preset could take them for expert
   sessions. `load_lab_csv` now gives them their type back from `config.yaml`'s `session_types`. It also refuses a file

@@ -208,9 +208,9 @@ sc-sbi-pretrained <data> --networks <X>/data/snpe_networks/2026-12-thesis
 
 The networks need torch and sbi, which a laptop install leaves out: `pip install -e ".[dev,fit]"`.
 
-It takes a few minutes per animal, and `--jobs 6` fits six at once. On the cluster, take a compute node first if you have
-more than a few animals (`srun -p cpu -c 8 --mem=16G -t 2:00:00 --pty bash -i`, then `load-env`, then the line with
-`--jobs 8`).
+One animal alone takes about 3 minutes. `--jobs 6` fits six at once, and each then takes longer: with `--jobs 18` our 18
+mice took 18 minutes on 20 cores of the cluster. On the cluster, take a compute node first if you have more than a few
+animals (`srun -p cpu -c 8 --mem=16G -t 2:00:00 --pty bash -i`, then `load-env`, then the line with `--jobs 8`).
 
 It prints the results, saves them, and says where (`--output <folder>` to choose):
 
@@ -230,8 +230,15 @@ What to know before you use the numbers:
   fitted.
 - `eta_relax` (BE) and `gamma` (SC) cannot be recovered from Uniform sessions. Do not interpret them.
 - The winner is one vote, not the thesis's call, which also asks a grid search (the next section). On simulated mice this
-  vote called 13 % of the true SC mice BE, and 1 % of the true BE mice SC. A p-value near 0.05 can land on its other side
-  with other random draws.
+  vote called 13 % of the true SC mice BE, and 1 % of the true BE mice SC.
+- A call with a p-value between 0.001 and 0.2 is not firm: other random draws can change it. We fitted our 18 mice twice,
+  and two calls changed; one mouse went from p = 0.12 to 0.003. No call with p below 0.001 changed. The `note` marks them.
+- BE or SC wins against the other model only. In four of our 18 mice neither beats a curve with no trial history
+  (`um_error_no_history`): their updating is too weak to show in held-out sessions, and the `note` says so. It is no sign
+  of a wrong model: the right one failed this too in 14 of 108 simulated BE mice.
+- Expect a note that some statistics are outside what a network was trained on: 16 of our 18 mice have one, mostly for the
+  side bias (`mu`) or perseveration, for which neither model has a parameter. Their best parameters are less certain than
+  the 90 % intervals say.
 
 **In a notebook:** [notebooks/01_pretrained_networks.ipynb](notebooks/01_pretrained_networks.ipynb) loads the networks and
 goes through one animal step by step, with figures. Fill in the two paths in its first code cell and run it. The same

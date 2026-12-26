@@ -111,7 +111,7 @@ def compare_models(
     difference is significant (p < 0.05). The manuscript used an ANOVA over 64 seeds; here it
     is a paired Wilcoxon over the seeds (grid search) or the posterior-resampling repeats
     (SBI). Seeds and repeats vary the simulation noise and posterior samples, not the data
-    split, so p describes how stable the call is under that noise.
+    split, so p covers that noise alone, and a second run gives another p (``inference.consensus``).
 
     Args:
         animal_id: Animal identifier.
