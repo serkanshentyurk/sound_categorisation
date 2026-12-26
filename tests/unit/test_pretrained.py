@@ -1,6 +1,6 @@
 """The pretrained networks on any animals (inference/pretrained.py, sc-sbi-pretrained), with stand-in networks that
 answer fixed parameters: which sessions are used and why others are not, the tables, the notes, and the errors a user
-can make. tests/fit/test_pretrained.py runs real networks."""
+can make. tests/fit/test_pretrained_networks.py runs real networks."""
 
 from contextlib import nullcontext
 from datetime import date
