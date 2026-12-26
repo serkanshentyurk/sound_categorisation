@@ -3,6 +3,14 @@
 
 ## Unreleased
 
+- **The thesis figures read the networks trained without SS12 (26 December 2026).** `figures/runs.yaml` names the
+  all-mice disRNN runs `2026-12-24_1402_60caaf8_no-ss12` (split 1) and `2026-12-24_1402_60caaf8_no-ss12-split2`
+  (split 2), trained on the 18 mice with `sc-disrnn-train --disrnn-only`, and the GRU-only runs
+  `2026-12-24_1402_60caaf8_gru-no-ss12` and `2026-12-24_1402_60caaf8_gru-no-ss12-split2`, also on the 18 mice. Every
+  setting is that of the runs they replace, and they chose the same strengths and GRU sizes. Figs 4.5, 5.2 and 5.3
+  and Appendix sweep build from them. Table 2.1's caption gives `config.yaml`'s reason for each mouse it leaves out
+  (SS12: no genotype recorded). Appendix overfitting's notes no longer say that it draws the GRU: its run's one-mouse
+  GRUs are of the GRU's first design, and the GRU-only runs train the all-mice network alone; the figure is unchanged.
 - **SS12 left out of every analysis (24 December 2026).** `config.yaml` names the animals left out
   (`custom.excluded_animals`, with the reason: SS12, no genotype recorded). `data.cohort.excluded_animals` and
   `without_excluded` drop them wherever an analysis takes a cohort's animals (`select_animals`,

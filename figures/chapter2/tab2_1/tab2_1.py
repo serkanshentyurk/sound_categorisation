@@ -27,9 +27,11 @@
 #
 # **Caption notes** are in the caption below. The checks list every cell's mice and any mouse whose genotype in a
 # run differs from the snapshot's; a mouse that `config.yaml` lists but the snapshot lacks is named there too. A mouse
-# that `config.yaml` leaves out of every analysis (`custom.excluded_animals`) is in no row; the caption names it.
+# that `config.yaml` leaves out of every analysis (`custom.excluded_animals`) is in no row; the caption names it, with
+# the reason `config.yaml` gives.
 
 # %%
+import re
 import sys
 from pathlib import Path
 
@@ -127,9 +129,17 @@ CAPTION = (r'Mice per cohort and genotype, and how many each analysis used. HET,
            r'Figs~3.3--3.6 (Hard blocks in behaviour1, daily alternation in opto1). Laser at PPC: mice with '
            r'laser-trial contrasts at PPC on that distribution (Figs~6.1 and 6.5; Hard, Hard-A or Hard-B). '
            r'Blocked-update test: the mice of Fig.~6.4.')
-if LEFT_OUT:
+
+
+def tex(text) -> str:
+    """``config.yaml``'s words as LaTeX text: & % $ # _ { } escaped."""
+    return re.sub(r'([&%$#_{}])', r'\\\1', str(text))
+
+
+if LEFT_OUT:                          # each with config.yaml's reason
     CAPTION += (' Left out of every analysis, and of this table: '
-                + ', '.join(f'{a} ({COHORTS.get(c, c)})' for a, (c, _) in LEFT_OUT.items()) + '.')
+                + ', '.join(f'{a} ({COHORTS.get(c, c)}; {tex(reason)})'
+                            for a, (c, reason) in LEFT_OUT.items()) + '.')
 pairs = list(dict.fromkeys(zip(COUNTS['cohort'], COUNTS['genotype'])))
 groups = list(dict.fromkeys(c for c, _ in pairs))
 n = COUNTS.set_index(['set', 'cohort', 'genotype'])['n']

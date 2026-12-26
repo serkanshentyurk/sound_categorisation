@@ -16,13 +16,14 @@
 # %% [markdown]
 # # Appendix · Overfitting
 #
-# **Shows.** As Miller et al.'s Figs A4–A5: round 1's held-back likelihood over training for the one-mouse networks
+# **Shows.** As Miller et al.'s Figs A4–A5: round 1's held-back likelihood over training for the one-mouse disRNNs
 # of the mice in `MICE` that `config.yaml` does not leave out (five: SS12 is left out; split 1, fold 0), each strength
-# a line, the GRU sizes dashed, the chosen setting marked. Each mouse's common strength was chosen across all the
-# one-mouse networks of the run, SS12's among them (a caption note).
+# a line, the chosen setting marked. No GRU is drawn: the run's one-mouse GRUs are of the GRU's first design (before
+# 15 December), which the GRU-only runs replace, and those train the all-mice network alone. Each mouse's common
+# strength was chosen across all the one-mouse networks of the run, SS12's among them (a caption note).
 #
 # **Reads.** `curves.csv` and `chosen.csv` of the run that trained the one-mouse networks (`one_mouse` in `runs.yaml`:
-# split 1, 6 December; the runs after it train the all-mice network alone), with the GRU-only run's GRU.
+# split 1, 6 December; the runs after it train the all-mice network alone).
 
 # %%
 import sys

@@ -14,12 +14,12 @@ real:
   noise_floor:                              # noise_floor/all-mice
     session: 2026-11-30_1721_92f93bc
     last: 2026-12-09_1414_a550f79_split2
-  disrnn:                                   # disrnn/all-mice
-    session: 2026-12-06_1957_2847500
-    last: 2026-12-09_1417_a550f79_split2
-  gru:                                      # disrnn/all-mice GRU-only runs (sc-disrnn-train --gru-only, rate 5e-4):
-    session: 2026-12-16_2152_8a883d1_gru-lr #   their GRU replaces the disRNN runs' own
-    last: 2026-12-16_2152_8a883d1_gru-lr-split2
+  disrnn:                                   # disrnn/all-mice, trained without SS12 (sc-disrnn-train --disrnn-only)
+    session: 2026-12-24_1402_60caaf8_no-ss12
+    last: 2026-12-24_1402_60caaf8_no-ss12-split2
+  gru:                                      # disrnn/all-mice GRU-only runs (sc-disrnn-train --gru-only, rate 5e-4),
+    session: 2026-12-24_1402_60caaf8_gru-no-ss12      #   also without SS12: their GRU replaces the disRNN runs' own
+    last: 2026-12-24_1402_60caaf8_gru-no-ss12-split2
   one_mouse:                                # the one-mouse networks (Appendix, overfitting): the one run that trained
     session: 2026-12-06_1957_2847500        #   them, with all 19 mice; the others train the all-mice network alone
   reference:                                # where a correct model lands: the synthetic cohort's noise floor
