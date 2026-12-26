@@ -36,8 +36,8 @@ from sound_categorisation.settings import MODEL_ID_MIN_SESSIONS
 __all__ = ['load_experiment_any', 'cohort_experiment', 'excluded_animals', 'without_excluded', 'gather_genotypes',
            'mouse_counts', 'collect_sessions_ppc',
            'collect_sessions_alm', 'ensure_presets', 'SITE_TYPE', 'GENOTYPES', 'CONTROL_TYPES',
-           'AnimalRecord', 'load_animals', 'select_animals', 'is_synthetic_cohort',
-           'preset_min_accuracy', 'LASER_TYPES']
+           'AnimalRecord', 'load_animals', 'select_animals', 'model_id_sessions', 'is_synthetic_cohort',
+           'session_preset', 'preset_min_accuracy', 'LASER_TYPES']
 
 GENOTYPES = ('wt', 'het')
 SITE_TYPE = {'uni': 'alm_control_uni', 'bi': 'alm_control_bi'}
@@ -280,6 +280,15 @@ def _synthetic_records(cohort):
     return records
 
 
+def model_id_sessions(animal, preset: str = 'model_id_uniform', **overrides) -> list:
+    """The sessions the model fits use: those ``preset`` selects (``overrides`` change its fields, e.g.
+    ``stage='...'``), their aborted trials dropped, as pool_arrays and to_stat_vector require: the rig writes the
+    previous trial's lick on an aborted row, so one left in counts as a response. No-response trials stay (choice
+    NaN). An animal with fewer than ``MODEL_ID_MIN_SESSIONS`` of them is not fitted."""
+    # min_trials=0 keeps every session the preset chose
+    return filter_trials(select_sessions(animal, preset, **overrides), trial_type='all', min_trials=0)
+
+
 def _real_records(cohort, config_path=None, preset='model_id_uniform', experiment=None):
     cfg = Path(config_path) if config_path else REPO_ROOT / 'config.yaml'
     cohorts = load_cohorts(cfg)
@@ -296,10 +305,7 @@ def _real_records(cohort, config_path=None, preset='model_id_uniform', experimen
     for aid in without_excluded(cohorts[cohort], cfg, cohort):
         if aid not in experiment.animals:
             continue
-        # Aborts dropped, as pool_arrays and to_stat_vector require: the rig writes the previous trial's lick on an
-        # aborted row, so one left in counts as a response. min_trials=0 keeps every session the preset chose.
-        sessions = filter_trials(select_sessions(experiment.get_animal(aid), preset), trial_type='all', min_trials=0)
-        records.append(AnimalRecord(aid, sessions, None, None))
+        records.append(AnimalRecord(aid, model_id_sessions(experiment.get_animal(aid), preset), None, None))
     return records
 
 
@@ -365,18 +371,23 @@ def load_animals(cohort, config_path=None, preset='model_id_uniform', experiment
                           min_sessions=min_sessions)[0]
 
 
-def preset_min_accuracy(distribution: str) -> float:
-    """min_accuracy of the model_id_<distribution> session preset (config.yaml): the accuracy
-    every selected session of a model-identification run reaches."""
+def session_preset(name: str):
+    """The session preset ``name`` as ``config.yaml`` states it: a behav_utils ``SessionFilter``, whose fields say
+    what a session must be to be selected."""
     import yaml
     from behav_utils.data import preset_from_spec
 
     from sound_categorisation.data.paths import DEFAULT_CONFIG
-    name = f'model_id_{distribution}'
     spec = ((yaml.safe_load(DEFAULT_CONFIG.read_text()) or {}).get('session_presets') or {}).get(name)
     if not isinstance(spec, dict):
         raise ValueError(f'config.yaml has no session preset {name}')
-    acc = preset_from_spec(name, spec).min_accuracy
+    return preset_from_spec(name, spec)
+
+
+def preset_min_accuracy(distribution: str) -> float:
+    """min_accuracy of the model_id_<distribution> session preset (config.yaml): the accuracy
+    every selected session of a model-identification run reaches."""
+    acc = session_preset(f'model_id_{distribution}').min_accuracy
     if acc is None:
         raise ValueError(f'preset model_id_{distribution} has no min_accuracy')
     return float(acc)

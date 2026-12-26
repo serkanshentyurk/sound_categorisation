@@ -139,19 +139,20 @@ def snpe_networks_dir() -> Path:
     return data_root() / 'snpe_networks'
 
 
-def snpe_net_path(rep: str, model: str, distribution: str) -> Path:
+def snpe_net_path(rep: str, model: str, distribution: str, folder: Path | str | None = None) -> Path:
     """Explicit per-(rep, model, distribution) network file.
 
     Filename: 'snpe_{rep}_{model}_{distribution}.pkl' (e.g. 'snpe_moments_SC_hard_a.pkl'). Single
-    source of the naming — sc-sbi-train writes it, sc-sbi-condition reads it.
+    source of the naming — sc-sbi-train writes it, sc-sbi-condition reads it, and sc-sbi-pretrained reads it from
+    the ``folder`` it is given (default: ``snpe_networks_dir()``).
     """
-    return snpe_networks_dir() / f'snpe_{rep}_{model}_{distribution}.pkl'
+    return Path(folder or snpe_networks_dir()) / f'snpe_{rep}_{model}_{distribution}.pkl'
 
 
-def snpe_training_set_path(rep: str, model: str, distribution: str) -> Path:
+def snpe_training_set_path(rep: str, model: str, distribution: str, folder: Path | str | None = None) -> Path:
     """The saved training set beside a network (``inference.training_sets``):
     'snpe_{rep}_{model}_{distribution}_training.npz'. Archive it with its network (``snpe_*``)."""
-    return snpe_networks_dir() / f'snpe_{rep}_{model}_{distribution}_training.npz'
+    return Path(folder or snpe_networks_dir()) / f'snpe_{rep}_{model}_{distribution}_training.npz'
 
 
 # =============================================================================
@@ -169,7 +170,7 @@ def snpe_training_set_path(rep: str, model: str, distribution: str) -> Path:
 # =============================================================================
 
 REPORTS = ('opto_contrasts', 'switch_adaptation', 'light_artefact', 'model_identification', 'feature_selection',
-           'noise_floor', 'blocked_update', 'hard_predictions', 'disrnn')
+           'noise_floor', 'blocked_update', 'hard_predictions', 'disrnn', 'pretrained')
 
 
 def results_root() -> Path:

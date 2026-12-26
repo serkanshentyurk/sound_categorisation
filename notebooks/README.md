@@ -2,9 +2,9 @@
 
 Each notebook does two things: it says what produced its data and how to run that (the `sc-*` commands,
 what they write), and it shows the results — one animal through the library pipeline first, then the
-cohort. Notebooks read the tables an analysis run wrote and do not resample; the one exception is `10`,
-which computes point estimates from the snapshot. `nb_setup.py` holds the loaders and the cohort/run
-switches.
+cohort. Notebooks read the tables an analysis run wrote and do not resample. Two exceptions: `10` computes point
+estimates from the snapshot, and `01` fits any animals with the pretrained networks. `nb_setup.py` holds the loaders
+and the cohort/run switches (`01` stands alone: it asks for its two paths in its first code cell).
 
 They follow the argument: the data and the task, how expert animals behave, which strategy explains their
 updates, whether they adapt when the distribution changes, and then what silencing PPC does — in experts and
@@ -13,6 +13,7 @@ on the Hard phases.
 | notebook | story | reads |
 |---|---|---|
 | `00_data_and_task` | what is in the snapshot; the task from the trials | the snapshot (no run) |
+| `01_pretrained_networks` | how to load the pretrained BE and SC networks and run them on your animals: the sessions they can use, each model's best parameters, the update-matrix error and the winning model, for one animal step by step and then for all (what `sc-sbi-pretrained` does in one line) | the two networks and your data: a lab CSV or a behav_utils store (needs torch and sbi) |
 | `10_expert_behaviour` | expert Uniform behaviour without light: psychometrics, history effects, update matrices, all mice | the snapshot (computes point estimates) |
 | `11_model_identification` | BE or SC per animal (descriptive): the all-mice run, synthetic recovery as the check; each model's held-out error over the noise floor, beside a no-history reference (absolute fit); which fitted model predicts the Hard sessions (blocks and the daily alternation) | `model_identification/<cohort>/latest`, `noise_floor/<cohort>/latest`, `hard_predictions/<cohort>/latest` for both cohorts |
 | `12_switch_adaptation` | the criterion after a distribution switch (blocks): shift, convergence (Fig. 5C), overnight, did it follow the distribution | `switch_adaptation/<cohort>/latest` |
@@ -56,11 +57,14 @@ To execute them all, as CI does:
 SC_NB_SYNTHETIC=1 SC_RESULTS_ROOT=/tmp/sc_results SC_DATA_ROOT=/tmp/sc_data pytest --nbmake notebooks/00_*.ipynb notebooks/1[0-3]_*.ipynb notebooks/2*.ipynb -q
 ```
 
-`14_disrnn` needs a disRNN run, which the synthetic runs do not include (training needs JAX, in `sound_cat_disrnn`);
+`01_pretrained_networks` is run by `pytest tests/fit`, with tiny networks trained there. `14_disrnn` needs a disRNN run, which the synthetic runs do not include (training needs JAX, in `sound_cat_disrnn`);
 like `91`, it is not run by CI. It runs on any disRNN run's tables, a fast one included (`docs/runs.md`).
 `15_disrnn_synthetic` needs the synthetic check's disRNN run and runs the networks, so it runs in
 `sound_cat_disrnn`; not run by CI either. The thesis figures are in `figures/` (`figures/README.md`), not here:
 notebook 40's figures moved there on 20 December 2026.
+
+Runs made before 24 December 2026 still hold SS12, which every analysis leaves out since (`config.yaml`,
+`custom.excluded_animals`): `11` and `91` show its row; the thesis figures drop it.
 
 `SC_NB_RUN=<run_id>` pins a run instead of `latest`. Outputs are not committed (strip before commit:
 `jupyter nbconvert --clear-output --inplace notebooks/*.ipynb`, or `nbstripout`).

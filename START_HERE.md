@@ -24,6 +24,20 @@ laptop                     sc-reports ...             →  <repo>/results/   →
 cluster (Slurm)            model identification       →  ceph  $BEHAV_DATA_DIR/Processed/results/
 ```
 
+## What do you want to do?
+
+| I want to | go to |
+|---|---|
+| see how the animals are doing each day | [DAILY_TRACKER.md](DAILY_TRACKER.md) |
+| fit BE and SC to my mice with the networks that are already trained | [Run the pretrained networks](#run-the-pretrained-networks-laptop-or-cluster) |
+| analyse new sessions of ours (opto contrasts, switches) | [New sessions → snapshot](#new-sessions--snapshot-cluster), then [Reports](#reports-laptop) |
+| add my own animals | [New animals](#new-animals) |
+| identify the model as the thesis does, with the grid search too | [Model identification](#model-identification-cluster) |
+| use another project's trials, or give them ours | [docs/lab_csv.md](docs/lab_csv.md) |
+| read the opto or switch results | [docs/results_guide.md](docs/results_guide.md) |
+| draw a thesis figure again | [figures/README.md](figures/README.md) |
+| look up a command | [docs/runs.md](docs/runs.md) |
+
 ## Who to ask
 
 - HPC and computing: the `#ithpc` Slack channel, and lab mates.
@@ -33,7 +47,8 @@ cluster (Slurm)            model identification       →  ceph  $BEHAV_DATA_DIR
 ## First steps
 
 1. Get an SWC account with access to the cluster and to ceph (`/ceph/akrami/`), and access to the three
-   repositories on GitHub.
+   repositories on GitHub. Your cohorts, session types and presets go in `config.yaml`, which is part of this
+   repository, so you will commit changes of your own: if you cannot push to it, fork it on GitHub and clone your fork.
 2. Make your data folder on ceph: `/ceph/akrami/<Name>/Head_Fixed_Behavior/Data`. The rig writes into
    its `Raw` folder, the analysis into its `Processed` folder.
 3. Install the project on the cluster and on your laptop: [SETUP.md](SETUP.md).
@@ -166,6 +181,72 @@ one: edit it, commit, then run `sc-update` on the PC that runs the tracker. The 
 the values it used. The side-bias thresholds are `BiasRule`'s in `sound_categorisation/behaviour/adaptation.py`,
 shared with the switch report and the battery (which use one bias check, `bias_sessions`).
 
+### Run the pretrained networks (laptop or cluster)
+
+Two networks, one for the BE model and one for the SC model, were trained once, on 100,000 simulated animals each. From
+an animal's Uniform sessions they estimate the parameters that make the model behave like it. One line does this for
+every animal in your data and says which model wins:
+
+```bash
+sc-sbi-pretrained <data> --networks /ceph/akrami/Serkan/Head_Fixed_Behavior/Data/Processed/snpe_networks/2026-12-thesis
+```
+
+`<data>` is one of:
+
+- a CSV in the lab's format, one row per trial ([docs/lab_csv.md](docs/lab_csv.md)): another project's, or ours, which
+  `sc-lab-csv export` writes;
+- a behav_utils store, which is a folder: our snapshot ("Where things are" has its path), or an experiment you loaded
+  with behav_utils, from whatever format your files have, and saved with `experiment.save('my_mice')`.
+
+`--networks` is the folder that holds `snpe_pooled_BE_uniform.pkl` and `snpe_pooled_SC_uniform.pkl`. The one above is on
+ceph, so the line works as it is on the cluster. On a laptop, copy the folder once and give the copy:
+
+```bash
+BEHAV_DATA_DIR=/ceph/akrami/Serkan/Head_Fixed_Behavior/Data sc-fetch networks 2026-12-thesis
+sc-sbi-pretrained <data> --networks <X>/data/snpe_networks/2026-12-thesis
+```
+
+The networks need torch and sbi, which a laptop install leaves out: `pip install -e ".[dev,fit]"`.
+
+It takes a few minutes per animal, and `--jobs 6` fits six at once. On the cluster, take a compute node first if you have
+more than a few animals (`srun -p cpu -c 8 --mem=16G -t 2:00:00 --pty bash -i`, then `load-env`, then the line with
+`--jobs 8`).
+
+It prints the results, saves them, and says where (`--output <folder>` to choose):
+
+| file | what it holds |
+|---|---|
+| `results.csv` | per animal: the winning model (BE, SC or Unclear), each model's update-matrix error on sessions its parameters were not estimated from, the best parameters of both models, and a note where something needs a look |
+| `parameters.csv` | the best parameters with their 90 % intervals |
+| `sessions.csv` | which sessions were used, and why the others were not |
+| `README.md` | what every column means |
+
+What to know before you use the numbers:
+
+- The networks know expert Uniform sessions only. An animal needs at least four without laser or light, with 70 % correct
+  and 250 answered trials; the last five are used. Anything else is left out, and `sessions.csv` says why. If your full
+  task has another `Stage` name than our `Full_Task_Cont`, add `--stage <name>`.
+- Stimuli must run from -1 to 1 with the category boundary at 0, as in the lab's CSV. An animal on another scale is not
+  fitted.
+- `eta_relax` (BE) and `gamma` (SC) cannot be recovered from Uniform sessions. Do not interpret them.
+- The winner is one vote, not the thesis's call, which also asks a grid search (the next section). On simulated mice this
+  vote called 13 % of the true SC mice BE, and 1 % of the true BE mice SC. A p-value near 0.05 can land on its other side
+  with other random draws.
+
+**In a notebook:** [notebooks/01_pretrained_networks.ipynb](notebooks/01_pretrained_networks.ipynb) loads the networks and
+goes through one animal step by step, with figures. Fill in the two paths in its first code cell and run it. The same
+in your own code:
+
+```python
+from sound_categorisation.inference.pretrained import fit_pretrained, load_data, load_networks
+
+networks = load_networks('<the networks folder>')       # {'BE': network, 'SC': network}
+fits = fit_pretrained(load_data('<data>'), networks)
+fits.results                                            # one row per animal; also fits.parameters, fits.sessions
+```
+
+A network file is a Python pickle, and opening one runs what is in it: load networks only from a folder you trust.
+
 ### Model identification (cluster)
 
 The SBI networks are trained once (`bash slurm/submit.sh sbi-train`) and kept in
@@ -254,7 +335,7 @@ A cohort member with no data yet is left out of the reports with a warning.
 | raw sessions | `$BEHAV_DATA_DIR/Raw/<animal>/SOUND_CAT_<animal>_<Y>_<M>_<D>/` | not needed |
 | genotypes | `$BEHAV_DATA_DIR/Raw/animal_metadata.json` | in the snapshot |
 | snapshot | `$BEHAV_DATA_DIR/Processed/behaviour/snapshots/sound_cat_store/` | `<X>/data/behaviour/snapshots/sound_cat_store/` |
-| SBI networks | `$BEHAV_DATA_DIR/Processed/snpe_networks/` | `<X>/data/snpe_networks/` |
+| SBI networks | `$BEHAV_DATA_DIR/Processed/snpe_networks/`; the thesis's, unchanged, in its `2026-12-thesis/` | `<X>/data/snpe_networks/` |
 | synthetic cohorts | `$BEHAV_DATA_DIR/Processed/synthetic_cohorts/` | `<X>/data/synthetic_cohorts/` |
 | results | `$BEHAV_DATA_DIR/Processed/results/<report>/<cohort>/<run>/` | `<repo>/results/<report>/<cohort>/<run>/` |
 | cohorts, session types, presets | `config.yaml` in this repository | same |
@@ -270,6 +351,7 @@ Every results folder has a `meta.json` (run id, command, snapshot, settings, ver
 1. The project [README](README.md), then [docs/runs.md](docs/runs.md) and
    [docs/results_guide.md](docs/results_guide.md).
 2. The notebooks, in order: `00` → `10` → `11` → `12` → `13` → `20` → `21` ([notebooks/README.md](notebooks/README.md)).
+   `01` is apart: it runs the pretrained networks on any animals.
 3. [ARCHITECTURE.md](ARCHITECTURE.md), before changing code.
 4. For experiments, the `behaviour_rig` documents: README and INSTRUCTIONS first, then TRAINING,
    PARAMETERS, HARDWARE, ZAPIT, SURGERY and PERFUSION.
@@ -321,6 +403,8 @@ manuscript; ask Serkan or Athena Akrami for the current draft.
   (`adaptation.BiasRule`).
 - The BE/SC call copies the manuscript's model selection: repeated cross-validation over seeds, the
   lower-error model if p < 0.05.
+- SS12 is left out of every analysis since 24 December 2026 (no genotype recorded). `config.yaml`
+  (`custom.excluded_animals`) names the animals left out, with the reason; runs made before still hold it.
 - The Hard-session baseline comes from the `expert_uniform` preset, not from masking sessions only as
   first planned; the report README says so.
 
@@ -334,26 +418,26 @@ manuscript; ask Serkan or Athena Akrami for the current draft.
   partly at most — on masking days about 0.4 of the way to the new normative criterion over trials 100–300,
   with a 95 % interval from about 0 to 0.85; two mice went most of the way. In the blocks (behaviour1, five clean
   mice, whole-block fits) one mouse followed every switch by about the normative amount, two partly, one until
-  its last block went one-sided and one the wrong way; Hard-A → Hard-B, which the slow upward drift works
+  its last block went one-sided and one the wrong way; Hard-A → Hard-B, which a slow upward drift would work
   against, is the switch that tells following from drift. The post-shift prediction could not be tested
   cleanly on either design.
-- Model identification on all mice (the run of 30 November 2026, notebooks 11 and 91): 15 BE, 4 unclear, no SC.
-  Grid search agrees in 3 mice; the other 12 BE calls rest on SBI alone, and dropping the aborted trials from the
-  records (29 November) changed 8 of 19 calls. It describes the animals; with no SC call there is no BE/SC split
-  of the opto effects. On 100 BE + 100 SC synthetic mice shaped like ours, the consensus is right for 136 of the
-  154 calls it makes. The BE and SC fits score about the noise floor of the held-out error, so the data can hardly
-  separate them. The October 2026 run (12 BE, 3 SC, 4 unclear) is superseded: its networks were conditioned on CV
-  halves (2–3 sessions) outside their 4–6-session training design.
+- Model identification on the 18 mice (the run of 30 November 2026 without SS12, notebooks 11 and 91): 14 BE, 4
+  unclear, no SC. Grid search agrees in 2 mice; the other 12 BE calls rest on SBI alone. The same fits with the last
+  session held out (split 2) do not confirm the calls, so they are tentative. It describes the animals; with no SC
+  call there is no BE/SC split of the opto effects. On 100 BE + 100 SC synthetic mice shaped like ours, the
+  consensus is right for 136 of the 154 calls it makes. The BE and SC fits score about the noise floor of the
+  held-out error, so the data can hardly separate them. The October 2026 run (12 BE, 3 SC, 4 unclear) is
+  superseded: its networks were conditioned on CV halves (2–3 sessions) outside their 4–6-session training design.
 - Hard sessions predicted from the Uniform fits (notebook 11 §6): both models under-predict the Hard-phase
   criterion; SC is closer on the Hard-A − Hard-B shift, clearly in two of the five block mice. Whether a silenced
   trial is remembered (notebook 20 §7): no reading is consistent with blocking, and most are too weak to test.
-- Not done: the learning phase (state-space models), imaging. disRNN (analysis 5) is under way: the networks train,
-  are scored beside BE and SC and have their latents read (notebook 14); the synthetic check's round 1 is done
-  (notebook 15, on 20 + 20 mice of the k100 cohort) and set the rules on 6 December 2026: disRNNs read at the end of
-  training, the latents read on the all-mice network and the one-mouse disRNNs for fit only; from 9 December the
-  latents are read as Miller et al. (2023) read theirs, by their sigmas and update rules, with no count across
-  copies. Both cohorts' runs on the session split are done; split 2 runs next. Networks for the Hard
-  distributions are not
-  planned: the Hard sessions are to be predicted from the Uniform fits instead. The single-session network is
+- disRNN and the GRU (analysis 5, notebooks 14 and 15) are done on both splits, and the networks trained on all mice
+  were trained again without SS12 on 24 December. disRNNs are read at the end of training, the latents on the all-mice
+  network as Miller et al. (2023) read theirs, by their sigmas and update rules; the one-mouse disRNNs serve for fit
+  only.
+- The thesis's coded figures (chapters 1 to 6 and the appendix) are in `figures/`, built from the runs that
+  `figures/runs.yaml` names.
+- Not done: the learning phase (state-space models), imaging. Networks for the Hard distributions are not planned:
+  the Hard sessions are predicted from the Uniform fits instead. The single-session network is
   trained beside the pooled one but does not vote, since a single-session voter cannot reach p < 0.05 with ≤ 5
   sessions; its per-session fits are exploratory.

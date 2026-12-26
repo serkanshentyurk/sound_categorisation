@@ -12,6 +12,10 @@ folder, the everyday routines and who to ask.
 `sc-daily-tracker`, that shows every animal's last 14 days in the browser, straight from ceph; no coding
 needed.
 
+**Want to fit the BE and SC models to your own mice?** One line runs the networks that are already trained and gives
+each animal's best parameters, update-matrix errors and winning model:
+[START_HERE.md, "Run the pretrained networks"](START_HERE.md#run-the-pretrained-networks-laptop-or-cluster).
+
 This repository is the analysis. It builds on [`behav_utils`](https://github.com/serkanshentyurk/behav_utils),
 a general 2-AFC library installed from a tagged release; the experiments run from the `behaviour_rig`
 repository.

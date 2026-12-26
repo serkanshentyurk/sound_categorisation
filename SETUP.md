@@ -32,8 +32,9 @@ cd sound_categorisation
 pip install -e ".[dev]"
 ```
 
-`[dev]` adds pytest and ruff; `[fit]` adds torch and sbi, which only the cluster needs (model
-identification), at the versions the thesis networks were trained with. The rest is whatever is newest; to
+`[dev]` adds pytest and ruff; `[fit]` adds torch and sbi, at the versions the thesis networks were trained with. The
+cluster needs them for model identification; a laptop only to run the pretrained networks there (then
+`pip install -e ".[dev,fit]"` on it too). The rest is whatever is newest; to
 rebuild the environment of the thesis's final runs package for package, use the lock files instead
 ([section 7](#7-which-environment-made-a-result)). `pip install -e .` installs the `sc-*` commands and `behav_utils` at the tag pinned in
 `pyproject.toml`, with its `store` extra (pyarrow), which the snapshot needs. Keep the `-e`: the code finds
@@ -171,7 +172,7 @@ pip install -e . --no-deps
 | `KeyError: preset 'expert_uniform'` | presets come from `config.yaml`: load the snapshot first, or call `sound_categorisation.data.cohort.ensure_presets()` |
 | warning "config has changed" on loading the snapshot | column mappings, `session_types` or `sessions_to_ignore` changed: run `sc-export-snapshot` again (they are applied when the data are loaded); editing presets alone is fine |
 | "Snapshot format N, this code reads 4", or "is a pickle snapshot" | run `sc-export-snapshot` again on the cluster, then `sc-fetch snapshot` |
-| `ImportError: cannot import name … from 'behav_utils.data'` | this environment has behav_utils older than 1.0: `pip install -e .`, or `python -m pip install --upgrade "behav_utils[store] @ git+https://github.com/serkanshentyurk/behav_utils.git@v1.0.0"` |
+| `ImportError: cannot import name … from 'behav_utils.data'` | this environment has behav_utils older than 1.0: `pip install -e .`, or `python -m pip install --upgrade "behav_utils[store] @ git+https://github.com/serkanshentyurk/behav_utils.git@v1.2.0"` |
 | "the store needs pyarrow" | `pip install -e .` (it brings behav_utils' `store` extra), or `pip install pyarrow` |
 | `which python` is the shared miniconda, not `~/.conda/envs/sound_cat/bin/python` (pip then fails with "Permission denied") | `source slurm/env.sh`, which puts the environment first; if `~/.bashrc` activates it too, wrap those lines in `if [[ $- == *i* ]]; then … fi` |
 | export stops: "the animal_id column says 'X' but the reader says 'Y'" | a session folder filed under the wrong animal: move it to the right animal's folder, or list its date under `sessions_to_ignore` |

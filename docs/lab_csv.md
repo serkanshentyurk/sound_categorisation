@@ -11,6 +11,7 @@ sc-lab-csv export                                  # all-mice from the snapshot,
 sc-lab-csv export --cohort opto1-cohort --output opto1.csv
 sc-lab-csv export --preset all_full_task           # only the sessions a preset selects
 sc-lab-csv import other_project.csv --output <folder>/lab_store
+sc-sbi-pretrained other_project.csv --networks <folder>      # fit BE and SC to its mice (START_HERE.md)
 ```
 
 ```python
@@ -83,7 +84,11 @@ of 50 trials within one session; for mice a session is the block.
 - A store built from a lab CSV has no sound check, session parameters (`Session_Parameters*.csv`) or opto timing
   columns. It serves psychometric curves, update matrices and the model fits. It does not serve the daily tracker,
   the light-artefact report or anything that needs the light.
-- Every session read from a lab CSV is 'regular': the format has no light column.
+- The format has no column for light or for the kind of session, so every session read from a lab CSV is 'regular',
+  but for the days `config.yaml`'s `session_types` lists for this project's mice: those get their type back. Our export
+  holds their washout days, which a preset would otherwise take for ordinary sessions.
+- Do not save a file from Excel before reading it: Excel rewrites the dates, and the sessions' order comes from them.
+  A file whose `Date` does not start with the year is refused.
 - A removed silent trial that was itself an abort also breaks the next trial's history when read back, where the
   snapshot bridges it to the trial before (an abort is no one's predecessor). The file shows only the jump in
   `Trial`, not whether the missing row was an abort. Silent trials are often aborts (no sound, so no lick). The

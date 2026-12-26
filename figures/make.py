@@ -94,7 +94,7 @@ def run(folder: Path, rebuild: bool) -> tuple[bool, float]:
     elapsed = time.time() - start
     lines = log.read_text().splitlines()
     for line in lines:
-        if line.startswith('saved ') or 'NOT AS THE REGISTER' in line or line.startswith('missing'):
+        if line.startswith(('saved ', 'missing', 'WARNING')) or 'NOT AS THE REGISTER' in line:
             print('   ', line)
     if out.returncode:
         print('    ' + '\n    '.join(lines[-25:]))
@@ -124,7 +124,7 @@ def describe(folder: Path) -> str:
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('names', nargs='*', help='figure names (folder names, e.g. fig4_1); default all')
-    p.add_argument('--chapter', help='only this chapter: 3, 4, 5, 6 or A (the appendix)')
+    p.add_argument('--chapter', help='only this chapter: 1 to 6, or A (the appendix)')
     p.add_argument('--rebuild', action='store_true', help="build each figure's data/ again from the runs")
     p.add_argument('--list', action='store_true', help='list the figures and stop')
     p.add_argument('--sync', action='store_true', help='only sync the script/notebook pairs')

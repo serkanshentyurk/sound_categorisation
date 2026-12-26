@@ -36,7 +36,7 @@ Three kinds of run, three homes:
 |---|---|---|
 | `load-env` | goes to the repository and loads the cluster environment (`slurm/env.sh`); a `~/.bashrc` alias, see START_HERE.md | cluster |
 | `sc-update [--keep-behav-utils]` | `git pull`, then `pip install -e .`, then prints the versions; `--keep-behav-utils` installs every dependency except `behav_utils`, so an editable copy stays | both |
-| `sc-fetch snapshot \| networks \| synthetic` | copies that folder from `$BEHAV_DATA_DIR/Processed` on ceph to the same place under `data_root()` | laptop |
+| `sc-fetch snapshot \| networks \| synthetic [<sub-folder>]` | copies that folder (or one sub-folder of it: `sc-fetch networks 2026-12-thesis`) from `$BEHAV_DATA_DIR/Processed` on ceph to the same place under `data_root()` | laptop |
 | `sc-fetch results <report>/<cohort>[/<run_id>]` | copies results from ceph to the same place under `results_root()` | laptop |
 | `sc-daily-tracker [--days N] [--cohort C] [--no-copy] [--no-open] [--dry-run]` | how each animal is doing, from the session files on ceph (no snapshot): copies the shown animals' `Trial_Summary` and `Session_Parameters` to `<data root>/raw_mirror/`, writes `<results root>/daily_tracker/daily_tracker_<date>.html` and opens it; numbers in `config.yaml`, block `daily_tracker` | laptop or rig PC |
 
@@ -96,6 +96,14 @@ their rows from runs made before and stop at a run that pools its animals, which
 | `sc-feature-selection [--distribution uniform] [--stats …] [--n-sims N] [--n-trials T] [--scorer hgb] [--fast]` | which summary stats the SBI networks should see: per-stat BE-vs-SC CV AUC, per-stat per-parameter CV R², stat–stat correlations, a forward-selection curve and a proposed set; the simulated cohort is saved so every table and plot can be remade | the models (prior draws, one long session per simulated animal) | `feature_selection/<distribution>/<run_id>/{identity_auc, recovery_r2*, stat_correlation_*, forward_selection}.{csv,png}`, `proposed_stats.txt`, `cohort.pkl`, `meta.json` | ~15–30 min (full), ~2 min (`--fast`) |
 
 `SBI_STATS` (`settings.py`) is set by hand from these outputs; the networks are trained on that vector.
+
+## The pretrained networks on any animals (laptop or cluster; `sc-sbi-pretrained`)
+
+How to run it, step by step: [START_HERE.md, "Run the pretrained networks"](../START_HERE.md#run-the-pretrained-networks-laptop-or-cluster).
+
+| command | computes | inputs | writes | time |
+|---|---|---|---|---|
+| `sc-sbi-pretrained DATA --networks FOLDER [--animals …] [--stage NAME] [--output FOLDER] [--n-repeats N] [--jobs N]` | BE and SC fitted to every animal of `DATA` with the two pooled Uniform networks in `FOLDER`, on the sessions the `model_id_uniform` preset selects: each model's best parameters (the median of the posterior given all of them), its held-out update-matrix error beside the noise floor and the no-history reference, and the winner (paired Wilcoxon over the repeats, p < 0.05, else Unclear), with a note where an animal's statistics leave the network's training simulations. The functions of `sc-sbi-condition` and `sc-consensus` (`inference/pretrained.py`), so the winner is their pooled SBI vote; the grid search is not asked. The draws are seeded: the same data give the same numbers | a lab-format CSV (`docs/lab_csv.md`) or a behav_utils store; `snpe_pooled_BE_uniform.pkl`, `snpe_pooled_SC_uniform.pkl` and, for the note, their training sets beside them | `pretrained/<data name>/<run_id>/{results,parameters,sessions}.csv`, `README.md` (every column), `meta.json`; or `--output` | a few minutes per animal |
 
 ## Model identification (cluster; one phase per launch, one run id per chain)
 

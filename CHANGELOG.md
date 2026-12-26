@@ -3,6 +3,26 @@
 
 ## Unreleased
 
+- **The pretrained networks on any animals, in one line or in a notebook (26 December 2026).** No number changes.
+  `sc-sbi-pretrained DATA --networks FOLDER` fits BE and SC to every animal of a lab-format CSV or a behav_utils store
+  with the two trained pooled networks, and gives each animal's best parameters under both models, their held-out
+  update-matrix errors beside the noise floor and the no-history reference, the winning model, which sessions were used
+  and why the others were not, and a note where an animal lies outside what a network was trained on. An animal whose
+  stimuli are on another scale than -1 to 1 is not fitted: the networks would answer without a warning. New
+  `inference/pretrained.py` (`load_networks`, `load_data`, `fit_pretrained`), which runs the functions of
+  `sc-sbi-condition` and `sc-consensus` on the sessions `model_id_uniform` selects, with the posterior draws seeded.
+  `notebooks/01_pretrained_networks.ipynb` goes through the same steps for one animal, with figures.
+  `data.cohort.model_id_sessions` and `session_preset` are taken out of the code that model identification runs.
+- **The lab CSV read back selects the sessions the snapshot does (26 December 2026).** The file cannot say what kind of
+  session a day was, so this project's washout days came back as 'regular' and a preset could take them for expert
+  sessions. `load_lab_csv` now gives them their type back from `config.yaml`'s `session_types`. It also refuses a file
+  whose dates Excel has rewritten: read as they stand, day and month could be swapped and the sessions' order wrong.
+- **Documents brought up to date (26 December 2026).** START_HERE gains a table of what to open for what, a section on
+  the pretrained networks, and a Status that has SS12 left out (18 mice) and disRNN done; LLM_CONTEXT's calls and open
+  work likewise. START_HERE, LLM_CONTEXT, the results guide, the switch report's README and notebook 13 no longer state
+  a slow upward drift of the criterion as a fact, as the figure captions stopped doing on 23 December. SETUP's
+  troubleshooting installs behav_utils v1.2.0, not v1.0.0. Fig 3.1's notes say 18 mice; `figures/README.md` lists the
+  figures that the synthetic runs cannot build. `figures/make.py` shows a figure's warnings.
 - **Figs 5.2 and 5.3 print split 2's numbers; no false warning (26 December 2026).** No number or figure changes.
   Fig 5.2's checks print both splits' median held-out likelihoods (`likelihoods_last.csv`; D still draws split 1),
   and Fig 5.3's test the mice's shift after errors against the models on split 2 too (`after_tests_last.csv`, not

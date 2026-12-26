@@ -140,7 +140,7 @@ edge of the stimulus range (the mouse chose mostly one side) is left out. Holdin
 every phase would read a change of lapses between phases as a criterion shift: up to 0.09 in the blocked mice.
 
 The one number per mouse and kind of switch depends on the design. For days, `convergence_100_300` averages
-trials 100–300 after the switch: inside the first day, so the slow drift of the criterion across days hardly
+trials 100–300 after the switch: inside the first day, so a slow drift of the criterion across days hardly
 enters; a mouse's five or six days of one kind are combined weighted by how far there was to go, so a day with
 almost nothing to converge to cannot swamp the average. For blocks, `block_convergence` compares the whole
 block's PSE with the previous phase's (each a 4-parameter fit on thousands of trials) and divides by how far the
@@ -154,8 +154,8 @@ lapses, and a flag where the psychometric has collapsed. An animal whose Hard se
 the same way on A and B days sticks to one side; it is marked BIASED, and the same list is used by every report.
 Then the psychometrics by phase without the biased animals. Then one page per design: the curve after a switch
 per kind of switch (mean over mice, with a 95 % interval for days; for blocks the mean alone, a description) and the one number per mouse —
-for blocks by direction of switch. The criterion drifts slowly upwards across days, which works against
-Hard-A → Hard-B, so a mouse above 0 there moved with the distribution despite the drift. For blocks there follow
+for blocks by direction of switch. A slow upward drift of the criterion across days would work against
+Hard-A → Hard-B, so a mouse above 0 there moved with the distribution whether or not there is one. For blocks there follow
 the criterion before and after each switch, the manuscript's recipe (a full
 4-parameter fit on each 50-trial bin, clipped to 0–1, as Fig. 5C did; the clipping pushes noisy bins upward), and
 per switch τ, trials to 80 %, the plateau, gradual-vs-step, the overnight change and the drift within a block.

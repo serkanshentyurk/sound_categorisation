@@ -148,8 +148,8 @@ five or six days of one kind combined. Blocks: `block_convergence` = (the block'
 phase's) / (the normative shift), from 4-parameter fits on thousands of trials: 1 = moved with the distribution by
 the normative amount, 0 = did not move. A mouse has one block switch of each kind, the distance to go can be
 0.01-0.06 and a 50-trial window moves by 0.3-0.6, so the curve's numbers do not hold for one block. A slow
-upward drift of the criterion across days adds to Hard-B → Hard-A and works against Hard-A → Hard-B, so a mouse
-that moves with Hard-A → Hard-B does so despite it.
+upward drift of the criterion across days would add to Hard-B → Hard-A and work against Hard-A → Hard-B, so a
+mouse that moves with Hard-A → Hard-B does so whether or not there is one.
 
 `switches.csv`: one row per animal × switch × stat — `pre_*` (last 250 trials before the switch: the
 4-parameter fit, `pre_pse_pinned`, the criterion, and `pre_shape_*`, the previous phase's shape),

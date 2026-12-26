@@ -51,9 +51,9 @@ notebook 13.
   about the normative amount (SS09), two partly (SS04, SS06), one until its last block went one-sided (SS07), one
   the wrong way (SS05). The whole
   block's share of the normative shift, mean over the mice with a measurable block: Uniform → Hard-B 0.91
-  [−0.91, 2.72], Hard-B → Hard-A 0.65 [−0.68, 1.98], Hard-A → Hard-B 0.06 [−1.30, 1.42]. The criterion drifts
-  upwards across days, which works against Hard-A → Hard-B, so that switch is the one that tells following
-  from drift.
+  [−0.91, 2.72], Hard-B → Hard-A 0.65 [−0.68, 1.98], Hard-A → Hard-B 0.06 [−1.30, 1.42]. A slow upward drift
+  across days would work against Hard-A → Hard-B, so that switch is the one that tells following from drift; within
+  the blocks the criterion shows none (Fig 3.5 A).
 - Which animals the bias check flags: each switch run's `switches/bias.csv` (`biased_animal`). Read it there;
   lists copied into notes have gone stale before.
 - Prediction 2 (post-shift opto) is untested: the opto cohort followed its daily alternation partly at most,
@@ -71,6 +71,10 @@ of the 19 mice lie above 0.30), BE's learning rates down to 0.005 and 0.001, log
 and 0.05, and SC's γ from 0.30 and σ_update from 0.05, where both started at 0.1. It is descriptive: too few mice
 to test BE against SC.
 
+- SS12, one of the 19 mice below, is left out of every analysis since 24 December 2026 (no genotype recorded:
+  `config.yaml`, `custom.excluded_animals`). Without it the calls are 14 BE and 4 unclear of 18, grid search is
+  significant in 2 (SS09, SS13), and 12 BE calls still rest on SBI alone. The runs named here were made before and hold
+  its rows; the thesis figures drop them (`figures/common.drop_excluded`).
 - Calls (`model_identification/all-mice/2026-11-30_1603_92f93bc`, 19 mice): 15 BE, 4 unclear (SS06, SS18, SS21,
   SS23); no SC, split or contested call. Grid search is significant in 3 of 19 (SS09, SS12, SS13, all BE); 12 of
   the 15 BE calls rest on SBI alone; the two-vote rule calls only SS09, SS12 and SS13. The manuscript's mice: 24 BE,
@@ -96,7 +100,7 @@ to test BE against SC.
 - Hard sessions predicted from the Uniform fits of the all-mice run
   (`hard_predictions/behaviour1-cohort/2026-12-01_0138_39465c3`, `hard_predictions/opto1-cohort/2026-12-01_1433_39465c3`;
   notebook 11 §6): both models under-predict the Hard-phase criterion (the observed block PSE inside the 10–90 %
-  range in 2 of 15 rows for BE, 3 for SC; above each model's median in 11 of 15, as the upward drift would make
+  range in 2 of 15 rows for BE, 3 for SC; above each model's median in 11 of 15, as an upward drift would make
   them). On the Hard-A − Hard-B shift SC predicts +0.08 to +0.12 in every kept block mouse; BE predicts less for
   SS04 and SS07 (+0.03, +0.045) and about as much as SC for SS05, SS06 and SS09. Four of the five shifted the
   normative way (+0.095 to +0.28); SS05 moved the wrong way (−0.23), which both models miss. SC is closer on that
@@ -148,6 +152,8 @@ cluster folders to the same place on a laptop.
 - which sessions an animal has of each type → `data/cohort.py: collect_sessions_ppc / _alm`; `config.yaml: session_types`
 - what a contrast is → `behaviour/contrasts.py` docstring; `docs/results_guide.md` in words
 - the numbers behind any page → `results/opto_contrasts/<cohort>/latest/<dist>/<design>_<trial_class>/<animal>/contrasts.csv`
+- BE and SC on any animals with the trained networks → `sc-sbi-pretrained`, `inference/pretrained.py`,
+  `notebooks/01_pretrained_networks.ipynb`; START_HERE.md, "Run the pretrained networks"
 - which command writes what, and where → `docs/runs.md`; where the data live → `START_HERE.md`
 - per-session adaptation → `behaviour/adaptation.py` (`Trajectory`); columns explained in the generated results README
 - SLURM job counts → `inference/tasks.py`; never hard-code an `--array`
@@ -209,30 +215,32 @@ cluster folders to the same place on a laptop.
   of Hard trials may still be silent (the unchecked end of each run, and 13 Hard sessions with no check).
 - The lab's flat trial CSV (`sc-lab-csv`, `docs/lab_csv.md`) has exactly the 25 columns of the mouse file the lab
   shares, nothing added (S, 15 December 2026): `block` is the session's number, `choice` the lick side and
-  `choice_cat_int` the category. Light sessions are left out by default because no column can mark them.
+  `choice_cat_int` the category. Light sessions are left out by default because no column can mark them. The washout
+  days are in it, unmarked too: `load_lab_csv` gives them their type back from `config.yaml`'s `session_types`.
 - `*.egg-info`, `build/`, `__pycache__` are build artefacts; they must not be tracked.
 
-## Open work (14 December 2026)
+## Open work (26 December 2026)
 The thesis data are the snapshot of 14 November 2026, frozen: no new data, no re-export. Every analysis of the
-thesis is done, and so are the figures of chapters 3 and 4, all but Fig 4.1 A-B (drawings, adapted from the lab's
-manuscript); what is left is the writing. Done: the opto battery; model identification (networks retrained Uniform
+thesis is done, and so are its coded figures (`figures/`, chapters 1 to 6 and the appendix); what is left is the
+drawings (Fig 4.1 A-B among them, adapted from the lab's manuscript) and the writing. Done: the opto battery; model identification (networks retrained Uniform
 only under the `learning` prior, `settings.SBI_PRIOR`, with the number of sessions and valid trials as inputs; pooled
 votes with grid search, single is listed beside them; rerun without aborted trials on 30 November and 1 December);
 the noise floor; disRNN (JAX in its own environment; `sc-disrnn-*` in
 `docs/runs.md`, notebooks 14 and 15): disRNNs read at the end of training, the latents read on the all-mice network
 as Miller et al. (2023) read theirs, by their sigmas and update rules, the one-mouse disRNNs for fit only, and the
-after-errors check; all of it on split 1 and again on split 2 (the last session held out), a robustness check.
-Notebook 40 draws chapter 4's figures from the runs pinned in its first cell. The thesis plan, kept outside the
-repository, holds the run behind each figure. Primary consensus rule: more significant votes (≥ 1), contested calls
+after-errors check; all of it on split 1 and again on split 2 (the last session held out), a robustness check. The
+all-mice disRNNs and GRUs were trained again without SS12 on 24 December. `figures/` draws every coded figure from the
+runs pinned in `figures/runs.yaml`; the thesis plan is kept outside the repository. Primary consensus rule: more significant votes (≥ 1), contested calls
 flagged (only possible with three or more voters); the two-vote rule alongside. Split 1's calls favour BE; split 2
 does not confirm them and cannot rank the models, so the calls are tentative.
-After an error the mice repeat their previous choice more than BE and SC at their fits (+0.06 against about 0 and
--0.07) and less than the all-mice network (+0.10) on split 1; on split 2 the mice show about 0, so the reading rests on
+After an error the mice repeat their previous choice more than BE and SC at their fits (+0.07 against about 0 and
+-0.07) and less than the all-mice networks (disRNN +0.11, GRU +0.10) on split 1; on split 2 the mice show about 0, so the reading rests on
 split 1. A habit and a slowly drifting side bias both explain it; the lag analysis that would separate them is not
 run for the thesis.
 Not in the thesis: the disRNN across the Hard blocks. The GRU was redesigned on 15 December 2026 (its readout reads
-the sound beside its state, as disRNN's choice network does) and trained again in GRU-only runs; the direct model classifier, dropped on 29 November, whose message the noise floor, the range check's
-separability and the confusion matrix already carry. The thesis claims follow what this cohort shows; the PhD
+the sound beside its state, as disRNN's choice network does) and trained again in GRU-only runs; the direct model
+classifier, dropped on 29 November, whose message the noise floor, the range check's separability and the confusion
+matrix already carry. The thesis claims follow what this cohort shows; the PhD
 proposal's predictions are background and future work, not its frame.
 Optional: the learning phase (state-space models). Not planned: Hard-distribution and moments networks (both
 still train by name, e.g. `sc-sbi-train --rep moments`).

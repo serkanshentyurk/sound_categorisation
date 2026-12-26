@@ -118,6 +118,7 @@ class AmortisedSBI:
         self._training_metadata = None
         self._feature_medians = None
         self._prior_bounds = None        # {'low': [...], 'high': [...]} the network was trained on
+        self.path = None                 # the file it was loaded from (load)
 
     # ── The prior this network belongs to ───────────────────────────────────
 
@@ -439,6 +440,7 @@ class AmortisedSBI:
         obj._training_metadata = data.get('training_metadata')
         obj._feature_medians = data.get('feature_medians')
         obj._prior_bounds = data.get('prior_bounds')
+        obj.path = Path(path)
         return obj
 
     # ── Conditioning ─────────────────────────────────────────────────────────

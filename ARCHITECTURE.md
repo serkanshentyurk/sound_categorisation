@@ -78,6 +78,8 @@ inference/           amortised SBI (types, simulator, representation, selection,
                      tasks (TaskGrid: TRAIN_GRID, CONDITION_GRID, SBC_GRID, gs_grid), calibration (SBC),
                      network_check (saved networks against the current code), validation (thesis tables),
                      prior_range (each animal's statistics against the models' simulated range),
+                     pretrained (the trained pooled networks on any animals: load, choose sessions, best
+                     parameters, held-out errors and winner; sc-sbi-pretrained and notebook 01),
                      noise_floor (per animal, the held-out error two halves of its own data give, on the
                      splits the fits are scored on, and a no-history reference: the absolute-fit scale)
                      blocked_update (each animal's fitted models on its own opto sessions, learning blocked
@@ -105,8 +107,8 @@ reports/             compute.py  AnimalResult / GroupResult / Settings (no matpl
 plotting/            project plotters (CV, opto swarms, assignment, SBI diagnostics, daily tracker, noise floor,
                      blocked update, Hard predictions, disRNN, the models on one trial)
 cli/                 entry points (pyproject [project.scripts]): sc-reports, sc-export-snapshot, sc-lab-csv, sc-update,
-                     sc-fetch, sc-make-synthetic-cohort, sc-make-synthetic-run, sc-new-run, sc-smoke, sc-sbi-train,
-                     sc-sbi-condition, sc-sbi-sbc, sc-sbi-check, sc-sbi-range, sc-grid-search, sc-consensus,
+                     sc-fetch, sc-make-synthetic-cohort, sc-make-synthetic-run, sc-new-run, sc-smoke, sc-sbi-pretrained,
+                     sc-sbi-train, sc-sbi-condition, sc-sbi-sbc, sc-sbi-check, sc-sbi-range, sc-grid-search, sc-consensus,
                      sc-validation-tables, sc-noise-floor, sc-blocked-update, sc-hard-predictions,
                      sc-feature-selection, sc-daily-tracker, sc-disrnn-train, sc-disrnn-choose,
                      sc-disrnn-score, sc-disrnn-latents (docs/runs.md says what each does and writes);
@@ -128,7 +130,7 @@ docs/                runs.md (every command and where it writes), results_guide.
 <results root>/<report>/<cohort>/latest            symlink (+ latest.txt) to the newest run
 ```
 `report` ∈ `paths.REPORTS` (`opto_contrasts`, `switch_adaptation`, `light_artefact`, `model_identification`,
-`feature_selection`, `noise_floor`, `blocked_update`, `hard_predictions`); `run_id` = `YYYY-MM-DD_HHMM_<sha7>`,
+`feature_selection`, `noise_floor`, `blocked_update`, `hard_predictions`, `disrnn`, `pretrained`); `run_id` = `YYYY-MM-DD_HHMM_<sha7>`,
 `_fast` for reduced runs. Every producer calls `paths.start_run` and stamps run id, argv and git state into
 its `meta.json`; every consumer (`sc-reports summary`, `sc-consensus`, the notebooks) resolves a run with
 `paths.resolve_run(report, cohort, 'latest' | run_id)`. On the cluster the run id is created once by

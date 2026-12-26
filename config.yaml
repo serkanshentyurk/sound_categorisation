@@ -390,7 +390,7 @@ session_presets:
   # MODEL_ID_MIN_SESSIONS (settings.py) of these is left out of the fits.
   # min_trials counts valid (responded) trials; 250 keeps 19/22 mice, the three
   # left out never reach 0.70 (checked 22 Oct 2026). The networks simulate
-  # T ~ U{250..500} trials per session (settings.SBI_TRAIN_T) to match.
+  # T ~ U{250..600} trials per session (settings.SBI_TRAIN_T) to match.
   model_id_uniform:
     stage: "Full_Task_Cont"
     distribution: "Uniform"

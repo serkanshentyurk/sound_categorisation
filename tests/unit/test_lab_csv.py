@@ -218,6 +218,30 @@ def test_import_writes_a_store_that_loads_as_the_snapshot(other_file, tmp_path):
         import_lab_csv(other_file, store, verbose=False)
 
 
+def test_this_projects_washout_days_get_their_type_back(tmp_path):
+    """The file has no session type; config.yaml's session_types lists SS14's washout days. Read as regular they would
+    be among the last five sessions that the model fits take."""
+    washout = load_config(CONFIG).session_types['washout']['SS14']
+    row = ROWS.splitlines()[5].split(',')
+    lines = []
+    for i, day in enumerate(['20260511', *washout]):
+        row[0], row[1], row[4] = f'{day[:4]}/{day[4:6]}/{day[6:]}', 'SS14', f'/data/SS14/S{i}'
+        lines.append(','.join(row))
+    path = tmp_path / 'ours.csv'
+    path.write_text(HEADER + '\n' + '\n'.join(lines) + '\n')
+    sessions = load_lab_csv(path).animals['SS14'].sessions
+    assert [s.session_type for s in sessions] == ['regular'] + ['washout'] * len(washout)
+
+
+@pytest.mark.parametrize('rewritten', ['03/01/2025', '1/3/25'])
+def test_dates_that_excel_rewrote_are_refused(other_file, tmp_path, rewritten):
+    """Read as they stand, 03/01/2025 would be 1 March, and the sessions' order would be wrong."""
+    path = tmp_path / 'saved_in_excel.csv'
+    path.write_text(other_file.read_text().replace('2025/01/03,', f'{rewritten},'))
+    with pytest.raises(ValueError, match=f"Date holds '{rewritten}', not YYYY/MM/DD. Excel"):
+        load_lab_csv(path)
+
+
 # ── the command ──────────────────────────────────────────────────────────────
 
 def test_the_command_exports_and_checks(raw, tmp_path, capsys):

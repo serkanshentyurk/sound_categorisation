@@ -161,7 +161,7 @@ def speed_page(T: Dict[str, pd.DataFrame], cohort: str, design: str, clean: bool
     switch with each phase's shape, running 50-trial windows, 0 = before the switch, 1 = normative, unclipped;
     a mouse's switches of one kind combined (weighted by span), then mean ± 95 % t interval over mice. Right, the
     one number per mouse: for days the mean over trials 100-300 (grey band); for blocks the whole-block fit as a
-    share of the normative shift, by direction, Hard-A → Hard-B being the switch drift works against."""
+    share of the normative shift, by direction, Hard-A → Hard-B being the switch an upward drift would work against."""
     blocked = design == 'blocked'
     kinds = BLOCK_KINDS if blocked else DAY_KINDS
     conv = _subset(T['convergence'], T, clean)
@@ -200,8 +200,9 @@ def speed_page(T: Dict[str, pd.DataFrame], cohort: str, design: str, clean: bool
             n = _dots(ax, i, bt.loc[bt['direction'] == k, 'block_convergence'], DIRECTION_COL.get(k, '0.3'))
             ax.text(i, -0.95, f'n = {n}', ha='center', fontsize=8, color='0.4')
         ax.set_xticks(range(len(groups)))
-        ax.set_xticklabels([k.replace(' → ', ' →\n') + ('\n(drift works against)' if k == 'Hard-A → Hard-B' else '')
-                            for k in groups], fontsize=8)
+        against = '\n(an upward drift\nwould work against)'
+        ax.set_xticklabels([k.replace(' → ', ' →\n') + (against if k == 'Hard-A → Hard-B' else '') for k in groups],
+                           fontsize=8)
         ax.set_ylabel('share of the normative shift\n(block PSE − previous phase PSE)')
         ax.set_title('whole-block fits (4 parameters free), one number per mouse;\nbar = mean, line = 95 % t interval', fontsize=9)
         v = bt['block_convergence'].to_numpy(float)

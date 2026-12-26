@@ -3,6 +3,7 @@ Copy files from your folder on ceph to the same place on this laptop (rsync over
 
     sc-fetch snapshot
     sc-fetch networks
+    sc-fetch networks 2026-12-thesis
     sc-fetch synthetic
     sc-fetch results model_identification/all-mice
     sc-fetch results model_identification/all-mice/2026-11-30_1603_92f93bc
@@ -66,7 +67,8 @@ def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('target', choices=sorted(TARGETS))
     p.add_argument('path', nargs='?', default='',
-                   help='for results: <report>/<cohort>[/<run id>], e.g. model_identification/all-mice')
+                   help='for results: <report>/<cohort>[/<run id>], e.g. model_identification/all-mice; for the others: '
+                        'one sub-folder, e.g. networks 2026-12-thesis (default: all of it)')
     p.add_argument('--dry-run', action='store_true', help='list what would be copied, copy nothing')
     a = p.parse_args(argv)
     if a.target == 'results' and not a.path:

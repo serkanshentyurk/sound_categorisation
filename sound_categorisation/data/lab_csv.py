@@ -17,6 +17,9 @@ animal's history, from 0, so it skips the sessions left out.
 Reading uses behav_utils' table reader with ``config_lab_csv.yaml``. The file has no abort column, so a trial whose
 Trial_Outcome is in the config's ``abort_outcomes`` is an abort. A jump in ``Trial`` means rows were taken out (the
 silent trials, in this project's files), so the next trial gets no lag-1 history, as loading the snapshot gives it.
+The file cannot say what kind of session a day was, so every session is read as 'regular', except on the days that
+``config.yaml``'s ``session_types`` lists for this project's mice (their washout days, above all): those get their type
+back, and a session preset selects the same sessions from the file as from the snapshot.
 The columns this module computes are computed again on writing; File_ID, block, Cohort_ID, WN_Amp and
 Trial_End_Time are kept as read (``TrialData.extra``) and written back unchanged, so a file read and written again
 comes out the same.
@@ -308,19 +311,29 @@ def load_lab_csv(path: Union[str, Path], config_path: Union[str, Path, None] = N
 
     Returns:
         The experiment: sessions are one Participant_ID and File_ID each, distributions are Uniform, Hard-A and
-        Hard-B, and every session is 'regular' (the format has no light column).
+        Hard-B, and every session is 'regular' (the format has no column for light or for the kind of session),
+        except on the days config.yaml's ``session_types`` lists for this project's mice.
+
+    Raises:
+        ValueError: a needed column is missing, or a date does not start with the year.
     """
     from behav_utils.config import load_config
     from behav_utils.data import load_experiment, table_reader
 
     config_path = Path(config_path) if config_path else LAB_CONFIG
     config = load_config(str(config_path))
+    config.session_types = {**load_config(str(DEFAULT_CONFIG)).session_types, **config.session_types}
     keys = (config.reader.animal_column, config.reader.session_column, config.reader.date_column)
     table = pd.read_csv(path, dtype={keys[0]: str, keys[1]: str}, low_memory=False)
     required = [*keys, *(m.csv_name for m in config.columns.values() if not m.optional and m.csv_name != '_abort')]
     missing = [c for c in required if c not in table.columns]
     if missing:
         raise ValueError(f'{path}: not in the lab format; missing column(s) {missing}')
+    dates = table[keys[2]].astype(str)
+    odd = dates[~dates.str.match(r'\d{4}[/-]\d{1,2}[/-]\d{1,2}')]
+    if len(odd):                    # 02/01/2025 would be read as 1 February, and the sessions' order would be wrong
+        raise ValueError(f'{path}: {keys[2]} holds {odd.iloc[0]!r}, not YYYY/MM/DD. Excel rewrites the dates when it '
+                         'saves a CSV: use the original file')
     table['_abort'] = table['Trial_Outcome'].isin(_lab_settings(config_path).get('abort_outcomes', []))
     experiment = load_experiment(config, reader=table_reader(table, animal=keys[0], session=keys[1], date=keys[2]),
                                  strict=strict)
