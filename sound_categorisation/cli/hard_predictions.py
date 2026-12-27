@@ -43,6 +43,7 @@ from behav_utils.config import load_cohorts
 from sound_categorisation.behaviour.adaptation import bias_sessions
 from sound_categorisation.data.cohort import gather_genotypes, load_experiment_any, without_excluded
 from sound_categorisation.data.paths import REPO_ROOT, build_metadata, resolve_run, start_run
+from sound_categorisation.errors import one_line_errors
 from sound_categorisation.inference.blocked_update import posterior_draws
 from sound_categorisation.inference.hard_predictions import (
     DRAWS,
@@ -129,6 +130,7 @@ def _fit_run(spec: str) -> Path:
     return resolve_run('model_identification', cohort, run_id)
 
 
+@one_line_errors
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--fits', required=True, help='<cohort>/<run_id> of the model-identification run whose SBI '

@@ -18,10 +18,12 @@ import json
 
 from sound_categorisation.data.cohort import is_synthetic_cohort
 from sound_categorisation.data.paths import build_metadata, resolve_run
+from sound_categorisation.errors import one_line_errors
 from sound_categorisation.inference.consensus import compute_consensus_summary, load_all_assignments
 from sound_categorisation.settings import DISTRIBUTIONS
 
 
+@one_line_errors
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--cohort', required=True, help='the cohort the run was made for (synthetic or config.yaml)')
@@ -34,10 +36,7 @@ def main(argv=None):
                         "(real cohorts only)")
     a = p.parse_args(argv)
 
-    try:
-        run = resolve_run('model_identification', a.cohort, a.run_id)
-    except FileNotFoundError as e:
-        p.exit(2, f'{e}\n')
+    run = resolve_run('model_identification', a.cohort, a.run_id)
     experiment = None
     if a.with_experiment and not is_synthetic_cohort(a.cohort):
         from sound_categorisation.data.cohort import cohort_experiment

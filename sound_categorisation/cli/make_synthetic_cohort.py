@@ -51,7 +51,8 @@ import pickle
 import numpy as np
 
 from sound_categorisation.data.cohort import preset_min_accuracy
-from sound_categorisation.data.paths import cohort_path
+from sound_categorisation.data.paths import cohort_path, read_sessions_table
+from sound_categorisation.errors import InputError, one_line_errors
 from sound_categorisation.models.priors import PRIOR_VARIANTS, resolve, sample_prior
 from sound_categorisation.settings import DISTRIBUTIONS, SBI_TRAIN_T, VALIDATION_SEED
 
@@ -64,8 +65,7 @@ _MAX_CANDIDATES = 100_000
 def shapes_from_run(run, distribution: str = 'uniform'):
     """Per kept animal of a model-identification run, its sessions' valid-trial counts in
     session order: ``{animal_id: [n_valid, ...]}`` (from ``<run>/sessions/<distribution>.csv``)."""
-    import pandas as pd
-    table = pd.read_csv(run / 'sessions' / f'{distribution}.csv')
+    table = read_sessions_table(run, distribution)
     table = table[table['kept'].astype(bool) & (table['n_valid'].fillna(0) > 0)]
     return {aid: [int(v) for v in g.sort_values('session_idx')['n_valid']]
             for aid, g in table.groupby('animal_id')}
@@ -78,15 +78,17 @@ def subset_cohort(source: str, n_per_model: int, name: str | None = None):
     ``subset_of`` and ``n_per_model``. Returns the path.
 
     Raises:
-        ValueError: ``source`` has fewer than ``n_per_model`` animals of a model.
+        InputError: there is no such synthetic cohort, or it has fewer than ``n_per_model`` animals of a model.
     """
+    if not cohort_path(source).exists():
+        raise InputError(f'no synthetic cohort {source!r}: no file {cohort_path(source)}')
     with open(cohort_path(source), 'rb') as f:
         data = pickle.load(f)
     animals = []
     for model in ('BE', 'SC'):
         of_model = [a for a in data['animals'] if a['true_model'] == model]
         if len(of_model) < n_per_model:
-            raise ValueError(f'{source} has {len(of_model)} {model} animals; {n_per_model} asked for')
+            raise InputError(f'{source} has {len(of_model)} {model} animals; {n_per_model} asked for')
         animals += of_model[:n_per_model]
     generation = {**data['generation'], 'subset_of': source, 'n_per_model': int(n_per_model)}
     path = cohort_path(name or f'{source}_first{n_per_model}')
@@ -174,6 +176,7 @@ def make_cohort(name, distribution='uniform', n_per_model=10, n_sessions=5,
     return path
 
 
+@one_line_errors
 def main(argv=None):
     p = argparse.ArgumentParser(description='Make a synthetic cohort with known ground truth.')
     p.add_argument('--name', default=None, help='Cohort name (default synthetic_<distribution>).')

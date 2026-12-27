@@ -15,6 +15,8 @@ import argparse
 import sys
 from pathlib import Path
 
+from sound_categorisation.errors import InputError, one_line_errors
+
 
 def _default_output(cohort: str) -> Path:
     from sound_categorisation.data.paths import data_root
@@ -23,6 +25,7 @@ def _default_output(cohort: str) -> Path:
 
 def _export(args) -> int:
     from behav_utils.config import load_cohorts
+    from behav_utils.data import list_presets
 
     from sound_categorisation.data.cohort import cohort_experiment, load_experiment_any
     from sound_categorisation.data.lab_csv import choose_sessions, compare_with_file, lab_table
@@ -33,6 +36,8 @@ def _export(args) -> int:
                                      snapshot_path=Path(args.snapshot) if args.snapshot else None)
     experiment = cohort_experiment(args.cohort, config_path=config_path, experiment=experiment,
                                    keep_excluded=True)        # the lab's file lists every mouse of the cohort
+    if args.preset and args.preset not in list_presets():
+        raise InputError(f'unknown preset {args.preset!r}; presets: {sorted(list_presets())}')
     sessions = choose_sessions(experiment, args.preset, args.include_light)
     table = lab_table(sessions, load_cohorts(config_path), config_path)
     output = Path(args.output) if args.output else _default_output(args.cohort)
@@ -70,6 +75,7 @@ def _import(args) -> int:
     return 0
 
 
+@one_line_errors
 def main(argv=None):
     parser = argparse.ArgumentParser(description="The lab's flat trial CSV: export the mice, or import a file "
                                                  'as a snapshot store')

@@ -34,9 +34,11 @@ from sound_categorisation.behaviour.daily_tracker import (
 )
 from sound_categorisation.data.paths import REPO_ROOT, daily_tracker_dir, raw_mirror_dir
 from sound_categorisation.data.raw_mirror import local_copy_status, mirror_sessions
+from sound_categorisation.errors import one_line_errors
 from sound_categorisation.reports.daily_tracker import write_daily_report
 
 
+@one_line_errors
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog='sc-daily-tracker', description=__doc__.split('\n\n')[0].strip(),
                                  formatter_class=argparse.RawDescriptionHelpFormatter)

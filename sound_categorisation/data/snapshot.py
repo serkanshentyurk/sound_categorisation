@@ -22,6 +22,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Dict, Tuple, Union
 
+from sound_categorisation.errors import InputError
+
 # 2: trials whose sound was never sent are removed at export (a pickle).
 # 3: the same pickle, written with behav_utils 1.0.
 # 4: a behav_utils store: every trial kept with its stimulus check; silent trials are removed when loading.
@@ -66,7 +68,7 @@ def _session_summary(experiment) -> Dict[str, int]:
 
 def _refuse_pickle(path: Path) -> None:
     if path.suffix == '.pkl' or path.is_file():
-        raise ValueError(f'{path} is a pickle snapshot, which this code no longer reads (behav_utils 1.0 '
+        raise InputError(f'{path} is a pickle snapshot, which this code no longer reads (behav_utils 1.0 '
                          f'cannot open it reliably). Export the store with sc-export-snapshot (it goes to '
                          f'<data root>/behaviour/snapshots/{SNAPSHOT_NAME}), or fetch it with '
                          f'sc-fetch snapshot.')
@@ -78,7 +80,7 @@ def read_snapshot_metadata(path: Union[str, Path]) -> Dict:
     _refuse_pickle(path)
     info = path / 'store.json'
     if not info.is_file():
-        raise FileNotFoundError(f'no snapshot store at {path}: run sc-export-snapshot, or sc-fetch snapshot')
+        raise InputError(f'no snapshot store at {path}: run sc-export-snapshot, or sc-fetch snapshot')
     return dict(json.loads(info.read_text()).get('experiment_metadata') or {})
 
 
@@ -296,6 +298,9 @@ def export_snapshot(
     if verbose:
         print(f'Loading from config: {config_path}')
     config = load_config(str(config_path))
+    if not Path(config.reader.data_dir).is_dir():
+        raise InputError(f'no raw data at {config.reader.data_dir}: export on the cluster, with BEHAV_DATA_DIR set '
+                         '(START_HERE.md, "Your own data folder")')
     experiment = load_experiment(config)
     stimulus_check = attach_stimulus_check(experiment, config, verbose=verbose)
 
@@ -330,7 +335,7 @@ def load_snapshot(
     path = Path(path)
     meta = read_snapshot_metadata(path)
     if meta.get('format_version', 0) != SNAPSHOT_FORMAT_VERSION:
-        raise ValueError(f"Snapshot format {meta.get('format_version', 0)}, this code reads "
+        raise InputError(f"Snapshot format {meta.get('format_version', 0)}, this code reads "
                          f"{SNAPSHOT_FORMAT_VERSION} (behav_utils {meta.get('behav_utils_version', '?')} wrote it). "
                          f'Re-export with sc-export-snapshot.')
     experiment = ExperimentData.load(path)

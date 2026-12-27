@@ -40,8 +40,10 @@ import matplotlib.pyplot as plt
 import pandas as pd
 
 from sound_categorisation.data.paths import build_metadata, start_run
+from sound_categorisation.errors import one_line_errors
 from sound_categorisation.features.feature_diagnostics import (
     forward_selection,
+    list_available_stats,
     simulate_selection_cohort,
     stat_correlation,
     stat_individual_power,
@@ -124,6 +126,7 @@ def run_feature_selection(out, distribution, pool, n_sims, n_trials, scorer, see
     return out
 
 
+@one_line_errors
 def main(argv=None):
     matplotlib.use('Agg')       # the figures go to files; set here, not on import, so a notebook keeps its backend
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -139,6 +142,9 @@ def main(argv=None):
                    help=f'{FAST_N_SIMS} animals x {FAST_N_TRIALS} trials: pipeline check, run id gets _fast')
     p.add_argument('--label', default=None, help='free suffix for the run id')
     a = p.parse_args(argv)
+    unknown = [name for name in a.stats if name not in list_available_stats()]
+    if unknown:
+        p.error(f'unknown statistics {unknown}; there are: {", ".join(list_available_stats())}')
 
     n_sims = a.n_sims or (FAST_N_SIMS if a.fast else N_SIMS)
     n_trials = a.n_trials or (FAST_N_TRIALS if a.fast else N_TRIALS)

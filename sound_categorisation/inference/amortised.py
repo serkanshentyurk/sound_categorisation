@@ -41,6 +41,7 @@ except ImportError:
     TORCH_AVAILABLE = False
 
 from sound_categorisation.data import paths
+from sound_categorisation.errors import InputError
 from sound_categorisation.inference.representation import feature_names, to_stat_vector
 from sound_categorisation.inference.simulator import build_simulator
 from sound_categorisation.inference.training_sets import config_changes, read_training_set, save_training_set
@@ -253,7 +254,7 @@ class AmortisedSBI:
                 'No prior (sbi/torch unavailable when the simulator was built).')
         changed = self.training_set_changes(training_set, n_simulations, seed)
         if changed:
-            raise FileExistsError(
+            raise InputError(
                 f'{training_set} holds a training set made with other settings ({", ".join(changed)}); '
                 'move it aside to simulate afresh.')
 

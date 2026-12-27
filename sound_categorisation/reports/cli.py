@@ -50,6 +50,7 @@ from sound_categorisation.data.cohort import (
     without_excluded,
 )
 from sound_categorisation.data.paths import REPO_ROOT, provenance, resolve_run, start_run
+from sound_categorisation.errors import one_line_errors
 from sound_categorisation.reports.compute import Settings, compute_animal, compute_group
 from sound_categorisation.reports.pdf import animal_pdf, group_pdf
 from sound_categorisation.reports.tables import group_tables, readout_arrays, to_tables, write_result
@@ -215,16 +216,9 @@ def cmd_light_artefact(a):
 
 # ── summary + battery ────────────────────────────────────────────────────────
 
-def _resolve(report: str, cohort: str, run: str, root) -> Path:
-    try:
-        return resolve_run(report, cohort, run, root=root)
-    except FileNotFoundError as e:
-        sys.exit(str(e))
-
-
 def cmd_summary(a):
     from sound_categorisation.reports.summary import write_summary
-    run = _resolve('opto_contrasts', a.cohort, a.run, a.root)
+    run = resolve_run('opto_contrasts', a.cohort, a.run, a.root)
     print('summary ->', write_summary(run, a.cohort))
 
 
@@ -327,6 +321,7 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+@one_line_errors
 def main(argv=None):
     matplotlib.use('Agg')       # the pages go to files; set here, not on import, so a notebook keeps its backend
     a = build_parser().parse_args(argv)

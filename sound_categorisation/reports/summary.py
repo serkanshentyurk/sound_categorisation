@@ -28,6 +28,7 @@ import pandas as pd
 from matplotlib.backends.backend_pdf import PdfPages
 
 from sound_categorisation.data.cohort import LASER_TYPES
+from sound_categorisation.errors import InputError
 from sound_categorisation.reports.tables import read_tables
 
 __all__ = ['load_tables', 'uniform_page', 'hard_page', 'overall_page', 'write_summary']
@@ -43,7 +44,7 @@ def load_tables(root: Path) -> dict:
     root = Path(root)
     contrasts = read_tables(root, 'contrasts', site=True)
     if not len(contrasts):
-        raise FileNotFoundError(f'no contrasts.csv under {root}')
+        raise InputError(f'no contrasts.csv under {root}')
     traj = read_tables(root, 'trajectory', site=True)
     if len(traj):   # the same sessions are written under every phase folder they belong to: keep one copy
         traj = traj.drop_duplicates(subset=['animal', 'session_idx', 'trial_class']).query("trial_class == 'opto'")

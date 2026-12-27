@@ -17,6 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, Sequence, Tuple
 
+from sound_categorisation.errors import InputError
 from sound_categorisation.settings import (
     MODEL_TYPES,
     SBC_DRAWS,
@@ -49,7 +50,7 @@ class TaskGrid:
 
     def decode(self, task_id: int) -> Dict[str, object]:
         if not 0 <= task_id < self.n:
-            raise ValueError(f'task_id must be in [0, {self.n}); got {task_id}')
+            raise InputError(f'--task-id must be from 0 to {self.n - 1}; got {task_id}')
         out, rem = {}, task_id
         for name, values in reversed(self.axes):
             out[name] = values[rem % len(values)]

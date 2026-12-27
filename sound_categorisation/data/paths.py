@@ -24,6 +24,7 @@ import socket
 from datetime import UTC, datetime
 from pathlib import Path
 
+from sound_categorisation.errors import InputError
 from sound_categorisation.settings import (
     BASE_SEED,
     EXPERT_LAST_FRACTION,
@@ -74,7 +75,7 @@ def ceph_root() -> Path:
     not set, rather than falling back to someone else's folder."""
     value = os.environ.get('BEHAV_DATA_DIR')
     if not value:
-        raise RuntimeError(
+        raise InputError(
             'BEHAV_DATA_DIR is not set. Add your folder on ceph to ~/.bashrc (cluster) or ~/.zshrc (Mac):\n'
             '    export BEHAV_DATA_DIR=/ceph/akrami/<Name>/Head_Fixed_Behavior/Data\n'
             'See START_HERE.md, "Your own data folder".')
@@ -117,7 +118,7 @@ def raw_source() -> tuple:
         return 'local', raw
     user = os.environ.get('SWC_USER')
     if not user:
-        raise RuntimeError(
+        raise InputError(
             f'{raw} is not on this machine and SWC_USER is not set, so the session files cannot be reached.\n'
             'On a laptop add your SWC username to ~/.zshrc:  export SWC_USER=<your SWC username>\n'
             'On a rig PC set BEHAV_DATA_DIR to the data folder on the mapped drive.\n'
@@ -147,6 +148,15 @@ def snpe_net_path(rep: str, model: str, distribution: str, folder: Path | str | 
     the ``folder`` it is given (default: ``snpe_networks_dir()``).
     """
     return Path(folder or snpe_networks_dir()) / f'snpe_{rep}_{model}_{distribution}.pkl'
+
+
+def trained_net_path(rep: str, model: str, distribution: str) -> Path:
+    """``snpe_net_path`` of a network that is there. Raises InputError if it is not."""
+    path = snpe_net_path(rep, model, distribution)
+    if not path.exists():
+        raise InputError(f'no trained network at {path}: train it (sc-sbi-train), or copy the folder there '
+                         '(START_HERE.md, "Run the pretrained networks", says where the trained ones are)')
+    return path
 
 
 def snpe_training_set_path(rep: str, model: str, distribution: str, folder: Path | str | None = None) -> Path:
@@ -241,7 +251,7 @@ def mark_latest(run_path: Path) -> None:
 
 def latest_run(report: str, cohort: str, root: Path | None = None) -> Path:
     """The newest run directory for (report, cohort): the `latest` link, else latest.txt, else the
-    newest run-id-shaped directory. Raises FileNotFoundError if there is none."""
+    newest run-id-shaped directory. Raises InputError if there is none."""
     _check_report(report)
     parent = Path(root or results_root()) / report / cohort
     link = parent / 'latest'
@@ -254,7 +264,7 @@ def latest_run(report: str, cohort: str, root: Path | None = None) -> Path:
                   key=lambda p: (p.stat().st_mtime, p.name))          # newest by time, not by name
     if runs:
         return runs[-1]
-    raise FileNotFoundError(f'no runs under {parent}. {_available(report, root)}')
+    raise InputError(f'no runs under {parent}. {_available(report, root)}')
 
 
 def list_runs(report: str, cohort: str, root: Path | None = None) -> list:
@@ -273,7 +283,8 @@ _RUN_ID = re.compile(r'^\d{4}-\d{2}-\d{2}_(\d{4}_)?([0-9a-f]{7}|nogit)')   # tim
 
 
 def resolve_run(report: str, cohort: str, run: str = 'latest', root: Path | None = None) -> Path:
-    """'latest', a run id, or an absolute/relative path to a run directory."""
+    """The directory of an existing run: 'latest', a run id, or a path to a run directory. Raises InputError if there
+    is none."""
     if run in (None, '', 'latest'):
         return latest_run(report, cohort, root)
     p = Path(run)
@@ -281,7 +292,7 @@ def resolve_run(report: str, cohort: str, run: str = 'latest', root: Path | None
         return p
     d = run_dir(report, cohort, run, root)
     if not d.is_dir():
-        raise FileNotFoundError(f'no run {run!r} under {d.parent}; runs there: {list_runs(report, cohort, root)}')
+        raise InputError(f'no run {run!r} under {d.parent}; runs there: {list_runs(report, cohort, root)}')
     return d
 
 
@@ -329,6 +340,15 @@ def write_sessions_table(run: Path, distribution: str, table) -> Path:
     return out
 
 
+def read_sessions_table(run: Path, distribution: str):
+    """``<run>/sessions/<distribution>.csv`` (``write_sessions_table``). Raises InputError if the run has none."""
+    import pandas as pd
+    path = Path(run) / 'sessions' / f'{distribution}.csv'
+    if not path.exists():
+        raise InputError(f'no {path}: the run has no fits of the {distribution} sessions')
+    return pd.read_csv(path)
+
+
 def model_id_dir(run: Path, method: str, fit_target: str, distribution: str, rep: str | None = None) -> Path:
     """``<run>/<method>/<fit_target>/<distribution>[/<rep>]`` — the one layout shared by sc-grid-search
     (method='grid_search'), sc-sbi-condition (method='sbi', with rep) and sc-consensus (which reads both)."""
@@ -357,7 +377,7 @@ def record_split(run: Path, split: str) -> None:
     read either none or all of it.
 
     Raises:
-        ValueError: the run holds another split.
+        InputError: the run holds another split.
     """
     held = read_split(run)
     if held is None:
@@ -372,7 +392,7 @@ def record_split(run: Path, split: str) -> None:
         finally:
             tmp.unlink()
     if held != split:
-        raise ValueError(f'run {Path(run).name} holds the {held!r} split; give --split {held}, or use a new run')
+        raise InputError(f'run {Path(run).name} holds the {held!r} split; give --split {held}, or use a new run')
 
 
 # =============================================================================

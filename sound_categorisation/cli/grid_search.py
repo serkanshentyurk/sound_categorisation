@@ -52,9 +52,11 @@ from sound_categorisation.data.paths import (
     build_metadata,
     model_id_dir,
     record_split,
+    resolve_run,
     start_run,
     write_sessions_table,
 )
+from sound_categorisation.errors import InputError, one_line_errors
 from sound_categorisation.inference.cv_utils import save_cv_result
 from sound_categorisation.inference.fold_utils import SPLITS
 from sound_categorisation.inference.grid_search import (
@@ -186,8 +188,7 @@ def gather_results(out_dir, distribution, n_seeds=None, split='session'):
     out_dir = Path(out_dir)
     pdir = out_dir / 'partials'
     if not pdir.exists():
-        print(f'No partials directory at {pdir}')
-        return []
+        raise InputError(f'no partials at {pdir}: has the grid search run there? (check --distribution and --fit-target)')
 
     groups = {}
     n_partials = 0
@@ -233,6 +234,7 @@ def _decode_task(task_id, n_animals, n_seeds):
     return d['animal'], d['model'], d['seed']
 
 
+@one_line_errors
 def main(argv=None):
     p = argparse.ArgumentParser(description='GS model identification (synthetic or real)')
     p.add_argument('--cohort', required=True,
@@ -287,14 +289,12 @@ def main(argv=None):
         n_seeds = GS_N_SEEDS
     coarse = args.coarse
 
-    if args.gather:
+    if args.gather or args.print_missing:               # they read a run, so a mistyped id stops here and makes none
         if not args.run_id:
-            p.error('--gather needs --run-id')
-        run = start_run('model_identification', label, args.run_id, fast=args.fast)
-        try:
-            record_split(run, args.split)
-        except ValueError as e:
-            p.error(str(e))
+            p.error('--gather and --print-missing need --run-id')
+        run = resolve_run('model_identification', label, args.run_id)
+    if args.gather:
+        record_split(run, args.split)
         gather_results(model_id_dir(run, 'grid_search', args.fit_target, args.distribution),
                        args.distribution, n_seeds=n_seeds, split=args.split)
         return
@@ -302,9 +302,6 @@ def main(argv=None):
     records, sessions_table = select_animals(args.cohort, config_path=args.config, preset=preset)
 
     if args.print_missing:
-        if not args.run_id:
-            p.error('--print-missing needs --run-id')
-        run = start_run('model_identification', label, args.run_id, fast=args.fast)
         out_dir = model_id_dir(run, 'grid_search', args.fit_target, args.distribution)
         from sound_categorisation.inference.tasks import slurm_array
         missing = missing_task_ids(out_dir, records, n_seeds)
@@ -319,10 +316,7 @@ def main(argv=None):
         return
 
     run = start_run('model_identification', label, args.run_id, fast=args.fast)
-    try:
-        record_split(run, args.split)
-    except ValueError as e:
-        p.error(str(e))
+    record_split(run, args.split)
     write_sessions_table(run, args.distribution, sessions_table)
     out_dir = model_id_dir(run, 'grid_search', args.fit_target, args.distribution)
     grid_set = (FAST_GRID if args.fast

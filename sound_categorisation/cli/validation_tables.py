@@ -41,12 +41,13 @@ import json
 from pathlib import Path
 
 from sound_categorisation.data.paths import build_metadata, resolve_run
+from sound_categorisation.errors import InputError, one_line_errors
 from sound_categorisation.settings import DISTRIBUTIONS, SBI_TRAIN_REPS
 
 
 def _run(spec: str) -> Path:
     if '/' not in spec:
-        raise ValueError(f'expected <cohort>/<run_id>, got {spec!r}')
+        raise InputError(f'expected <cohort>/<run_id>, got {spec!r}')
     cohort, run_id = spec.split('/', 1)
     return resolve_run('model_identification', cohort, run_id)
 
@@ -124,6 +125,7 @@ def write_tables(run: Path, distribution: str, real: Path | None = None,
     return out
 
 
+@one_line_errors
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--cohort', required=True, help='the synthetic validation cohort')

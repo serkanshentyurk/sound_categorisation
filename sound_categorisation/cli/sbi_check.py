@@ -33,21 +33,32 @@ from pathlib import Path
 
 import pandas as pd
 
-from sound_categorisation.data.paths import build_metadata, resolve_run, snpe_networks_dir, start_run
+from sound_categorisation.data.cohort import check_cohort
+from sound_categorisation.data.paths import (
+    build_metadata,
+    read_sessions_table,
+    resolve_run,
+    snpe_networks_dir,
+    start_run,
+)
+from sound_categorisation.errors import InputError, one_line_errors
 from sound_categorisation.settings import DISTRIBUTIONS
 
 
-def check_directory(networks_dir: Path, n_draws: int, seed: int, n_jobs: int,
-                    fingerprint: bool = True) -> pd.DataFrame:
+def network_files(networks_dir: Path) -> list:
+    files = sorted(Path(networks_dir).glob('snpe_*.pkl'))
+    if not files:
+        raise InputError(f'no snpe_*.pkl in {networks_dir}')
+    return files
+
+
+def check_networks(files: list, n_draws: int, seed: int, n_jobs: int, fingerprint: bool = True) -> pd.DataFrame:
     from sound_categorisation.inference.amortised import read_network_file
     from sound_categorisation.inference.network_check import (
         config_rows,
         fingerprint_rows,
         parameter_rows,
     )
-    files = sorted(Path(networks_dir).glob('snpe_*.pkl'))
-    if not files:
-        raise FileNotFoundError(f'no snpe_*.pkl in {networks_dir}')
     rows = []
     for path in files:
         t0 = time.time()
@@ -62,24 +73,29 @@ def check_directory(networks_dir: Path, n_draws: int, seed: int, n_jobs: int,
     return pd.DataFrame(rows)
 
 
-def check_sessions(real_run: str, distribution: str) -> tuple[pd.DataFrame, str]:
-    from sound_categorisation.data.cohort import select_animals
-    from sound_categorisation.inference.network_check import sessions_diff
+def read_real_run(real_run: str, distribution: str) -> tuple[str, str, pd.DataFrame]:
+    """``--real-run``: its cohort, its run id and the sessions its fits used."""
     if '/' not in real_run:
-        raise ValueError(f'--real-run takes <cohort>/<run_id>, got {real_run!r}')
+        raise InputError(f'--real-run takes <cohort>/<run_id>, got {real_run!r}')
     cohort, run_id = real_run.split('/', 1)
     run = resolve_run('model_identification', cohort, run_id)
-    old = pd.read_csv(run / 'sessions' / f'{distribution}.csv')
+    return cohort, run.name, read_sessions_table(run, distribution)
+
+
+def check_sessions(cohort: str, run_id: str, old: pd.DataFrame, distribution: str) -> tuple[pd.DataFrame, str]:
+    from sound_categorisation.data.cohort import select_animals
+    from sound_categorisation.inference.network_check import sessions_diff
     _, new = select_animals(cohort, preset=f'model_id_{distribution}')
     diff = sessions_diff(old, new)
     n_changed = int((~diff['same']).sum())
-    print(f'[check] sessions of {cohort}/{run.name} ({distribution}): {n_changed} animal(s) differ '
+    print(f'[check] sessions of {cohort}/{run_id} ({distribution}): {n_changed} animal(s) differ '
           'from the current selection')
     for _, r in diff[~diff['same']].iterrows():
         print(f'    {r["animal_id"]}: {r["detail"]}')
-    return diff, f'sessions_{cohort}_{run.name}_{distribution}.csv'
+    return diff, f'sessions_{cohort}_{run_id}_{distribution}.csv'
 
 
+@one_line_errors
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--cohort', default=None, help='the run to write into (normally the validation cohort)')
@@ -111,19 +127,22 @@ def main(argv=None):
     from sound_categorisation.inference.network_check import FINGERPRINT_DRAWS
     networks_dir = Path(args.networks_dir) if args.networks_dir else snpe_networks_dir()
     label = args.label or networks_dir.name
+    check_cohort(args.cohort)                           # these three before a run is made and the simulations start
+    files = network_files(networks_dir)
+    real_run = read_real_run(args.real_run, args.distribution) if args.real_run else None
     run = start_run('model_identification', args.cohort, args.run_id)
     out = run / 'network_check'
     out.mkdir(parents=True, exist_ok=True)
     meta = build_metadata('sbi_check', vars(args), run_id=run.name)
 
-    table = check_directory(networks_dir, args.n_draws or FINGERPRINT_DRAWS, args.seed, args.n_jobs,
-                            fingerprint=not args.no_fingerprint)
+    table = check_networks(files, args.n_draws or FINGERPRINT_DRAWS, args.seed, args.n_jobs,
+                           fingerprint=not args.no_fingerprint)
     table.insert(0, 'networks_dir', str(networks_dir))
     table.to_csv(out / f'{label}.csv', index=False)
     print(f'[check] {len(table)} rows -> {out / (label + ".csv")}')
 
-    if args.real_run:
-        diff, name = check_sessions(args.real_run, args.distribution)
+    if real_run:
+        diff, name = check_sessions(*real_run, args.distribution)
         diff.to_csv(out / name, index=False)
         print(f'[check] -> {out / name}')
     (out / f'{label}_meta.json').write_text(json.dumps(meta, indent=2, default=str))

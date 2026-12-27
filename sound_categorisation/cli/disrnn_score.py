@@ -27,7 +27,10 @@ import json
 import os
 import time
 
+from sound_categorisation.errors import one_line_errors
 
+
+@one_line_errors
 def main(argv=None):
     from sound_categorisation.disrnn.data import SPLITS
     from sound_categorisation.settings import DISRNN_PLAYS
@@ -64,7 +67,7 @@ def run(a):
     run_path = resolve_run('disrnn', a.cohort, a.run_id)
     directory = sweep.split_dir(run_path, a.split)
     plan = sweep.read_plan(directory)
-    chosen = pd.read_csv(directory / 'chosen.csv')
+    chosen = sweep.read_chosen(directory)
     grid = sweep.score_grid(sweep.score_rows(chosen), plan)
     absent = sweep.missing(directory, 'score', grid)
     if absent:

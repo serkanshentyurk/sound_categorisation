@@ -141,7 +141,7 @@ open the notebooks:
 jupyter lab notebooks/
 ```
 
-### Daily behaviour tracker (laptop or rig PC)
+### Daily behaviour tracker (laptop)
 
 How each animal is doing, read straight from the session files on ceph: no snapshot, no cluster job.
 [DAILY_TRACKER.md](DAILY_TRACKER.md) is the step-by-step version for someone who only wants to look at the
@@ -170,11 +170,12 @@ drop, and a missing day ("not run, or not pushed"). Animals of the cohorts liste
 It copies only `Trial_Summary` and `Session_Parameters` files (never videos, lick files or logs) to
 `<X>/data/raw_mirror/`: the shown animals' whole history the first time, then new files only. On a laptop
 the files come over ssh as `SWC_USER`, like `sc-fetch` (the password twice per run without ssh keys;
-`SWC_NODE` picks the login node, see "Your own data folder"). On a
-rig PC they come from the mapped drive: install the project in its own environment as in SETUP.md (a
-plain `pip install -e .`, no `[fit]`; never into the rig's environment) and set `BEHAV_DATA_DIR` to the
-data folder on that drive, e.g. `setx BEHAV_DATA_DIR "Z:\Serkan\Head_Fixed_Behavior\Data"`, then open a
-new terminal.
+`SWC_NODE` picks the login node, see "Your own data folder").
+
+**On a rig PC** nobody has tried it yet: those only have `behaviour_rig`. The code can take the files from the mapped
+drive there. If you want to try, install the project in its own environment as in SETUP.md (a plain
+`pip install -e .`, no `[fit]`; never into the rig's environment) and set `BEHAV_DATA_DIR` to the data folder on that
+drive, e.g. `setx BEHAV_DATA_DIR "Z:\Serkan\Head_Fixed_Behavior\Data"`, then open a new terminal.
 
 Every number it uses (the 14 days, the five sessions, the flag thresholds, the move-on criteria taken from
 `behaviour_rig/TRAINING.md`) is in `config.yaml`, block `custom.daily_tracker`, with a comment on each. To change

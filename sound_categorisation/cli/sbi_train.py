@@ -63,6 +63,7 @@ import argparse
 import time
 
 from sound_categorisation.data.paths import snpe_net_path, snpe_training_set_path
+from sound_categorisation.errors import InputError, one_line_errors
 from sound_categorisation.inference.simulator import accuracy_rule
 from sound_categorisation.inference.tasks import TRAIN_GRID
 from sound_categorisation.settings import (
@@ -144,7 +145,7 @@ def train_one(rep, model, distribution, n_simulations=None, seed=BASE_SEED,
     if out.exists() and not overwrite:
         changed = representation_changes(out, rep, distribution)
         if changed:
-            raise FileExistsError(
+            raise InputError(
                 f'{out} was trained with a different representation ({", ".join(changed)}). '
                 'Move it aside (e.g. into snpe_networks/<yyyy-mm>/) or pass --overwrite.')
 
@@ -166,7 +167,7 @@ def train_one(rep, model, distribution, n_simulations=None, seed=BASE_SEED,
     training_set = snpe_training_set_path(rep, model, distribution)
     changed = net.training_set_changes(training_set, n_sims, seed)
     if changed and not overwrite:
-        raise FileExistsError(
+        raise InputError(
             f'{training_set} holds a training set made with other settings ({", ".join(changed)}). '
             'Move it aside with its network (e.g. into snpe_networks/<yyyy-mm>/) or pass --overwrite.')
     if changed:
@@ -182,6 +183,7 @@ def train_one(rep, model, distribution, n_simulations=None, seed=BASE_SEED,
     return out
 
 
+@one_line_errors
 def main(argv=None):
     p = argparse.ArgumentParser(
         description=f'Train the amortised SBI networks ({TRAIN_GRID.describe()}).')

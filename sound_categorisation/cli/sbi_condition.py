@@ -59,10 +59,11 @@ from sound_categorisation.data.paths import (
     build_metadata,
     model_id_dir,
     record_split,
-    snpe_net_path,
     start_run,
+    trained_net_path,
     write_sessions_table,
 )
+from sound_categorisation.errors import one_line_errors
 from sound_categorisation.inference.amortised import AmortisedSBI
 from sound_categorisation.inference.cv_utils import save_cv_result
 from sound_categorisation.inference.fold_utils import SPLITS
@@ -111,10 +112,7 @@ def condition_cohort(records, rep, model, distribution, out_dir, fit_target,
     skipped (it has no split 2).
     """
     out_dir.mkdir(parents=True, exist_ok=True)
-    net_path = snpe_net_path(rep, model, distribution)
-    if not net_path.exists():
-        raise FileNotFoundError(
-            f'No trained net at {net_path}; run sc-sbi-train first.')
+    net_path = trained_net_path(rep, model, distribution)
     net = AmortisedSBI.load(net_path)
     if net.N == 1 and split != 'session':
         print(f'[sbi] {rep}/{model}/{distribution}: the single-session network splits each session in half, '
@@ -159,6 +157,7 @@ def condition_cohort(records, rep, model, distribution, out_dir, fit_target,
     print(f'[sbi] {rep}/{model}/{distribution}: wrote {written}/{len(records)} animals -> {out_dir}')
 
 
+@one_line_errors
 def main(argv=None):
     p = argparse.ArgumentParser(
         description='Condition SBI nets on a cohort -> held-out MSE results.')
@@ -228,11 +227,10 @@ def main(argv=None):
     print(f'[sbi] {len(records)} animals | cohort={cohort_label} phase={args.distribution} preset={preset} '
           f'| jobs={jobs} | n_repeats={n_repeats}')
 
+    for rep, model in jobs:                             # before a run is made
+        trained_net_path(rep, model, args.distribution)
     run = start_run('model_identification', cohort_label, args.run_id, fast=args.fast)
-    try:
-        record_split(run, args.split)
-    except ValueError as e:
-        p.error(str(e))
+    record_split(run, args.split)
     write_sessions_table(run, args.distribution, sessions_table)
     meta = build_metadata('sbi_condition', vars(args), run_id=run.name)
     t0 = time.time()

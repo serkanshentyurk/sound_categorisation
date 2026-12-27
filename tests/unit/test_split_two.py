@@ -42,7 +42,7 @@ class _Net:
 def _condition(tmp_path, monkeypatch, net, split):
     import sound_categorisation.cli.sbi_condition as R
     (tmp_path / 'net.pkl').write_text('')
-    monkeypatch.setattr(R, 'snpe_net_path', lambda *a: tmp_path / 'net.pkl')
+    monkeypatch.setattr(R, 'trained_net_path', lambda *a: tmp_path / 'net.pkl')
     monkeypatch.setattr(R, 'AmortisedSBI', types.SimpleNamespace(load=lambda path: net))
     out = tmp_path / split
     R.condition_cohort([_record()], 'pooled', 'be', 'uniform', out, 'update_matrix', n_repeats=2,

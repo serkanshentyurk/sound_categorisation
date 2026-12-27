@@ -3,6 +3,16 @@
 
 ## Unreleased
 
+- **Mistakes answered in one line, and `docs/runs.md` rewritten (27 December 2026).** No number changes. A mistyped cohort,
+  run id or statistic, a missing file or an unset data folder gave a Python traceback in at least 13 of the 27 commands;
+  now every command says in one line what is wrong and what to do (`errors.py`: `InputError`, `one_line_errors`), and any
+  other error keeps its traceback. The cohort, the networks and the runs to read are checked before a run is made and
+  before anything long starts, so a mistyped cohort leaves no empty run and `latest` stays. `sc-new-run` refuses a cohort that is
+  neither in `config.yaml` nor synthetic, so it takes a few seconds; `sc-grid-search --gather` and `--print-missing` and
+  `sc-disrnn-train --round score` refuse a run id that is not there, and so does `slurm/submit.sh`. `docs/runs.md` has one
+  table of all the commands and a short section for each, in place of table rows of up to 2,600 characters.
+  Notebooks 10, 11, 12, 20, 90, 91 and `dev/models_be_vs_sc` have an id on every cell, which a later Jupyter will ask for.
+  START_HERE and DAILY_TRACKER say that nobody has tried the daily tracker on a rig PC. New `tests/unit/test_errors.py`.
 - **Results out of the files, and a licence (26 December 2026).** No number changes. The repository is public and
   the results are not published yet, so everything found in the real mice is out of the documents, the
   notebooks' text, the figures' caption notes, the comments and this changelog, and `figures/talk/` is gone. It is in

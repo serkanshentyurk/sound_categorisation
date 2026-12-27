@@ -19,6 +19,7 @@ import subprocess
 import sys
 
 from sound_categorisation.data.paths import REPO_ROOT
+from sound_categorisation.errors import one_line_errors
 
 _DIST = 'sound-categorisation'
 _VERSIONS = ("import behav_utils, sound_categorisation; "
@@ -56,6 +57,7 @@ def commands(keep_behav_utils: bool = False) -> list[list[str]]:
                     [sys.executable, '-c', _VERSIONS]]
 
 
+@one_line_errors
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--keep-behav-utils', action='store_true',

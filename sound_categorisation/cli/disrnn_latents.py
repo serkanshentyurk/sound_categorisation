@@ -32,7 +32,10 @@ import json
 import os
 import time
 
+from sound_categorisation.errors import one_line_errors
 
+
+@one_line_errors
 def main(argv=None):
     from sound_categorisation.disrnn.data import SPLITS
     from sound_categorisation.disrnn.latents import BELOW
@@ -104,7 +107,7 @@ def run(a):
     run_path = resolve_run('disrnn', a.cohort, a.run_id)
     directory = sweep.split_dir(run_path, a.split)
     plan = sweep.read_plan(directory)
-    chosen = pd.read_csv(directory / 'chosen.csv')
+    chosen = sweep.read_chosen(directory)
     folds = load_folds(a.cohort, a.split, preset=a.preset)
     animal_ids = folds[0].train.animal_ids
     skip = set(choose.read_skipped(directory))

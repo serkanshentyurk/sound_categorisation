@@ -45,6 +45,8 @@ import pickle
 import time
 from pathlib import Path
 
+from sound_categorisation.errors import one_line_errors
+
 COHORT = 'smoke_uniform'
 DISTRIBUTION = 'uniform'
 
@@ -339,6 +341,7 @@ def run(directory, n_simulations: int = 500, n_per_model: int = 2, sbc_draws: in
     return run_dir
 
 
+@one_line_errors
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--dir', default=None, help='scratch folder (default <data root>/smoke/<time>)')

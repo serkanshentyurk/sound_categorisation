@@ -368,7 +368,7 @@ class TestTrainCommand:
         # a second run finds the same representation and may replace it; another one is refused
         sbi_train.main(['--fast', '--rep', 'single', '--model', 'SC'])
         monkeypatch.setitem(SBI_REPRESENTATIONS['single'], 'T', (100, 300))
-        with pytest.raises(FileExistsError, match='different representation'):
+        with pytest.raises(SystemExit, match='different representation'):
             sbi_train.main(['--fast', '--rep', 'single', '--model', 'SC'])
 
     def test_each_network_has_its_training_set_and_a_restart_reads_it_back(self, tmp_path, monkeypatch):
@@ -389,7 +389,7 @@ class TestTrainCommand:
         sbi_train.main(args)
         assert read_network_file(network)['training_metadata']['training_set_reused']
 
-        with pytest.raises(FileExistsError, match='seed'):  # another seed: refused before simulating
+        with pytest.raises(SystemExit, match='seed'):       # another seed: refused before simulating
             sbi_train.main([*args, '--seed', '7'])
         monkeypatch.setattr(AmortisedSBI, 'simulate_training_set', simulate)
         sbi_train.main([*args, '--seed', '7', '--overwrite'])

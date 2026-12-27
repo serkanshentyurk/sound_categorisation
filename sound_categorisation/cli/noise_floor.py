@@ -25,10 +25,12 @@ import json
 
 from sound_categorisation.data.cohort import select_animals
 from sound_categorisation.data.paths import build_metadata, start_run
+from sound_categorisation.errors import one_line_errors
 from sound_categorisation.inference.noise_floor import REPEATS, SPLITS, noise_floor_table
 from sound_categorisation.settings import DISTRIBUTIONS
 
 
+@one_line_errors
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--cohort', required=True, help='a cohort in config.yaml, or a synthetic cohort')

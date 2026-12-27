@@ -16,6 +16,8 @@ The one description of the package, module by module (the README and the package
 ```
 settings.py          constants: DISTRIBUTIONS, MODEL_TYPES, FIT_TARGETS, GS_*/SBI_*/SYNTH_*/SMOKE_* sizes,
                      expert-selection thresholds, BASE_SEED
+errors.py            InputError: what a user can get wrong (a mistyped name, a missing file), answered in one line by
+                     every command (one_line_errors); any other error is a fault in the code and keeps its traceback
 data/
   cohort.py          load_experiment_any (snapshot or CSV), gather_genotypes, ensure_presets,
                      collect_sessions_ppc / collect_sessions_alm (the per-animal session sets a design compares),
@@ -210,6 +212,8 @@ draws to its `data/` and drawing from them only.
 - Verbs: `load_`, `select_`, `filter_`, `compute_`, `plot_`; results are typed; plotters draw only.
 - CSV/JSON on disk for anything a human or notebook reads; the snapshot is a behav_utils store (Parquet);
   pickle only for networks and model-identification results.
+- A user's mistake raises `errors.InputError` with a message that says what to do, before a run is made; a new command's
+  `main` gets `@one_line_errors`.
 - British English; line length 110; `ruff` clean; CI runs `tests/unit`, `tests/e2e`, `tests/fit`, `tests/disrnn` and
   the notebooks on synthetic runs; the library's own CI runs in its repository.
 - Tests live in `tests/{unit,e2e,fit}` and write only to `tmp_path`; validation runs (synthetic cohorts,

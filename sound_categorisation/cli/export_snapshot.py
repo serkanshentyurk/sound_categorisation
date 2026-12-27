@@ -14,6 +14,8 @@ import argparse
 import sys
 from pathlib import Path
 
+from sound_categorisation.errors import one_line_errors
+
 
 def _resolve_config_path(explicit_path=None) -> Path:
     """config.yaml at the repo root unless --config names another file."""
@@ -23,6 +25,7 @@ def _resolve_config_path(explicit_path=None) -> Path:
     return DEFAULT_CONFIG
 
 
+@one_line_errors
 def main(argv=None):
     parser = argparse.ArgumentParser(description='Export experiment snapshot')
     parser.add_argument('--config', type=str, default=None,

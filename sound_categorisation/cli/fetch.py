@@ -25,6 +25,7 @@ from pathlib import Path
 
 from sound_categorisation.data.paths import SWC_GATEWAY, cluster_data_root, data_root, results_root, swc_node
 from sound_categorisation.data.snapshot import SNAPSHOT_NAME
+from sound_categorisation.errors import one_line_errors
 
 # What can be fetched: name -> (where it lives, sub-path, is it one file). Add a line to add a target.
 TARGETS = {
@@ -63,6 +64,7 @@ def command(target: str, sub: str = '', dry_run: bool = False) -> list[str]:
             + ['-e', f'ssh -J {user}@{SWC_GATEWAY}', f'{user}@{swc_node()}:{remote}', f'{local}/'])
 
 
+@one_line_errors
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('target', choices=sorted(TARGETS))

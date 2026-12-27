@@ -21,7 +21,7 @@
 #
 # C is a synthetic cohort or a cohort name from config.yaml (e.g. opto1-cohort). grid-search / sbi-condition:
 # without --run-id a new run is created under model_identification/<cohort> and its id is printed; pass that
-# id to the other stages and to --gather / sc-consensus so they share the run:
+# id to the other stages and to --gather / sc-consensus so they share the run (an id that is not there is refused):
 #
 #   RUN=$(sc-new-run --report model_identification --cohort opto1-cohort)
 #   bash slurm/submit.sh grid-search   --cohort opto1-cohort --distribution uniform --fit-target update_matrix --run-id $RUN
@@ -82,7 +82,12 @@ PY
     echo "new run: $report/$cohort/$run_id"
     extra=(--run-id "$run_id")
   fi
-  logdir="$(python -c "from sound_categorisation.data.paths import run_dir; print(run_dir('$report', '$cohort', '$run_id') / 'logs')")"
+  run_path="$(python -c "from sound_categorisation.data.paths import run_dir; print(run_dir('$report', '$cohort', '$run_id'))")"
+  if [ ! -d "$run_path" ]; then
+    echo "no run $run_path: check --cohort and --run-id (without --run-id a new run is made)" >&2
+    exit 1
+  fi
+  logdir="$run_path/logs"
   mkdir -p "$logdir"
 fi
 

@@ -6,7 +6,7 @@ reads from ceph; nothing there is changed.
 
 ## What you need
 
-- A Mac (Linux works the same way; for a Windows rig PC see the end).
+- A Mac (Linux works the same way). Nobody has tried it on a Windows rig PC yet: see the end.
 - [conda](https://github.com/conda-forge/miniforge) and git.
 - An SWC account that can log in to `ssh.swc.ucl.ac.uk` and read the experimenter's folder on ceph
   (`/ceph/akrami/<Name>/Head_Fixed_Behavior/Data`).
@@ -133,6 +133,9 @@ file). Their animals then appear at the top of the page whenever they have no se
 | the page looks out of date | the newest file's time is at the top of the page; anything after it was not pushed yet |
 
 ## On a rig PC instead (Windows, ceph mapped as a drive)
+
+**Nobody has tried this yet.** The rig PCs only have `behaviour_rig`. These are the steps that the code is written for, so
+expect to have to fix something.
 
 Install the same way, in its own conda environment (never in the rig's). Then point `BEHAV_DATA_DIR` at the
 experimenter's folder on the mapped drive (your drive letter may differ):

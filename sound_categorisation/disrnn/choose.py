@@ -37,6 +37,7 @@ import numpy as np
 import pandas as pd
 
 from sound_categorisation.disrnn.sweep import ALL, Plan, choose_grid, missing, task_path
+from sound_categorisation.errors import InputError
 
 RULES = ('own', 'common')
 CURVE_COLUMNS = ('fold', 'network', 'kind', 'value', 'copy', 'step', 'held_back', 'n_trials')
@@ -64,10 +65,10 @@ def _check_skip(directory: Path, grid, skip) -> set:
     skip = {int(t) for t in skip}
     outside = sorted(t for t in skip if not 0 <= t < grid.n)
     if outside:
-        raise ValueError(f'tasks {outside} are not round-1 tasks (0-{grid.n - 1})')
+        raise InputError(f'tasks {outside} are not round-1 tasks (0-{grid.n - 1})')
     done = sorted(t for t in skip if task_path(directory, 'choose', t).exists())
     if done:
-        raise ValueError(f'round-1 tasks {done} have their output, so they are not left out: choose again without them')
+        raise InputError(f'round-1 tasks {done} have their output, so they are not left out: choose again without them')
     return skip
 
 
@@ -77,17 +78,17 @@ def read_round(directory: Path, animal_ids, n_folds: int, plan: Plan, skip=()) -
     the end) are left out: their settings are averaged over the other copies.
 
     Raises:
-        FileNotFoundError: a task not in ``skip`` has no output; the message gives the ids to resubmit.
-        ValueError: a task in ``skip`` is not a round-1 task, or has its output; every copy of a setting is in
-            ``skip``; the copies of one setting were scored on different held-back trials.
+        InputError: a task not in ``skip`` has no output (the message gives the ids to resubmit); a task in
+            ``skip`` is not a round-1 task, or has its output; every copy of a setting is in ``skip``.
+        ValueError: the copies of one setting were scored on different held-back trials.
     """
     grid = choose_grid(animal_ids, n_folds, plan)
     skip = _check_skip(directory, grid, skip)
     absent = [i for i in missing(directory, 'choose', grid) if i not in skip]
     if absent:
-        raise FileNotFoundError(f'{len(absent)} of {grid.n} round-1 tasks have no output yet (first: {absent[:10]}); '
-                                f'resubmit them (slurm/submit.sh disrnn-train ... --missing) before choosing, or leave '
-                                f'out those that diverged in every attempt (sc-disrnn-choose --skip)')
+        raise InputError(f'{len(absent)} of {grid.n} round-1 tasks have no output yet (first: {absent[:10]}); '
+                         f'resubmit them (slurm/submit.sh disrnn-train ... --missing) before choosing, or leave '
+                         f'out those that diverged in every attempt (sc-disrnn-choose --skip)')
     copies = defaultdict(list)
     for i, task in grid.all():
         kind, value = task['setting']
@@ -101,7 +102,7 @@ def read_round(directory: Path, animal_ids, n_folds: int, plan: Plan, skip=()) -
     curves = {}
     for key, arrays in copies.items():
         if not arrays:
-            raise ValueError(f'{key}: every copy is left out')
+            raise InputError(f'{key}: every copy is left out')
         if len({a.shape for a in arrays}) != 1:
             raise ValueError(f'{key}: the copies were scored on different held-back trials')
         curves[key] = np.mean(arrays, axis=0)

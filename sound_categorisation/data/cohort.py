@@ -31,13 +31,14 @@ from behav_utils.data import (
 )
 
 from sound_categorisation.data.paths import REPO_ROOT, cohort_path
+from sound_categorisation.errors import InputError
 from sound_categorisation.settings import MODEL_ID_MIN_SESSIONS
 
-__all__ = ['load_experiment_any', 'cohort_experiment', 'excluded_animals', 'without_excluded', 'gather_genotypes',
-           'mouse_counts', 'collect_sessions_ppc',
-           'collect_sessions_alm', 'ensure_presets', 'SITE_TYPE', 'GENOTYPES', 'CONTROL_TYPES',
-           'AnimalRecord', 'load_animals', 'select_animals', 'model_id_sessions', 'is_synthetic_cohort',
-           'session_preset', 'preset_min_accuracy', 'LASER_TYPES']
+__all__ = ['load_experiment_any', 'check_cohort', 'cohort_experiment', 'excluded_animals', 'without_excluded',
+           'gather_genotypes', 'mouse_counts', 'collect_sessions_ppc', 'collect_sessions_alm',
+           'ensure_presets', 'SITE_TYPE', 'GENOTYPES', 'CONTROL_TYPES', 'AnimalRecord', 'load_animals',
+           'select_animals', 'model_id_sessions', 'is_synthetic_cohort', 'session_preset',
+           'preset_min_accuracy', 'LASER_TYPES']
 
 GENOTYPES = ('wt', 'het')
 SITE_TYPE = {'uni': 'alm_control_uni', 'bi': 'alm_control_bi'}
@@ -66,8 +67,8 @@ def load_experiment_any(config_path: Path | None = None, snapshot_path: Path | N
     ``snapshot_path`` defaults to the store ``<data root>/behaviour/snapshots/sound_cat_store``
     (``snapshot.default_output_path``; ``SC_DATA_ROOT`` overrides the data root), so a normal call
     needs no argument. Without a snapshot the CSVs are loaded and the trials whose sound was never
-    sent are removed, as loading the snapshot does, so both paths give the same trials. Raises a clear
-    error naming the snapshot path tried if neither source is available.
+    sent are removed, as loading the snapshot does, so both paths give the same trials. Raises InputError,
+    naming both places, if neither is on this machine.
     """
     config_path = Path(config_path) if config_path else REPO_ROOT / 'config.yaml'
     if snapshot_path is None:
@@ -83,18 +84,17 @@ def load_experiment_any(config_path: Path | None = None, snapshot_path: Path | N
             snapshot_path, config_path=config_path if config_path.exists() else None)
         print(f'loaded snapshot: {snapshot_path}')
         return experiment
+    if not config_path.exists():
+        raise InputError(f'no snapshot at {snapshot_path} and no config at {config_path}')
+    from behav_utils.config import load_config
+    config = load_config(str(config_path))
+    if not Path(config.reader.data_dir).is_dir():
+        raise InputError(f'no snapshot at {snapshot_path}, and no raw data at {config.reader.data_dir} either. Fetch the '
+                         'snapshot (sc-fetch snapshot), or say where it is (--snapshot, or snapshot_path=...)')
     if snapshot_path is not None:
-        warnings.warn(f'no snapshot at {snapshot_path}; loading the CSVs instead (needs the raw data mounted; '
-                      f'silent trials are removed as when loading the snapshot)', stacklevel=2)
-    if config_path.exists():
-        try:
-            return _load_csv_as_exported(config_path)
-        except FileNotFoundError as exc:
-            raise FileNotFoundError(
-                f'{exc}\n\nNo snapshot found either (looked for {snapshot_path}). '
-                f'Fetch it (sc-fetch snapshot), pass snapshot_path=/path/to/sound_cat_store, or mount '
-                f'the raw data dir the config points to.') from None
-    raise FileNotFoundError(f'no snapshot at {snapshot_path!r} and no config at {config_path}')
+        warnings.warn(f'no snapshot at {snapshot_path}; loading the CSVs instead (silent trials are removed as when '
+                      'loading the snapshot)', stacklevel=2)
+    return _load_csv_as_exported(config)
 
 
 def excluded_animals(config_path: Path | None = None) -> Dict[str, str]:
@@ -108,7 +108,7 @@ def excluded_animals(config_path: Path | None = None) -> Dict[str, str]:
     describe the cohort, not an analysis.
 
     Raises:
-        ValueError: the block is not a mapping of animal ids to reasons.
+        InputError: the block is not a mapping of animal ids to reasons.
     """
     import yaml
     path = Path(config_path) if config_path else REPO_ROOT / 'config.yaml'
@@ -116,7 +116,7 @@ def excluded_animals(config_path: Path | None = None) -> Dict[str, str]:
         return {}
     block = ((yaml.safe_load(path.read_text()) or {}).get('custom') or {}).get('excluded_animals') or {}
     if not isinstance(block, dict):
-        raise ValueError(f'custom.excluded_animals in {path} must map each animal id to its reason, '
+        raise InputError(f'custom.excluded_animals in {path} must map each animal id to its reason, '
                          f'e.g. {{SS12: no genotype recorded}}; got {type(block).__name__}')
     return {str(animal): str(reason) for animal, reason in block.items()}
 
@@ -140,26 +140,23 @@ def cohort_experiment(cohort: str, config_path: Path | None = None, experiment=N
     ``custom.excluded_animals`` leaves out are left out too (``without_excluded``), unless ``keep_excluded``: the lab
     CSV export describes the cohort, so it keeps them.
 
-    ``experiment`` defaults to ``load_experiment_any`` (the snapshot). Raises ValueError for a cohort the
+    ``experiment`` defaults to ``load_experiment_any`` (the snapshot). Raises InputError for a cohort the
     config does not name.
     """
     from behav_utils.data import ExperimentData
     cfg = Path(config_path) if config_path else REPO_ROOT / 'config.yaml'
     cohorts = load_cohorts(cfg)
     if cohort not in cohorts:
-        raise ValueError(f'unknown cohort {cohort!r}; cohorts in config.yaml: {sorted(cohorts)}')
+        raise InputError(f'unknown cohort {cohort!r}; cohorts in config.yaml: {sorted(cohorts)}')
     animals = cohorts[cohort] if keep_excluded else without_excluded(cohorts[cohort], cfg, cohort)
     full = experiment if experiment is not None else load_experiment_any(config_path=cfg)
     return ExperimentData(animals={a: full.animals[a] for a in animals if a in full.animals},
                           metadata=dict(full.metadata), config=full.config)
 
 
-def _load_csv_as_exported(config_path: Path):
+def _load_csv_as_exported(config):
     """The CSV loader plus the clean-up loading the snapshot applies (``remove_silent_trials``)."""
-    from behav_utils.config import load_config
-
     from sound_categorisation.data.snapshot import remove_silent_trials
-    config = load_config(str(config_path))
     experiment = load_experiment(config)
     remove_silent_trials(experiment, config)
     return experiment
@@ -291,16 +288,13 @@ def model_id_sessions(animal, preset: str = 'model_id_uniform', **overrides) -> 
 
 def _real_records(cohort, config_path=None, preset='model_id_uniform', experiment=None):
     cfg = Path(config_path) if config_path else REPO_ROOT / 'config.yaml'
+    check_cohort(cohort, cfg)
     cohorts = load_cohorts(cfg)
-    if cohort not in cohorts:
-        synthetic = sorted(p.stem for p in cohort_path(cohort).parent.glob('*.pkl')) if cohort_path(cohort).parent.exists() else []
-        raise ValueError(f'unknown cohort {cohort!r}; cohorts in config.yaml: {sorted(cohorts)}; '
-                         f'synthetic cohorts on disk: {synthetic}')
     if experiment is None:
         experiment = load_experiment_any(config_path=cfg)      # the snapshot (cleaned trials), else CSV
     ensure_presets(cfg)
     if preset not in list_presets():
-        raise ValueError(f'unknown preset {preset!r}; presets: {sorted(list_presets())}')
+        raise InputError(f'unknown preset {preset!r}; presets: {sorted(list_presets())}')
     records = []
     for aid in without_excluded(cohorts[cohort], cfg, cohort):
         if aid not in experiment.animals:
@@ -312,6 +306,18 @@ def _real_records(cohort, config_path=None, preset='model_id_uniform', experimen
 def is_synthetic_cohort(cohort: str) -> bool:
     """A cohort is synthetic when its pickle exists under <data root>/synthetic_cohorts/."""
     return cohort_path(cohort).exists()
+
+
+def check_cohort(cohort: str, config_path: Path | None = None) -> None:
+    """Raise InputError unless ``cohort`` exists: in config.yaml, or as a synthetic cohort on disk. For a command that
+    writes under a cohort's name without loading its animals (loading them checks the name)."""
+    if is_synthetic_cohort(cohort):
+        return
+    cohorts = load_cohorts(Path(config_path) if config_path else REPO_ROOT / 'config.yaml')
+    if cohort not in cohorts:
+        synthetic = sorted(p.stem for p in cohort_path(cohort).parent.glob('*.pkl'))
+        raise InputError(f'unknown cohort {cohort!r}; cohorts in config.yaml: {sorted(cohorts)}; '
+                         f'synthetic cohorts on disk: {synthetic}')
 
 
 def _session_rows(record, kept: bool, reason: str):
@@ -345,7 +351,7 @@ def select_animals(cohort, config_path=None, preset='model_id_uniform', experime
     if is_synthetic_cohort(cohort):
         cfg = Path(config_path) if config_path else REPO_ROOT / 'config.yaml'
         if cfg.exists() and cohort in load_cohorts(cfg):
-            raise ValueError(f'{cohort!r} is both a synthetic cohort ({cohort_path(cohort)}) and a cohort in {cfg}: '
+            raise InputError(f'{cohort!r} is both a synthetic cohort ({cohort_path(cohort)}) and a cohort in {cfg}: '
                              'rename the synthetic one, so that the real mice are not silently replaced')
         all_records = _synthetic_records(cohort)
     else:
@@ -380,7 +386,7 @@ def session_preset(name: str):
     from sound_categorisation.data.paths import DEFAULT_CONFIG
     spec = ((yaml.safe_load(DEFAULT_CONFIG.read_text()) or {}).get('session_presets') or {}).get(name)
     if not isinstance(spec, dict):
-        raise ValueError(f'config.yaml has no session preset {name}')
+        raise InputError(f'config.yaml has no session preset {name}')
     return preset_from_spec(name, spec)
 
 

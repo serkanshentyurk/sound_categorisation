@@ -71,6 +71,7 @@ import json
 import time
 
 from sound_categorisation.data.paths import build_metadata, model_id_dir, resolve_run, start_run
+from sound_categorisation.errors import one_line_errors
 from sound_categorisation.models.priors import PRIOR_VARIANTS, log_uniform_params, prior_bounds
 from sound_categorisation.settings import (
     DISTRIBUTIONS,
@@ -127,6 +128,7 @@ def print_summary(summary) -> None:
           'outside the simulated range or no simulation nearby (nearest_percentile > 99)')
 
 
+@one_line_errors
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--cohort', required=True,

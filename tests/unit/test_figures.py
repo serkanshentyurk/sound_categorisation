@@ -159,6 +159,16 @@ def test_no_notebook_in_git_has_outputs():
     assert not dirty, f'outputs in {dirty}: jupyter nbconvert --clear-output --inplace <notebook>, then git add it'
 
 
+def test_every_notebook_cell_has_an_id():
+    """From format 4.5 a cell without an id is only warned about today; a later nbformat will refuse the notebook."""
+    for path in sorted((FIGURES.parent / 'notebooks').rglob('*.ipynb')):
+        nb = json.loads(path.read_text(encoding='utf-8'))
+        if '.ipynb_checkpoints' in path.parts or (nb['nbformat'], nb['nbformat_minor']) < (4, 5):
+            continue
+        ids = [cell.get('id') for cell in nb['cells']]
+        assert all(ids) and len(set(ids)) == len(ids), f'{path.name}: every cell needs an id of its own'
+
+
 @pytest.mark.skipif(importlib.util.find_spec('jupytext') is None, reason='jupytext not installed')
 def test_every_pair_holds_the_same_cells():
     import jupytext

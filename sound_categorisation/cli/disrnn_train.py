@@ -45,10 +45,13 @@ import json
 import os
 import time
 
+from sound_categorisation.errors import one_line_errors
+
 THREADS = {'XLA_FLAGS': '--xla_cpu_multi_thread_eigen=false intra_op_parallelism_threads=1',
            'OMP_NUM_THREADS': '1', 'OPENBLAS_NUM_THREADS': '1', 'MKL_NUM_THREADS': '1'}
 
 
+@one_line_errors
 def main(argv=None):
     from sound_categorisation.disrnn.data import SPLITS
     from sound_categorisation.disrnn.sweep import ROUNDS
@@ -85,27 +88,29 @@ def main(argv=None):
         p.error('--gru-only trains no disRNN: give no --strengths')
     if a.disrnn_only and (a.gru_sizes or a.gru_only):
         p.error('--disrnn-only trains no GRU: give no --gru-sizes and no --gru-only')
+    if a.round_name == 'score' and not a.run_id:
+        p.error('--round score needs --run-id: the run that holds round 1')
     for name, value in THREADS.items():
         os.environ.setdefault(name, value)
     run(a)
 
 
 def run(a):
-    import pandas as pd
-
-    from sound_categorisation.data.paths import build_metadata, run_dir, start_run
+    from sound_categorisation.data.paths import build_metadata, resolve_run, run_dir, start_run
     from sound_categorisation.disrnn import sweep
     from sound_categorisation.disrnn.data import load_folds
     from sound_categorisation.inference.tasks import slurm_array
 
+    folds = load_folds(a.cohort, a.split, preset=a.preset)          # first: it checks the cohort, before a run is made
     if a.print_missing:                              # a check: it creates no run and leaves `latest` alone
         directory = sweep.split_dir(run_dir('disrnn', a.cohort, a.run_id), a.split)
         if not (directory / 'plan.json').exists():
             raise SystemExit(f'no plan in {directory}: no round 1 was submitted there (check --run-id and --split)')
+    elif a.round_name == 'score':                    # it reads round 1, so a mistyped id makes no run either
+        directory = sweep.split_dir(resolve_run('disrnn', a.cohort, a.run_id), a.split)
     else:
         directory = sweep.split_dir(start_run('disrnn', a.cohort, a.run_id, fast=a.fast), a.split)
     run_path = directory.parent
-    folds = load_folds(a.cohort, a.split, preset=a.preset)
     animal_ids = folds[0].train.animal_ids
     if a.round_name == 'choose':
         plan = sweep.fix_plan(directory, sweep.make_plan(a.fast, a.strengths, a.gru_sizes, a.copies, a.steps,
@@ -115,10 +120,7 @@ def run(a):
         rows = None
     else:
         plan = sweep.read_plan(directory)
-        chosen = directory / 'chosen.csv'
-        if not chosen.exists():
-            raise SystemExit(f'no {chosen}: run sc-disrnn-choose first')
-        rows = sweep.score_rows(pd.read_csv(chosen))
+        rows = sweep.score_rows(sweep.read_chosen(directory))
         grid = sweep.score_grid(rows, plan)
     if a.print_array:
         print(grid.slurm_range())

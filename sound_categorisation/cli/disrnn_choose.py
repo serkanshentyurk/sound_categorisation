@@ -18,11 +18,14 @@ from __future__ import annotations
 
 import argparse
 
+from sound_categorisation.errors import one_line_errors
+
 
 def _task_ids(text: str) -> tuple:
     return tuple(int(t) for t in text.split(',') if t.strip())
 
 
+@one_line_errors
 def main(argv=None):
     from sound_categorisation.disrnn.data import SPLITS
 

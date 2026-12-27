@@ -32,6 +32,7 @@ from pathlib import Path
 import pandas as pd
 
 from sound_categorisation.data.paths import build_metadata, start_run
+from sound_categorisation.errors import one_line_errors
 from sound_categorisation.inference.pretrained import (
     ALPHA,
     PRESET,
@@ -139,6 +140,7 @@ def make_folder(output: str | None, data: str) -> Path:
     return folder
 
 
+@one_line_errors
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('data', help="a CSV in the lab's format, or a behav_utils store (a folder)")

@@ -37,6 +37,7 @@ import pandas as pd
 
 from sound_categorisation.data.cohort import LASER_TYPES
 from sound_categorisation.data.paths import DEFAULT_CONFIG, REPO_ROOT
+from sound_categorisation.errors import InputError
 
 __all__ = ['LAB_COLUMNS', 'LAB_CONFIG', 'LIGHT_TYPES', 'KEPT_AS_READ', 'has_light', 'choose_sessions', 'lab_table',
            'export_lab_csv', 'load_lab_csv', 'FileCheck', 'compare_with_file', 'import_lab_csv']
@@ -163,7 +164,7 @@ def _session_rows(animal_id: str, session, cohort: str, side_of_b: Mapping[str, 
 
     contingency = _text(meta.get('sound_contingency'))
     if contingency not in side_of_b:
-        raise ValueError(f'{animal_id} {session.session_id}: sound contingency {contingency!r} is not in the '
+        raise InputError(f'{animal_id} {session.session_id}: sound contingency {contingency!r} is not in the '
                          f'contingency rules of config.yaml ({sorted(side_of_b)}); cannot write the lick side')
     side = category_choice if side_of_b[contingency] == 1 else 1 - category_choice
 
@@ -315,11 +316,13 @@ def load_lab_csv(path: Union[str, Path], config_path: Union[str, Path, None] = N
         except on the days config.yaml's ``session_types`` lists for this project's mice.
 
     Raises:
-        ValueError: a needed column is missing, or a date does not start with the year.
+        InputError: there is no such file, a needed column is missing, or a date does not start with the year.
     """
     from behav_utils.config import load_config
     from behav_utils.data import load_experiment, table_reader
 
+    if not Path(path).is_file():
+        raise InputError(f'no file {path}')
     config_path = Path(config_path) if config_path else LAB_CONFIG
     config = load_config(str(config_path))
     config.session_types = {**load_config(str(DEFAULT_CONFIG)).session_types, **config.session_types}
@@ -328,11 +331,11 @@ def load_lab_csv(path: Union[str, Path], config_path: Union[str, Path, None] = N
     required = [*keys, *(m.csv_name for m in config.columns.values() if not m.optional and m.csv_name != '_abort')]
     missing = [c for c in required if c not in table.columns]
     if missing:
-        raise ValueError(f'{path}: not in the lab format; missing column(s) {missing}')
+        raise InputError(f'{path}: not in the lab format; missing column(s) {missing}')
     dates = table[keys[2]].astype(str)
     odd = dates[~dates.str.match(r'\d{4}[/-]\d{1,2}[/-]\d{1,2}')]
     if len(odd):                    # 02/01/2025 would be read as 1 February, and the sessions' order would be wrong
-        raise ValueError(f'{path}: {keys[2]} holds {odd.iloc[0]!r}, not YYYY/MM/DD. Excel rewrites the dates when it '
+        raise InputError(f'{path}: {keys[2]} holds {odd.iloc[0]!r}, not YYYY/MM/DD. Excel rewrites the dates when it '
                          'saves a CSV: use the original file')
     table['_abort'] = table['Trial_Outcome'].isin(_lab_settings(config_path).get('abort_outcomes', []))
     experiment = load_experiment(config, reader=table_reader(table, animal=keys[0], session=keys[1], date=keys[2]),
@@ -447,7 +450,7 @@ def import_lab_csv(path: Union[str, Path], output: Union[str, Path], overwrite: 
 
     path, output = Path(path), Path(output)
     if output.exists() and not overwrite:
-        raise FileExistsError(f'{output} exists; pass overwrite=True (--overwrite) to replace it')
+        raise InputError(f'{output} exists; pass overwrite=True (--overwrite) to replace it')
     with warnings.catch_warnings():
         warnings.filterwarnings('ignore', message='.*no-response.*')
         experiment = load_lab_csv(path)

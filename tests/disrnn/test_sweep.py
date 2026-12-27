@@ -46,7 +46,7 @@ def test_all_mice_only(cohort, capsys):
     assert capsys.readouterr().out.strip().splitlines()[-1] == f'0-{n_tasks - 1}'
     disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--all-mice-only', '--jobs', '3'])
     assert sweep.read_plan(cohort) == plan
-    with pytest.raises(ValueError, match='another plan'):                # the one-mouse networks too: another plan
+    with pytest.raises(SystemExit, match='another plan'):                # the one-mouse networks too: another plan
         disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--print-array'])
     disrnn_choose.main(ARGS)
     chosen = pd.read_csv(cohort / 'chosen.csv')
@@ -69,9 +69,9 @@ def test_gru_only(cohort, capsys):
     assert capsys.readouterr().out.strip().splitlines()[-1] == f'0-{n_tasks - 1}'
     disrnn_train.main(args + ['--jobs', '2'])
     assert sweep.read_plan(cohort) == plan and plan.strengths == () and plan.gru_readout == 'network'
-    with pytest.raises(ValueError, match='another plan'):                # --gru-only belongs to the run
+    with pytest.raises(SystemExit, match='another plan'):                # --gru-only belongs to the run
         disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--all-mice-only', '--print-array'])
-    with pytest.raises(ValueError, match='another plan'):                # and so does the learning rate
+    with pytest.raises(SystemExit, match='another plan'):                # and so does the learning rate
         disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--gru-only', '--all-mice-only', '--print-array'])
     disrnn_choose.main(ARGS)
     assert set(pd.read_csv(cohort / 'chosen.csv')['kind']) == {'gru'}
@@ -117,15 +117,15 @@ def test_sweep_end_to_end(cohort, capsys):
         disrnn_train.main(['--cohort', COHORT, '--split', 'last', '--run-id', 'not-a-run', '--round', 'choose',
                            '--fast', '--print-missing'])
     assert not (runs / 'not-a-run').exists() and (runs / 'latest.txt').read_text().strip() == RUN
-    with pytest.raises(FileNotFoundError, match='1 of'):
+    with pytest.raises(SystemExit, match='1 of'):
         disrnn_choose.main(ARGS)
-    with pytest.raises(ValueError, match='every copy'):                    # the fast plan has one copy per setting
+    with pytest.raises(SystemExit, match='every copy'):                    # the fast plan has one copy per setting
         disrnn_choose.main(ARGS + ['--skip', '4'])
-    with pytest.raises(ValueError, match='have their output'):
+    with pytest.raises(SystemExit, match='have their output'):
         disrnn_choose.main(ARGS + ['--skip', '5'])
     assert not (cohort / choose.SKIPPED).exists()                         # saved only once round 1 reads
     disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--task-id', '4'])
-    with pytest.raises(ValueError, match='another plan'):
+    with pytest.raises(SystemExit, match='another plan'):
         disrnn_train.main(ARGS + ['--round', 'choose', '--fast', '--strengths', '0.5', '--print-array'])
 
     capsys.readouterr()
@@ -216,7 +216,7 @@ def test_sweep_end_to_end(cohort, capsys):
 
     sweep.task_path(cohort, 'choose', 4).rename(cohort / 'task4.npz')    # left out by sc-disrnn-choose --skip 4:
     choose.write_skipped(cohort, (4,))                                     # sc-disrnn-latents reads the same list
-    with pytest.raises(ValueError, match='every copy'):
+    with pytest.raises(SystemExit, match='every copy'):
         disrnn_latents.main(ARGS)
     (cohort / 'task4.npz').rename(sweep.task_path(cohort, 'choose', 4))
     choose.write_skipped(cohort, ())

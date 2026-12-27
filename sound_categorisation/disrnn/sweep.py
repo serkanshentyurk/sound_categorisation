@@ -33,6 +33,7 @@ import numpy as np
 import pandas as pd
 
 from sound_categorisation.disrnn.data import FEATURES, Sequences
+from sound_categorisation.errors import InputError
 from sound_categorisation.inference.tasks import TaskGrid
 from sound_categorisation.settings import (
     BASE_SEED,
@@ -140,7 +141,7 @@ def fix_plan(directory: Path, plan: Plan) -> Plan:
     if path.exists():
         saved = read_plan(directory)
         if saved != plan:
-            raise ValueError(f'{path} holds another plan ({saved}); give the same settings as the first call, or '
+            raise InputError(f'{path} holds another plan ({saved}); give the same settings as the first call, or '
                              f'use another run id')
         return saved
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -153,12 +154,20 @@ def fix_plan(directory: Path, plan: Plan) -> Plan:
 def read_plan(directory: Path) -> Plan:
     path = Path(directory) / 'plan.json'
     if not path.exists():
-        raise FileNotFoundError(f'no {path}: round 1 (sc-disrnn-train --round choose) fixes the plan')
+        raise InputError(f'no {path}: round 1 (sc-disrnn-train --round choose) fixes the plan')
     raw = json.loads(path.read_text())
     return Plan(strengths=tuple(raw['strengths']), gru_sizes=tuple(raw['gru_sizes']), copies=int(raw['copies']),
                 steps=tuple(raw['steps']), warmup=int(raw['warmup']), learning_rate=float(raw['learning_rate']),
                 all_mice_only=bool(raw.get('all_mice_only', False)),    # plans before 7 December 2026: every mouse
                 gru_readout=raw.get('gru_readout', 'linear'))           # before 15 December 2026: the linear one
+
+
+def read_chosen(directory: Path) -> pd.DataFrame:
+    """``chosen.csv``, the settings ``sc-disrnn-choose`` took from round 1. Raises InputError if there is none."""
+    path = Path(directory) / 'chosen.csv'
+    if not path.exists():
+        raise InputError(f'no {path}: run sc-disrnn-choose first')
+    return pd.read_csv(path)
 
 
 def choose_grid(animal_ids, n_folds: int, plan: Plan) -> TaskGrid:

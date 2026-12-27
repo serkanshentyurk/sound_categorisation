@@ -19,6 +19,7 @@ import matplotlib
 import numpy as np
 
 from sound_categorisation.data.synthetic import synthetic_experiment
+from sound_categorisation.errors import one_line_errors
 
 __all__ = ['write_synthetic_runs']
 
@@ -138,6 +139,7 @@ def write_synthetic_runs(results_root, data_root, *, with_model_id: bool = True)
     return out
 
 
+@one_line_errors
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--results', type=Path, required=True, help='results root to write into')

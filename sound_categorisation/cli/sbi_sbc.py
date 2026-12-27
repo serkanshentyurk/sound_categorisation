@@ -35,7 +35,9 @@ import json
 import pickle
 import time
 
-from sound_categorisation.data.paths import build_metadata, snpe_net_path, start_run
+from sound_categorisation.data.cohort import check_cohort
+from sound_categorisation.data.paths import build_metadata, start_run, trained_net_path
+from sound_categorisation.errors import one_line_errors
 from sound_categorisation.inference.tasks import SBC_GRID, sbc_case
 from sound_categorisation.settings import (
     DISTRIBUTIONS,
@@ -70,9 +72,7 @@ def sbc_one(rep, model, distribution, out_dir, n_draws, n_sessions, n_posterior_
     from sound_categorisation.inference.amortised import AmortisedSBI
     from sound_categorisation.inference.calibration import compute_sbc_ranks
 
-    net_path = snpe_net_path(rep, model, distribution)
-    if not net_path.exists():
-        raise FileNotFoundError(f'No trained net at {net_path}; run sc-sbi-train first.')
+    net_path = trained_net_path(rep, model, distribution)
     net = AmortisedSBI.load(net_path)
     out_dir.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
@@ -98,6 +98,7 @@ def sbc_one(rep, model, distribution, out_dir, n_draws, n_sessions, n_posterior_
     return out_dir
 
 
+@one_line_errors
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--cohort', default=None, help='the run\'s cohort (normally the synthetic one)')
@@ -139,6 +140,9 @@ def main(argv=None):
             p.error(f'no representation in {reps} is calibrated at {args.n_sessions} sessions '
                     f'(settings.SBC_DRAWS: {SBC_DRAWS})')
 
+    check_cohort(args.cohort)                           # these two before a run is made
+    for rep, model, _ in jobs:
+        trained_net_path(rep, model, args.distribution)
     run = start_run('model_identification', args.cohort, args.run_id, fast=args.fast)
     meta = build_metadata('sbi_sbc', vars(args), run_id=run.name)
     t0 = time.time()
