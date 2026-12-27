@@ -13,8 +13,9 @@ from __future__ import annotations
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from behav_utils.plotting import COLOURS
 from matplotlib.ticker import FuncFormatter
+
+from sound_categorisation.plotting._style import MODEL_COLOURS
 
 __all__ = ['plot_noise_floor']
 
@@ -28,11 +29,11 @@ def _tick(v, _):
 
 STYLE = {'no_history': dict(marker='x', color='0.45', ms=6, label='no history'),
          'true_model': dict(marker='+', color='k', ms=8, label='true model'),
-         'BE': dict(marker='o', color=COLOURS['BE'], ms=5, label='BE'),
-         'SC': dict(marker='s', color=COLOURS['SC'], ms=5, label='SC'),
+         'BE': dict(marker='o', color=MODEL_COLOURS['BE'], ms=5, label='BE'),
+         'SC': dict(marker='s', color=MODEL_COLOURS['SC'], ms=5, label='SC'),
          # disRNN and the GRU (analysis 5; disrnn.score.floor_view)
-         'BE (grid search)': dict(marker='o', color=COLOURS['BE'], mfc='none', ms=5, label='BE, grid search'),
-         'SC (grid search)': dict(marker='s', color=COLOURS['SC'], mfc='none', ms=5, label='SC, grid search'),
+         'BE (grid search)': dict(marker='o', color=MODEL_COLOURS['BE'], mfc='none', ms=5, label='BE, grid search'),
+         'SC (grid search)': dict(marker='s', color=MODEL_COLOURS['SC'], mfc='none', ms=5, label='SC, grid search'),
          'disrnn own': dict(marker='^', color='#2a9d8f', ms=5, label='disRNN, own'),
          'disrnn common': dict(marker='v', color='#2a9d8f', ms=5, label='disRNN, common'),
          'disrnn all': dict(marker='D', color='#2a9d8f', ms=4, label='disRNN, all mice'),

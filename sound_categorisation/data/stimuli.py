@@ -38,6 +38,16 @@ from scipy.stats import norm
 # The rig's Distribution_Exp_Rate (Sound_Cat_V2.bonsai); the same in every Hard session recorded.
 HARD_EXP_RATE = 2.15329
 
+_KEYS = ('uniform', 'hard_a', 'hard_b')
+
+
+def _key(distribution: str) -> str:
+    """'Hard-A', 'hard a' or 'hard_a' -> 'hard_a'. Raises ValueError for a name that is none of the three."""
+    key = distribution.lower().replace('-', '_').replace(' ', '_')
+    if key not in _KEYS:
+        raise ValueError(f'unknown distribution {distribution!r}; one of Uniform, Hard-A, Hard-B')
+    return key
+
 
 def hard_side_density(d, rate: float = HARD_EXP_RATE):
     """Density of the distance ``d`` from the boundary on the hard side (zero outside [0, 1])."""
@@ -107,17 +117,12 @@ def sample_distribution(
     Returns:
         (stimuli, categories)
     """
-    key = distribution.lower().replace('-', '_').replace(' ', '_')
+    key = _key(distribution)
     samplers = {
         'uniform': _sample_uniform,
         'hard_a': _sample_hard_a,
         'hard_b': _sample_hard_b,
     }
-    if key not in samplers:
-        raise ValueError(
-            f"Unknown distribution '{distribution}'. "
-            f"Available: {list(samplers.keys())}"
-        )
     return samplers[key](n_trials, rng=rng, boundary=boundary, rate=rate)
 
 
@@ -149,7 +154,7 @@ def compute_distribution_density(
             'density_b': p(s|c=B) at each s,
         }
     """
-    key = distribution.lower().replace('-', '_').replace(' ', '_')
+    key = _key(distribution)
     s_arr = np.asarray(s, dtype=float)
     s_shift = s_arr - boundary
 
@@ -165,19 +170,11 @@ def compute_distribution_density(
     elif key == 'hard_a':
         p_a[on_a] = hard_side_density(-s_shift[on_a], rate)
         p_b[on_b] = 1.0
-    elif key == 'hard_b':
+    else:
         p_a[on_a] = 1.0
         p_b[on_b] = hard_side_density(s_shift[on_b], rate)
-    else:
-        raise ValueError(
-            f"Unknown distribution '{distribution}'. "
-            f"Available: uniform, hard_a, hard_b"
-        )
 
     return {'s': s_arr, 'density_a': p_a, 'density_b': p_b}
-
-
-_NAMES = ('uniform', 'hard_a', 'hard_b')
 
 
 @dataclass(frozen=True)
@@ -192,9 +189,7 @@ class RigDistribution(StimulusDistribution):
     rate: float = HARD_EXP_RATE
 
     def __post_init__(self):
-        if self.name.lower().replace('-', '_').replace(' ', '_') not in _NAMES:
-            raise ValueError(f'RigDistribution: unknown distribution {self.name!r} '
-                             f'(Uniform, Hard-A or Hard-B)')
+        _key(self.name)
 
     @property
     def support(self) -> tuple:
@@ -243,19 +238,13 @@ def compute_normative_pse(
     Returns:
         Optimal PSE (mu) in stimulus units.
     """
-    key = distribution.lower().replace('-', '_').replace(' ', '_')
+    key = _key(distribution)
 
     if sigma_percep <= 0:
         raise ValueError(f"sigma_percep must be positive, got {sigma_percep}")
 
     if key == 'uniform':
         return float(boundary)
-
-    if key not in ('hard_a', 'hard_b'):
-        raise ValueError(
-            f"Unknown distribution '{distribution}'. "
-            f"Available: uniform, hard_a, hard_b"
-        )
 
     sigma = sigma_percep
 

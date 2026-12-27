@@ -3,6 +3,33 @@
 
 ## Unreleased
 
+- **An unknown run id is refused by every command (27 December 2026).** No number changes. `--run-id` with an id that is
+  not there made a new run under the mistyped name when a command was started without `slurm/submit.sh`. Now
+  `data.paths.start_run` stops and lists the runs that are there; only `sc-new-run` and a command without `--run-id` make
+  a run.
+- **SBI fits that repeat, and trials without an answer (27 December 2026).** No thesis number changes. `sc-sbi-condition`
+  and `sc-sbi-sbc` seed their draws from the networks (`inference.selection.seeded_draws`), with the seeds of
+  `sc-sbi-pretrained`: a fit run again gives the same numbers, and the two commands give the same ones on the same
+  sessions. The runs before, the thesis's included, drew without a seed, so the same fit made again differs slightly from
+  theirs. SBI's held-out simulations now skip the trials that the animal did not answer, as the grid search's do
+  (`simulate_choices(no_response=)`); the thesis's mice have none.
+- **Fig 3.5's drift interval is over the mice (27 December 2026).** The check it prints took its t interval over the
+  blocks, up to three of one mouse, as if they were independent. Now a mouse's mean over its blocks is one value. The
+  drawing is unchanged.
+- **The project's own colours, and behav_utils v1.3.0 (27 December 2026).** No number and no colour changes. BE, SC and the
+  two calls without a winner have their colours in `plotting/_style.py` (`MODEL_COLOURS`, `CALL_COLOURS`); behav_utils
+  v1.3.0 marks its project-specific names as leaving in 2.0. `pyproject.toml` and both lock files install v1.3.0.
+- **The disRNN lock file rebuilds (27 December 2026).** It named a package as conda does (`python-graphviz`) where pip
+  installs it (`graphviz`), so `conda env create` stopped there. Both lock files were built from nothing and tested.
+- **Code written twice, merged (27 December 2026).** No number changes: the choices, matrices and densities are the same to
+  the last bit on 80 parameter sets. The grid search simulates through `simulate_choices`, as everything else does;
+  `inference.types.as_model` replaces three copies; the consensus and the validation tables name the methods from one list
+  (`consensus.method_label`); `data/stimuli.py` reads a distribution's name in one place; every module takes the path of
+  `config.yaml` from `data.paths.DEFAULT_CONFIG`.
+- **The two notebooks in `notebooks/dev` run again (27 December 2026).** They called behav_utils functions that no longer
+  exist. Rewritten on today's, shorter, and with what they said about the models corrected: `gamma` is what SC keeps, so
+  a lower value learns faster; BE's update matrix has vertical bands, SC's a horizontal stripe. CI runs both;
+  `ipywidgets`, for the sliders, joins the `dev` extra.
 - **Mistakes answered in one line, and `docs/runs.md` rewritten (27 December 2026).** No number changes. A mistyped cohort,
   run id or statistic, a missing file or an unset data folder gave a Python traceback in at least 13 of the 27 commands;
   now every command says in one line what is wrong and what to do (`errors.py`: `InputError`, `one_line_errors`), and any

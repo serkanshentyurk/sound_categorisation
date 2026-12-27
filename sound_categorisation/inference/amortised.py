@@ -45,14 +45,8 @@ from sound_categorisation.errors import InputError
 from sound_categorisation.inference.representation import feature_names, to_stat_vector
 from sound_categorisation.inference.simulator import build_simulator
 from sound_categorisation.inference.training_sets import config_changes, read_training_set, save_training_set
-from sound_categorisation.inference.types import ModelType
+from sound_categorisation.inference.types import as_model
 from sound_categorisation.models import priors
-
-
-def _as_model(model) -> ModelType:
-    if isinstance(model, ModelType):
-        return model
-    return ModelType(str(getattr(model, 'value', model)).lower())
 
 
 class AmortisedSBI:
@@ -90,7 +84,7 @@ class AmortisedSBI:
         prior: str | None = None,
         min_accuracy: float | None = None,
     ):
-        self.model = _as_model(model)
+        self.model = as_model(model)
         self.prior_name = priors.resolve(prior)
         self.min_accuracy = None if min_accuracy is None else float(min_accuracy)
         self.dist_schedule = dist_schedule

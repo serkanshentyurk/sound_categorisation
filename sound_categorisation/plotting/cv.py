@@ -23,18 +23,12 @@ from typing import Tuple
 
 import matplotlib.pyplot as plt
 import numpy as np
-from behav_utils.plotting import COLOURS
 from matplotlib.cm import ScalarMappable
 from matplotlib.colors import LinearSegmentedColormap, Normalize
 
-# Convenience aliases
-BE_COLOUR = COLOURS['BE']
-SC_COLOUR = COLOURS['SC']
-MODEL_COLOURS = {
-    'BE': BE_COLOUR,
-    'SC': SC_COLOUR,
-    'Inconclusive': COLOURS.get('unknown', '#95A5A6'),
-}
+from sound_categorisation.plotting._style import CALL_COLOURS, MODEL_COLOURS, PARAM_LABELS
+
+BE_COLOUR, SC_COLOUR = MODEL_COLOURS['BE'], MODEL_COLOURS['SC']
 
 
 # =============================================================================
@@ -320,7 +314,6 @@ def plot_parameter(medians, param: str, groups=None, ax: plt.Axes | None = None)
     Raises:
         ValueError: the rows hold no ``param``, or more than one model.
     """
-    from sound_categorisation.plotting._style import CALL_COLOURS, PARAM_LABELS
     ax = ax if ax is not None else plt.gca()
     d = medians[medians['param'] == param]
     if d.empty:

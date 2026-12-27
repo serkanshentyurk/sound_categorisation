@@ -41,10 +41,9 @@ def perceive_stimulus(
         2. Apply repulsion from previous perceived stimulus:
            s_hat = s_tilde + A * (s_tilde - s_hat_prev) * exp(-|s_tilde - s_hat_prev|)
 
-    The repulsion function pushes the current percept away from the previous
-    one, with magnitude decaying exponentially with distance. This produces
-    an attractive–repulsive profile matching psychophysical serial dependence
-    data (Fischer & Whitney 2014).
+    The repulsion pushes the current percept away from the previous one: not at
+    all when the two are equal, the most when they are 1 apart, less beyond
+    (d * exp(-d) for a distance d).
 
     Args:
         s_t: True stimulus value

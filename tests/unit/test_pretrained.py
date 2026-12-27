@@ -48,7 +48,7 @@ class StandIn:
 
 @pytest.fixture
 def networks(monkeypatch):
-    monkeypatch.setattr(pretrained, '_seeded', lambda model: nullcontext())         # torch is not needed here
+    monkeypatch.setattr(pretrained, 'seeded_draws', lambda seed: nullcontext())     # torch is not needed here
     return {'BE': StandIn('BE', WRONG), 'SC': StandIn('SC', SC)}
 
 

@@ -133,24 +133,24 @@ def test_jobs_give_the_same_numbers():
     assert set(one['animal']) == {'T1', 'T2'}
 
 
-def test_the_command_writes_its_tables(tmp_path, monkeypatch, draws):
+def test_the_command_writes_its_tables(tmp_path, monkeypatch, draws, named_run):
     """sc-blocked-update on the synthetic experiment: fits from a model-identification run, observations from an
     opto run, an animal without fits left out; the summary draws (plotting.blocked_update)."""
     monkeypatch.setenv('SC_RESULTS_ROOT', str(tmp_path / 'results'))
     from sound_categorisation.cli import blocked_update as cli
-    from sound_categorisation.data.paths import latest_run, start_run
+    from sound_categorisation.data.paths import latest_run
 
     exp = synthetic_experiment(n_animals=3, n_trials=150)
     monkeypatch.setattr(cli, 'load_experiment_any', lambda config, snapshot: exp)
     monkeypatch.setattr(cli, 'load_cohorts', lambda path: {'synthetic': ['ST00', 'ST01', 'ST02']})
-    fits = start_run('model_identification', 'all-mice', 'fits')
+    fits = named_run('model_identification', 'all-mice', 'fits')
     rng = np.random.default_rng(0)
     for aid in ('ST00', 'ST01'):
         for model in ('BE', 'SC'):
             names, thetas = sample_prior(model, None, 3, rng)
             save_cv_result(posterior_path(fits, aid, model), aid, model, [], 'update_matrix',
                            posterior={'posterior_samples': thetas, 'param_names': names})
-    opto = start_run('opto_contrasts', 'synthetic', 'opto')
+    opto = named_run('opto_contrasts', 'synthetic', 'opto')
     _contrasts_csv(opto / 'Uniform' / 'ppc_post_opto' / 'ST00' / 'contrasts.csv',
                    [{'kind': 'dod', 'unit': 'trials', 'stat': st, 'diff': 0.0, 'ci_lo': -0.1, 'ci_hi': 0.1, 'n_a': 1}
                     for st in STATS])

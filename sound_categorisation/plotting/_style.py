@@ -1,6 +1,7 @@
 """Shared plotting style constants for the project plotting modules."""
 
-from behav_utils.plotting import COLOURS
+# The two models, in every figure.
+MODEL_COLOURS = {'BE': '#4682B4', 'SC': '#FF8C00'}      # steel blue, dark orange
 
 # Per-parameter colours, used across SBI posterior / diagnostic plots.
 PARAM_COLOURS = {
@@ -22,9 +23,8 @@ PARAM_LABELS = {
     'sigma_update': 'update width',
 }
 
-# Per-call colours for the model-identification figures: BE and SC as everywhere (behav_utils' COLOURS), the calls
-# without a winner grey.
-CALL_COLOURS = {'BE': COLOURS['BE'], 'SC': COLOURS['SC'], 'Unclear': '#bdbdbd', 'Split': '#6e6e6e'}
+# Per-call colours for the model-identification figures: BE and SC as everywhere, the calls without a winner grey.
+CALL_COLOURS = {**MODEL_COLOURS, 'Unclear': '#bdbdbd', 'Split': '#6e6e6e'}
 
 # How figures and tables name the calls: 'Split' (votes both ways) would read as split 1 or 2.
 CALL_NAMES = {'BE': 'BE', 'SC': 'SC', 'Unclear': 'Unclear', 'Split': 'Tied'}

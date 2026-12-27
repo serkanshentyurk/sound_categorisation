@@ -13,11 +13,12 @@ from __future__ import annotations
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from behav_utils.plotting import COLOURS
+
+from sound_categorisation.plotting._style import MODEL_COLOURS
 
 __all__ = ['plot_readout', 'plot_trajectory', 'READOUT_LABELS']
 
-STYLE = {'BE': dict(marker='o', color=COLOURS['BE'], ms=5), 'SC': dict(marker='s', color=COLOURS['SC'], ms=5)}
+STYLE = {'BE': dict(marker='o', color=MODEL_COLOURS['BE'], ms=5), 'SC': dict(marker='s', color=MODEL_COLOURS['SC'], ms=5)}
 OFFSET = {'BE': -0.22, 'SC': 0.22}
 READOUT_LABELS = {
     'pse_before': 'PSE before the switch',

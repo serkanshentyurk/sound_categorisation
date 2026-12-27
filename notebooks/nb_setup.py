@@ -28,8 +28,8 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from behav_utils.plotting import COLOURS, PALETTE, apply_style
-from sound_categorisation.data.paths import REPO_ROOT, data_root, resolve_run, results_root
+from behav_utils.plotting import PALETTE, apply_style
+from sound_categorisation.data.paths import DEFAULT_CONFIG, REPO_ROOT, data_root, resolve_run, results_root
 from sound_categorisation.reports.tables import normalise_site
 
 SYNTHETIC = os.environ.get('SC_NB_SYNTHETIC', '') not in ('', '0')
@@ -216,7 +216,7 @@ def cohorts_by_animal(animals) -> dict:
     if SYNTHETIC:
         return {aid: 'synthetic' for aid in animals}
     from behav_utils.config import load_cohorts
-    cohorts = load_cohorts(REPO_ROOT / 'config.yaml')
+    cohorts = load_cohorts(DEFAULT_CONFIG)
     out = {}
     for aid in animals:
         named = [(len(ids), name) for name, ids in cohorts.items() if aid in ids]
@@ -253,7 +253,7 @@ def first_animal(df: pd.DataFrame, genotype: str | None = None) -> str:
 
 
 __all__ = ['SYNTHETIC', 'RUN', 'GRU_RUN', 'gru_tables', 'OPTO_COHORT', 'SWITCH_COHORT', 'MODEL_COHORT', 'VALIDATION_COHORT', 'REPO_ROOT',
-           'GENOTYPE_COLOUR', 'COLOURS', 'PALETTE', 'np', 'pd', 'plt', 'Path',
+           'GENOTYPE_COLOUR', 'PALETTE', 'np', 'pd', 'plt', 'Path',
            'banner', 'open_run', 'load_contrasts', 'load_levels', 'load_equivalence', 'load_group', 'load_trajectory', 'condition_dir',
            'load_readouts', 'load_switches', 'load_light_artefact', 'load_consensus', 'load_validation_tables',
            'load_experiment', 'first_animal', 'save_figure',

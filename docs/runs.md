@@ -64,7 +64,8 @@ All results go under one root (`paths.results_root()`): `<repo>/results` on a la
 
 - **`latest`** moves when a run is created (`sc-new-run`, or a command started without `--run-id`), never when one is
   reopened (`--run-id`: a Slurm array task, `--gather`, a later step of the same run).
-- **`run_id`** is `YYYY-MM-DD_HHMM_<git sha7>`, plus `_fast` for reduced runs and an optional label.
+- **`run_id`** is `YYYY-MM-DD_HHMM_<git sha7>`, plus `_fast` for reduced runs and an optional label. A `--run-id` that
+  is not there is refused, and the answer lists the ones that are.
 - **`meta.json`** is in every folder a command writes: run id, argv, snapshot, config, settings, package versions, git
   sha and dirty flag.
 - **`environment.txt`** is in every run folder: each installed package with its version, written when the run is
@@ -418,10 +419,9 @@ On the cluster: one phase (`--distribution`) per launch, one run id per chain. T
 - **`C`** is a synthetic cohort (`sc-make-synthetic-cohort`) or a cohort name from `config.yaml`; the kind is detected
   from the name.
 - **`bash slurm/submit.sh <stage> …`** submits a stage to Slurm with the options of its command. It makes a run when no
-  `--run-id` is given and prints its id; it refuses an id that is not there. Slurm logs go to `<run>/logs/`.
+  `--run-id` is given and prints its id. Slurm logs go to `<run>/logs/`.
 - **Without Slurm**, `sc-grid-search`, `sc-sbi-condition`, `sc-sbi-train` and `sc-sbi-sbc` take the same options. They run
-  every task, or only task `i` with `--task-id i` (which needs `--run-id`, except for `sc-sbi-train`). Check the
-  `--run-id` here: a fit started this way does not refuse one that is not there, it makes a run of that name.
+  every task, or only task `i` with `--task-id i` (which needs `--run-id`, except for `sc-sbi-train`).
 - **`--fast`** on `sc-grid-search`, `sc-sbi-condition`, `sc-sbi-train` and `sc-sbi-sbc` uses the tiny grid, few repeats,
   few simulations or few draws, and suffixes the run id with `_fast`.
 - **The sessions** of a real cohort come from the `model_id_<D>` preset (`config.yaml`: regular sessions only, the last 5
@@ -517,6 +517,11 @@ Conditions the phase-matched networks on every animal: `CONDITION_GRID`, 4 tasks
 - **`--split last`**: the pooled network is conditioned on the sessions before the last and scored on the last. The saved
   posterior is conditioned on those sessions too, so BE's and SC's matrices on the last session are held out. The
   single-session network's tasks do nothing, because it splits each session in half.
+- **Run again, it gives the same numbers**: the draws from the networks are seeded (from 27 December 2026), as in
+  [`sc-sbi-pretrained`](#sc-sbi-pretrained), so on the same sessions the two give the same ones. The runs before drew
+  without a seed, the thesis's included: the same fit made again differs slightly from theirs.
+- **Trials without an answer** are skipped in the held-out simulation, as in the grid search (from 27 December 2026; the
+  mice of the thesis have none).
 - **Reads** the networks, and the snapshot or the synthetic cohort.
 - **Writes** `model_identification/<cohort>/<ID>/sbi/<T>/<D>/<rep>/<animal>_<model>.pkl`.
 - **Time**: minutes per task.
@@ -617,7 +622,8 @@ Calibration of each network (`SBC_GRID`, 8 tasks): pooled at 5 sessions (an anim
 single at 1 session.
 
 - **The draws**: `SBC_DRAWS` fresh ones from the network's own prior, repeated until they pass its accuracy rule, and
-  conditioned like animals. The seeds come from `VALIDATION_SEED`.
+  conditioned like animals. The seeds come from `VALIDATION_SEED`; the posterior samples are seeded too, from 27 December
+  2026.
 - **What it gives**: SBC ranks, KS p-values, coverage at 50/80/90/95 %; per draw the posterior mean, SD, quantiles and
   acceptance, stored where the prior is flat (the logarithm for a log-uniform parameter).
 - **Reads** the networks.

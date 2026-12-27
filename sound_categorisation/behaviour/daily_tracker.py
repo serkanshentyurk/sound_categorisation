@@ -44,7 +44,7 @@ from behav_utils.readouts import compute_psychometric_curve
 from behav_utils.stats import PSYCHOMETRIC
 
 from sound_categorisation.behaviour.adaptation import BiasRule, session_bias_checks
-from sound_categorisation.data.paths import REPO_ROOT, raw_mirror_dir
+from sound_categorisation.data.paths import DEFAULT_CONFIG, raw_mirror_dir
 from sound_categorisation.data.raw_mirror import session_parameters
 
 EARLY_STAGES = ('Habituation', 'Lick_To_Release', 'Three_And_Three')
@@ -142,7 +142,7 @@ class TrackerSettings:
 def load_tracker_settings(config_path: Path | None = None) -> TrackerSettings:
     """The custom.daily_tracker block of config.yaml (project settings live under ``custom:``, which
     behav_utils ignores). Stops with the missing keys rather than guessing them."""
-    path = Path(config_path) if config_path else REPO_ROOT / 'config.yaml'
+    path = Path(config_path) if config_path else DEFAULT_CONFIG
     block = ((yaml.safe_load(path.read_text()) or {}).get('custom') or {}).get('daily_tracker')
     if not isinstance(block, dict):
         raise ValueError(f'{path} has no custom.daily_tracker block; see START_HERE.md, '
@@ -169,7 +169,7 @@ def load_mirror(config_path: Path | None = None, data_dir: Path | None = None) -
     A session that fails to load is skipped and named in ``notes``, with the loader's other warnings. Its
     warning that every trial is a no-response is dropped: in the early steps no response is asked for.
     """
-    cfg = load_config(Path(config_path) if config_path else REPO_ROOT / 'config.yaml')
+    cfg = load_config(Path(config_path) if config_path else DEFAULT_CONFIG)
     cfg.reader.data_dir = str(data_dir or raw_mirror_dir())
     notes: list = []
     handler = _Collect(notes)

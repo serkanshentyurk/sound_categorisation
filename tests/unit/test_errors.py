@@ -92,8 +92,10 @@ def test_new_run_takes_a_known_cohort_and_reports_without_one(folders, capsys):
 
 @pytest.mark.parametrize('command, args', [
     ('sc-consensus', ['--distribution', 'uniform']),
+    ('sc-grid-search', GRID),
     ('sc-grid-search', [*GRID, '--gather']),
     ('sc-grid-search', [*GRID, '--print-missing']),
+    ('sc-noise-floor', []),
     ('sc-sbi-range', ['--distribution', 'uniform']),
     ('sc-validation-tables', []),
     ('sc-disrnn-choose', ['--split', 'session']),
@@ -101,10 +103,11 @@ def test_new_run_takes_a_known_cohort_and_reports_without_one(folders, capsys):
 ])
 def test_an_unknown_run_is_named_and_latest_stays(folders, command, args, monkeypatch):
     from sound_categorisation.data.paths import start_run
-    report = 'disrnn' if 'disrnn' in command else 'model_identification'
+    report = {'sc-disrnn-choose': 'disrnn', 'sc-disrnn-score': 'disrnn',
+              'sc-noise-floor': 'noise_floor'}.get(command, 'model_identification')
     run = start_run(report, SYNTHETIC)
-    if command == 'sc-sbi-range':                     # its cohort must have animals before it looks for the run
-        monkeypatch.setattr('sound_categorisation.data.cohort.select_animals', lambda *a, **k: ([object()], None))
+    for module in ('data.cohort', 'cli.grid_search', 'cli.noise_floor'):     # the cohort needs animals to get this far
+        monkeypatch.setattr(f'sound_categorisation.{module}.select_animals', lambda *a, **k: ([object()], None))
     answer = _answer(command, ['--cohort', SYNTHETIC, '--run-id', 'nope', *args])
     assert "no run 'nope'" in answer and run.name in answer                 # and which runs there are
     parent = folders / report / SYNTHETIC

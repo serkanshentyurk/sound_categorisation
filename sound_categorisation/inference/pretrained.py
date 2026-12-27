@@ -32,7 +32,6 @@ from __future__ import annotations
 
 import pickle
 from collections import namedtuple
-from contextlib import contextmanager
 from importlib.util import find_spec
 from pathlib import Path
 from typing import Callable, Dict, List, Sequence
@@ -52,7 +51,7 @@ from sound_categorisation.inference.cv_utils import compare_models
 from sound_categorisation.inference.noise_floor import animal_noise_floor
 from sound_categorisation.inference.prior_range import is_outside, percentile_of
 from sound_categorisation.inference.representation import to_stat_vector
-from sound_categorisation.inference.selection import condition_posterior, condition_sbi
+from sound_categorisation.inference.selection import condition_posterior, condition_sbi, seeded_draws
 from sound_categorisation.inference.training_sets import read_training_set
 from sound_categorisation.settings import (
     BASE_SEED,
@@ -165,15 +164,6 @@ def load_data(path):
 
 # ── one animal ───────────────────────────────────────────────────────────────
 
-@contextmanager
-def _seeded(model: str):
-    """torch's random numbers start at ``SEEDS[model]`` inside, and are left as they were after."""
-    import torch
-    with torch.random.fork_rng(devices=[]):
-        torch.manual_seed(SEEDS[model])
-        yield
-
-
 def _why_not(session, rule) -> str:
     """Why ``rule`` (a behav_utils SessionFilter) leaves a session out, for one it leaves out."""
     s = session.summary()
@@ -245,14 +235,14 @@ def _fit_animal(animal_id: str, sessions, networks, training_sets, n_repeats: in
     row = {'um_error_floor': floor['floor'], 'um_error_no_history': floor['no_history']}
     parameters, errors, notes = [], {}, []
     for model, net in networks.items():
-        with _seeded(model):
+        with seeded_draws(SEEDS[model]):
             posterior = condition_posterior(sessions, net, SBI_N_POSTERIOR_SAMPLES_SAVED)
         if posterior is None:
             notes.append(f'{model}: the network gave no parameters for these sessions')
             errors[model] = {}
             continue
         best = posterior['point_estimate']
-        with _seeded(model):
+        with seeded_draws(SEEDS[model]):
             repeats = condition_sbi(sessions, net, model, n_folds=GS_N_FOLDS, n_repeats=n_repeats,
                                     n_posterior_samples=SBI_N_POSTERIOR_SAMPLES, n_bins=GS_N_BINS, seed=BASE_SEED,
                                     best_params=best)

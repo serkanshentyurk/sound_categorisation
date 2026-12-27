@@ -9,7 +9,7 @@ cv_utils.compare_models and is tested there, not here.
 
 import numpy as np
 import pytest
-from behav_utils.data import session_from_arrays
+from behav_utils.data import pool_arrays, session_from_arrays
 from sound_categorisation.data.stimuli import sample_distribution
 from sound_categorisation.inference.selection import condition_sbi, fold_sessions
 from sound_categorisation.inference.types import ModelType
@@ -173,6 +173,29 @@ class TestConditionGuards:
         sessions, be = _be_sessions()
         with pytest.raises(ValueError, match='no split'):
             condition_sbi(sessions, _StubNet(be, N=1), ModelType.BE, split='last')
+
+
+# ── trials without an answer ─────────────────────────────────────────────────
+
+def test_unanswered_trials_are_skipped_as_in_the_grid_search():
+    """A fit's held-out simulation makes no choice and learns nothing on the trials the animal did not answer, so SBI
+    and the grid search score the same parameters alike."""
+    from sound_categorisation.inference.grid_search import simulate_model_matrices
+    from sound_categorisation.inference.selection import simulated_choices, simulated_target
+    rng = np.random.default_rng(3)
+    s, c = sample_distribution(400, 'uniform', rng=rng)
+    choices = c.astype(float)
+    choices[rng.random(400) < 0.15] = np.nan
+    pooled = pool_arrays([session_from_arrays(s, choices, c, session_idx=0, distribution='uniform')])
+    skipped = pooled['no_response']
+    for model in ('be', 'sc'):
+        params = _mid(ModelType(model))
+        got = simulated_choices(model, params, pooled, 200, 5)
+        np.testing.assert_array_equal(np.isnan(got), skipped)
+        assert not np.array_equal(got[~skipped], simulate_choices(model, params, s, c, burn_in=200, seed=5)[~skipped])
+        um, _ = simulate_model_matrices(model, pooled['stimuli'], pooled['categories'], skipped,
+                                        pooled['prev_has_prev'], params, seed=5, burn_in=200, n_bins=6)
+        np.testing.assert_array_equal(simulated_target(model, params, pooled, 'update_matrix', 6, 200, 5), um)
 
 
 # ── update_matrices (the figures' matrices with their conditional curves) ────

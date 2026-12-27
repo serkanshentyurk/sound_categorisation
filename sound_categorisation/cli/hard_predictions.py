@@ -42,7 +42,7 @@ from behav_utils.config import load_cohorts
 
 from sound_categorisation.behaviour.adaptation import bias_sessions
 from sound_categorisation.data.cohort import gather_genotypes, load_experiment_any, without_excluded
-from sound_categorisation.data.paths import REPO_ROOT, build_metadata, resolve_run, start_run
+from sound_categorisation.data.paths import DEFAULT_CONFIG, build_metadata, resolve_run, start_run
 from sound_categorisation.errors import one_line_errors
 from sound_categorisation.inference.blocked_update import posterior_draws
 from sound_categorisation.inference.hard_predictions import (
@@ -141,12 +141,12 @@ def main(argv=None):
     p.add_argument('--laser-learning', default='both', choices=sorted(LASER_CHOICES),
                    help='on laser trials the model learns (on), does not (off), or both are run (default)')
     p.add_argument('--jobs', type=int, default=1, help='jobs of animal, model and laser variant run at once')
-    p.add_argument('--run-id', default=None, help='write into this run id (default: a new one)')
+    p.add_argument('--run-id', default=None, help='write into this existing run id instead of a new one')
     p.add_argument('--snapshot', type=Path, default=None)
     p.add_argument('--config', type=Path, default=None)
     a = p.parse_args(argv)
 
-    cohorts = load_cohorts(a.config or REPO_ROOT / 'config.yaml')
+    cohorts = load_cohorts(a.config or DEFAULT_CONFIG)
     if a.cohort not in cohorts:
         sys.exit(f'unknown cohort {a.cohort!r}; cohorts in config.yaml: {sorted(cohorts)}')
     fit_run = _fit_run(a.fits)

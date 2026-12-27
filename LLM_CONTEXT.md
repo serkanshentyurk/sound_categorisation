@@ -49,7 +49,7 @@ from 0.05, where both started at 0.1. It is descriptive: too few mice to test BE
   mice (`animal_noise_floor` with `truth`).
 
 ## Repository shape
-Two packages, imports one way: `sound_categorisation` (project) → `behav_utils` (library, v1.2.1). Both are
+Two packages, imports one way: `sound_categorisation` (project) → `behav_utils` (library, v1.3.0). Both are
 pip installed (`pip install -e .`, which pulls `behav_utils[store]` from its tagged release and installs the
 `sc-*` commands); nothing in the packages manipulates `sys.path`. Import library names from their public
 homes (`behav_utils.data`, `.stats`, `.readouts`, `.models`, …), never from module paths below them. Layout
@@ -145,7 +145,7 @@ cluster folders to the same place on a laptop.
   `behav_utils` refuses to permute phases that share trials.
 - The model-ID p-values come from seeds that vary simulation noise on a fixed data split (the manuscript's
   recipe). They cover that noise alone, not the choice of sessions, and a call with p above 0.001 can change in a second
-  run: the thesis's SBI fits draw from the networks without a seed (`sc-sbi-pretrained` sets one).
+  run: the thesis's SBI fits drew from the networks without a seed (every fit from 27 December 2026 sets one).
 - Data before 5 October 2026 carry rig faults (START_HERE.md, caveats); they are kept and stated. About 1 %
   of Hard trials may still be silent (the unchecked end of each run, and 13 Hard sessions with no check).
 - The lab's flat trial CSV (`sc-lab-csv`, `docs/lab_csv.md`) has exactly the 25 columns of the mouse file the lab

@@ -40,7 +40,7 @@ def main(argv=None):
     p.add_argument('--repeats', type=int, default=REPEATS, help='simulations averaged per held-out half')
     p.add_argument('--fit-target', default='update_matrix', choices=['update_matrix', 'conditional_psych'])
     p.add_argument('--jobs', type=int, default=1, help='animals at once')
-    p.add_argument('--run-id', default=None, help='write into this run id (default: a new one)')
+    p.add_argument('--run-id', default=None, help='write into this existing run id instead of a new one')
     p.add_argument('--config', default=None)
     a = p.parse_args(argv)
 

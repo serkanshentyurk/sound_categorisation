@@ -227,17 +227,17 @@ def test_jobs_give_the_same_numbers(exp):
     assert set(one[0]['model']) == {'BE', 'SC'}
 
 
-def test_the_command_writes_its_tables(tmp_path, monkeypatch, exp, draws):
+def test_the_command_writes_its_tables(tmp_path, monkeypatch, exp, draws, named_run):
     """sc-hard-predictions on the synthetic experiment: posteriors and the fitted-session table from a
     model-identification run, an animal without fits left out, a wrong cohort refused with the valid ones; the
     tables it writes draw (plotting.hard_predictions)."""
     monkeypatch.setenv('SC_RESULTS_ROOT', str(tmp_path / 'results'))
     from sound_categorisation.cli import hard_predictions as cli
-    from sound_categorisation.data.paths import latest_run, start_run
+    from sound_categorisation.data.paths import latest_run
 
     monkeypatch.setattr(cli, 'load_experiment_any', lambda config, snapshot: exp)
     monkeypatch.setattr(cli, 'load_cohorts', lambda path: {'synthetic': ['ST00', 'ST01']})
-    fits = start_run('model_identification', 'all-mice', 'fits')
+    fits = named_run('model_identification', 'all-mice', 'fits')
     rng = np.random.default_rng(0)
     for model in ('BE', 'SC'):
         names, thetas = sample_prior(model, None, 2, rng)

@@ -79,7 +79,8 @@ REPORTED_METHODS: List[Method] = [
 
 # ── method -> label / directory ──────────────────────────────────────────────
 
-def _method_label(source: str, rep: str | None, fit_target: str) -> str:
+def method_label(source: str, rep: str | None, fit_target: str) -> str:
+    """A method's name in the tables, e.g. 'GS-UM', 'SBI-pooled-UM'."""
     ft = FT_LABEL[fit_target]
     if source == 'grid_search':
         return f'GS-{ft}'
@@ -164,7 +165,7 @@ def load_all_assignments(
     true_model_by_animal = {}
     not_voting = set()
     for source, rep, ft in [*methods, *reported]:
-        label = _method_label(source, rep, ft)
+        label = method_label(source, rep, ft)
         cv = load_cv_results(_method_dir(source, rep, ft, run, distribution))
         comp = cv.comparison
         rows = {}

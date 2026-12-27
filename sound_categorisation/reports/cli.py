@@ -49,7 +49,7 @@ from sound_categorisation.data.cohort import (
     split_site,
     without_excluded,
 )
-from sound_categorisation.data.paths import REPO_ROOT, provenance, resolve_run, start_run
+from sound_categorisation.data.paths import DEFAULT_CONFIG, provenance, resolve_run, start_run
 from sound_categorisation.errors import one_line_errors
 from sound_categorisation.reports.compute import Settings, compute_animal, compute_group
 from sound_categorisation.reports.pdf import animal_pdf, group_pdf
@@ -102,7 +102,7 @@ def _animals(experiment, cohorts: Dict[str, List[str]], a) -> List[str]:
 
 
 def _load(a):
-    cohorts = load_cohorts(a.config or REPO_ROOT / 'config.yaml')
+    cohorts = load_cohorts(a.config or DEFAULT_CONFIG)
     if a.cohort not in cohorts:                       # before the (slow) snapshot load
         sys.exit(f'unknown cohort {a.cohort!r}; cohorts in config.yaml: {sorted(cohorts)}')
     experiment = load_experiment_any(a.config, a.snapshot)

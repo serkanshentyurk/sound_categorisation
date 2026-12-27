@@ -40,6 +40,7 @@ Reuses (no metric reimplemented):
     models.simulate.simulate_choices                 params -> choices
 """
 
+from contextlib import contextmanager
 from typing import Any, Dict, List, Tuple
 
 import numpy as np
@@ -48,16 +49,10 @@ from behav_utils.readouts import fit_update_matrix, matrix_error
 
 from sound_categorisation.inference.fold_utils import split_masks
 from sound_categorisation.inference.grid_search import score_choices
-from sound_categorisation.inference.types import ModelType
+from sound_categorisation.inference.types import as_model
 from sound_categorisation.models.simulate import simulate_choices
 
 # ── shared helpers ───────────────────────────────────────────────────────────
-
-def _as_model(model) -> ModelType:
-    if isinstance(model, ModelType):
-        return model
-    return ModelType(str(getattr(model, 'value', model)).lower())
-
 
 def _block_ids(sessions: List) -> np.ndarray:
     """Per-trial session(block) index, in session order."""
@@ -121,8 +116,10 @@ def target_from_choices(choices: np.ndarray, pooled: Dict[str, np.ndarray], fit_
 
 def simulated_choices(model, params: Dict[str, float], pooled: Dict[str, np.ndarray], burn_in: int,
                       seed: int) -> np.ndarray:
-    """``model`` with ``params`` simulated once on ``pooled``'s stimuli: its choices."""
-    return simulate_choices(model, params, pooled['stimuli'], pooled['categories'], burn_in=burn_in, seed=seed)
+    """``model`` with ``params`` simulated once on ``pooled``'s stimuli: its choices, NaN on the trials the animal did
+    not answer, which the model skips as in the grid search."""
+    return simulate_choices(model, params, pooled['stimuli'], pooled['categories'], burn_in=burn_in, seed=seed,
+                            no_response=pooled['no_response'])
 
 
 def simulated_target(model, params: Dict[str, float],
@@ -240,6 +237,17 @@ def condition_posterior(sessions: List, net, n_samples: int = 1000) -> Dict[str,
         'log_uniform': list(priors.log_uniform_params(key, prior_name)),
         'acceptance_rate': cond.get('acceptance_rate'),
     }
+
+
+@contextmanager
+def seeded_draws(seed: int):
+    """Inside, a network's posterior draws start from ``seed``, so a second run gives the same ones (they come from
+    torch's random numbers, which are left as they were after). One block per animal and step: its numbers then do not
+    depend on which other animals are fitted."""
+    import torch
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(seed)
+        yield
 
 
 # ── multi-session path (pooled / moments) ────────────────────────────────────
@@ -377,7 +385,7 @@ def condition_sbi(
     """
     if fit_target not in ('update_matrix', 'conditional_psych'):
         raise ValueError(f"Unknown fit_target {fit_target!r}")
-    model = _as_model(model)
+    model = as_model(model)
 
     if getattr(net, 'N', None) == 1:
         if split != 'session':

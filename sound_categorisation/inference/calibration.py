@@ -78,8 +78,10 @@ def compute_sbc_ranks(net, n_draws: int = 1000, n_sessions: int = 5, T=None,
         T: trials per session, int or (lo, hi) range; default the net's training T.
         n_posterior_samples: L, samples per conditioning (ranks are 0..L).
         distribution: session distribution; default the net's schedule.
-        seed: base seed, default VALIDATION_SEED (disjoint from every training simulation's
-            seed). All ``n_draws`` prior draws come from ONE stream (``default_rng(seed)``);
+        seed: base seed of the simulated animals, default VALIDATION_SEED (disjoint from every
+            training simulation's seed). The network's own draws come from torch's random numbers:
+            call this inside ``selection.seeded_draws`` to repeat them, as sc-sbi-sbc does. All
+            ``n_draws`` prior draws come from ONE stream (``default_rng(seed)``);
             draw ``i``'s simulation uses ``default_rng(seed + 1 + i)``. (Taking each truth as
             the first output of a fresh sequential seed is NOT uniform enough at n~300 -- KS
             p~0.005 in a check -- which would show up as a false miscalibration.)

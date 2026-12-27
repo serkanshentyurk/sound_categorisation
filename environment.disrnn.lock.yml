@@ -1,8 +1,9 @@
 # The cluster environment of thesis analysis 5 (disRNN and the GRU): conda env export -n sound_cat_disrnn
 # --no-builds on the SWC cluster, 14 December 2026, with sound_categorisation at 0aa15f2.
 # Edited as environment.lock.yml is, so that it rebuilds: the prefix: line removed; behav_utils pinned to its
-# v1.2.1 git tag (it is not on PyPI; moved from v1.2.0 on 26 December 2026: only the packaging differs); the
-# sound-categorisation line removed (install this checkout instead).
+# v1.3.0 git tag (it is not on PyPI; v1.2.0 in the export, moved 27 December 2026: only the packaging and the names
+# of some colours differ); the sound-categorisation line removed (install this checkout instead); and python-graphviz,
+# conda's name for it, under its name on PyPI, graphviz.
 # Linux x86-64 only. Each run's environment.txt records the versions of the machine that made it.
 #
 #   conda env create -f environment.disrnn.lock.yml
@@ -135,7 +136,7 @@ dependencies:
       - attrs==26.1.0
       - babel==2.19.0
       - beautifulsoup4==4.15.0
-      - behav_utils[store] @ git+https://github.com/serkanshentyurk/behav_utils.git@v1.2.1
+      - behav_utils[store] @ git+https://github.com/serkanshentyurk/behav_utils.git@v1.3.0
       - bleach==6.4.0
       - certifi==2026.11.20
       - cffi==2.1.1
@@ -169,6 +170,7 @@ dependencies:
       - google-crc32c==1.9.0
       - google-resumable-media==2.11.0
       - googleapis-common-protos==1.76.0
+      - graphviz==0.21
       - grpc-google-iam-v1==0.14.6
       - grpcio==1.85.4
       - grpcio-status==1.85.4
@@ -251,7 +253,6 @@ dependencies:
       - pyparsing==3.3.3
       - pytest==9.2.0
       - python-dateutil==4.0.0
-      - python-graphviz==0.21
       - python-json-logger==4.2.0
       - pyyaml==6.0.4
       - pyzmq==27.3.0

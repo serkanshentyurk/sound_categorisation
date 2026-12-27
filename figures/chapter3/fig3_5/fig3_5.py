@@ -29,10 +29,10 @@
 # **Reads.** The `switch_adaptation` runs (`runs.yaml`): `sessions.csv`, `convergence.csv`, `overnight.csv`,
 # `animals.csv`, `bias.csv`.
 #
-# **Caption notes.** The checks print the drift within a block (last session minus first, with its interval). A mouse
-# has one switch of each kind and the distance to go can be small, so the black curve can swing widely and leave the
-# view: clipping is what keeps the manuscript's curve between 0 and 1. The two curves can differ in their number of
-# mice (the legend gives n).
+# **Caption notes.** The checks print the drift within a block (last session minus first: a mouse's mean over its
+# blocks, then the mean over mice with its 95 % t interval). A mouse has one switch of each kind and the distance to
+# go can be small, so the black curve can swing widely and leave the view: clipping is what keeps the manuscript's
+# curve between 0 and 1. The two curves can differ in their number of mice (the legend gives n).
 
 # %%
 import sys
@@ -77,8 +77,11 @@ SESSIONS, CONV, OVERNIGHT = read_table(DATA, 'sessions'), read_table(DATA, 'conv
 print('mice:', read_meta(DATA).get('mice'))
 drift = (SESSIONS.sort_values('order_in_block').groupby(['animal', 'switch_idx'])['pse_pinned']
          .agg(lambda s: s.iloc[-1] - s.iloc[0]))
-m, lo, hi, k = t_interval(drift)
-print(f'last minus first session of a block: mean {m:+.3f} [{lo:+.3f}, {hi:+.3f}] over {k} blocks')
+DRIFT = drift.groupby('animal').mean()                       # a mouse's blocks are not independent: one value each
+m, lo, hi, k = t_interval(DRIFT)
+print(f'last minus first session of a block, mean per mouse: mean {m:+.3f} [{lo:+.3f}, {hi:+.3f}], {k} mice '
+      f'({drift.count()} of {len(drift)} blocks have a fit in both sessions)')
+display(DRIFT.round(3))
 CURVES = CONV[CONV['transition'].isin(HARD_HARD)]
 per_mouse = pooled_curve(CURVES[CURVES['method'] == 'pinned_running'])
 print('unclipped, per mouse, range of the mean over windows:',

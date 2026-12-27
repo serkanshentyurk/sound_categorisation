@@ -35,7 +35,7 @@ from behav_utils.models import Design, simulate
 from behav_utils.tasks import TwoAFC
 
 from sound_categorisation.inference.representation import to_stat_vector
-from sound_categorisation.inference.types import ModelType
+from sound_categorisation.inference.types import as_model
 from sound_categorisation.models.priors import bounds_arrays, prior_bounds
 from sound_categorisation.models.simulate import make_model
 
@@ -43,33 +43,26 @@ from sound_categorisation.models.simulate import make_model
 # PARAMETER LAYOUT (theta <-> params), from the prior variants of models.priors
 # =============================================================================
 
-def _as_model(model) -> ModelType:
-    """Coerce a model identifier to ModelType."""
-    if isinstance(model, ModelType):
-        return model
-    return ModelType(str(getattr(model, 'value', model)).lower())
-
-
 def get_param_names(model) -> List[str]:
     """Ordered free-parameter names for a model (the theta layout)."""
-    return list(prior_bounds(_as_model(model)))
+    return list(prior_bounds(as_model(model)))
 
 
 def get_bounds_arrays(model, prior: str | None = None) -> Tuple[np.ndarray, np.ndarray]:
     """(lower, upper) bound arrays in param_names order, in the parameters' own units, under a
     prior variant (None = the one in use)."""
-    return bounds_arrays(_as_model(model), prior)
+    return bounds_arrays(as_model(model), prior)
 
 
 def theta_to_params(theta: np.ndarray, model, prior: str | None = None) -> Dict[str, float]:
     """Map a parameter vector to a {name: value} dict, clipped to a prior variant's bounds
     (None = the one in use)."""
-    bounds = prior_bounds(_as_model(model), prior)
+    bounds = prior_bounds(as_model(model), prior)
     names = list(bounds)
     theta = np.asarray(theta, dtype=float).ravel()
     if theta.shape[0] != len(names):
         raise ValueError(
-            f"theta has {theta.shape[0]} entries; model {_as_model(model)} "
+            f"theta has {theta.shape[0]} entries; model {as_model(model)} "
             f"expects {len(names)} ({names})")
     return {n: float(np.clip(theta[i], *bounds[n])) for i, n in enumerate(names)}
 
@@ -182,7 +175,7 @@ def build_simulator(
             prior is an sbi BoxUniform over the flat-space bounds (None if sbi/torch unavailable).
     """
     from sound_categorisation.models.priors import resolve
-    model = _as_model(model)
+    model = as_model(model)
     prior = resolve(prior)                # fixed now: the simulator does not follow a later setting
     names = get_param_names(model)
     variable_N = isinstance(N, (tuple, list))
@@ -233,7 +226,7 @@ def _build_prior(model, prior: str | None = None):
     except ImportError:
         return None
     from sound_categorisation.models.priors import flat_bounds
-    lower, upper = flat_bounds(_as_model(model).value, prior)
+    lower, upper = flat_bounds(as_model(model).value, prior)
     return BoxUniform(
         low=torch.tensor(lower, dtype=torch.float32),
         high=torch.tensor(upper, dtype=torch.float32),

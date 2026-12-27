@@ -32,7 +32,7 @@ from sound_categorisation.behaviour.daily_tracker import (
     load_mirror,
     load_tracker_settings,
 )
-from sound_categorisation.data.paths import REPO_ROOT, daily_tracker_dir, raw_mirror_dir
+from sound_categorisation.data.paths import DEFAULT_CONFIG, daily_tracker_dir, raw_mirror_dir
 from sound_categorisation.data.raw_mirror import local_copy_status, mirror_sessions
 from sound_categorisation.errors import one_line_errors
 from sound_categorisation.reports.daily_tracker import write_daily_report
@@ -52,7 +52,7 @@ def main(argv=None) -> int:
     if args.no_copy and args.dry_run:
         raise SystemExit('--no-copy and --dry-run do not go together: --dry-run is about the copy.')
 
-    config_path = REPO_ROOT / 'config.yaml'
+    config_path = DEFAULT_CONFIG
     settings = load_tracker_settings(config_path)
     days = args.days or settings.days
     cohorts = load_cohorts(config_path)

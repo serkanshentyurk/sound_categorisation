@@ -314,12 +314,19 @@ def environment_lines() -> list:
 
 def start_run(report: str, cohort: str, run_id: str | None = None, *, fast: bool = False,
               label: str | None = None, root: Path | None = None) -> Path:
-    """Create a run directory, or reopen one, with a logs/ folder. A new run becomes `latest` and gets
-    ``environment.txt``: every installed package with its version (``environment_lines``), so the environment
-    that produced the run can be rebuilt. Reopening a run (a Slurm array task, ``--gather``, a later step of the
-    same run) leaves both as they are, so `latest` moves only when a run is created."""
-    rid = run_id or new_run_id(fast=fast, label=label)
-    d = run_dir(report, cohort, rid, root)
+    """Create a run directory with a logs/ folder, or reopen the run ``run_id`` ('latest' is allowed). A new run
+    becomes `latest` and gets ``environment.txt``: every installed package with its version
+    (``environment_lines``), so the environment that produced the run can be rebuilt. Reopening a run (a Slurm
+    array task, ``--gather``, a later step of the same run) leaves both as they are, so `latest` moves only when a
+    run is created. Raises InputError if ``run_id`` is not there: a mistyped id must not become a new run."""
+    if run_id:
+        d = latest_run(report, cohort, root) if run_id == 'latest' else run_dir(report, cohort, run_id, root)
+        if not d.is_dir():
+            raise InputError(f'no run {run_id!r} under {d.parent}; runs there: {list_runs(report, cohort, root)}. '
+                             'Without --run-id a new run is made')
+        (d / 'logs').mkdir(exist_ok=True)
+        return d
+    d = run_dir(report, cohort, new_run_id(fast=fast, label=label), root)
     new = not d.exists()
     (d / 'logs').mkdir(parents=True, exist_ok=True)
     env = d / 'environment.txt'

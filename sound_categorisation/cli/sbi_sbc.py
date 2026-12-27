@@ -15,7 +15,8 @@ Writes, into the run it is given (normally the synthetic validation run):
     <run>/sbc/<distribution>/n<N>/<rep>/<model>.pkl            the compute_sbc_ranks dict
     <run>/sbc/<distribution>/n<N>/<rep>/<model>_coverage.csv   empirical vs nominal coverage
 
-Seeds start at VALIDATION_SEED, so no draw replays a training simulation's stimulus stream.
+Seeds start at VALIDATION_SEED, so no draw replays a training simulation's stimulus stream. The posterior draws are
+seeded too (from 27 December 2026): a second run gives the same ranks.
 
 Local (every network and session count, serial)::
 
@@ -71,6 +72,7 @@ def sbc_one(rep, model, distribution, out_dir, n_draws, n_sessions, n_posterior_
             seed, metadata):
     from sound_categorisation.inference.amortised import AmortisedSBI
     from sound_categorisation.inference.calibration import compute_sbc_ranks
+    from sound_categorisation.inference.selection import seeded_draws
 
     net_path = trained_net_path(rep, model, distribution)
     net = AmortisedSBI.load(net_path)
@@ -78,9 +80,10 @@ def sbc_one(rep, model, distribution, out_dir, n_draws, n_sessions, n_posterior_
     t0 = time.time()
     print(f'[sbc] {rep}/{model}/{distribution}: {n_draws} draws x {n_sessions} sessions x T={net.T}, '
           f'L={n_posterior_samples}, design={list(net.design_features)}')
-    res = compute_sbc_ranks(net, n_draws=n_draws, n_sessions=n_sessions,
-                            n_posterior_samples=n_posterior_samples, distribution=distribution,
-                            seed=seed)
+    with seeded_draws(seed):
+        res = compute_sbc_ranks(net, n_draws=n_draws, n_sessions=n_sessions,
+                                n_posterior_samples=n_posterior_samples, distribution=distribution,
+                                seed=seed)
     res['metadata'] = dict(metadata or {}, rep=rep, model=model, distribution=distribution,
                            n_sessions=int(n_sessions), network_file=net_path.name,
                            network_stat_names=list(net.stat_names),
@@ -112,7 +115,8 @@ def main(argv=None):
     p.add_argument('--draws', '--n-draws', dest='n_draws', type=int, default=None,
                    help=f'default per representation and session count: {SBC_DRAWS}')
     p.add_argument('--n-posterior-samples', type=int, default=SBI_N_POSTERIOR_SAMPLES_SAVED)
-    p.add_argument('--seed', type=int, default=VALIDATION_SEED)
+    p.add_argument('--seed', type=int, default=VALIDATION_SEED,
+                   help='of the simulated animals and the posterior draws (default %(default)s)')
     p.add_argument('--task-id', type=int, default=None, help=f'SLURM array index 0-{N_TASKS - 1}')
     p.add_argument('--print-array', action='store_true', help='print the SLURM --array range and exit')
     p.add_argument('--count', action='store_true', help='print the number of array tasks and exit')

@@ -3,6 +3,7 @@ run's split, and the SBI conditioning fits its saved posterior on the sessions b
 
 import pickle
 import types
+from contextlib import nullcontext
 
 import numpy as np
 import pytest
@@ -44,6 +45,7 @@ def _condition(tmp_path, monkeypatch, net, split):
     (tmp_path / 'net.pkl').write_text('')
     monkeypatch.setattr(R, 'trained_net_path', lambda *a: tmp_path / 'net.pkl')
     monkeypatch.setattr(R, 'AmortisedSBI', types.SimpleNamespace(load=lambda path: net))
+    monkeypatch.setattr(R, 'seeded_draws', lambda seed: nullcontext())              # torch is not needed here
     out = tmp_path / split
     R.condition_cohort([_record()], 'pooled', 'be', 'uniform', out, 'update_matrix', n_repeats=2,
                        n_posterior_samples=10, n_posterior_samples_saved=10, split=split)

@@ -61,6 +61,7 @@ def simulate_choices(
     categories: np.ndarray,
     burn_in: int = 1000,
     seed: int = 42,
+    no_response: np.ndarray | None = None,
 ) -> np.ndarray:
     """Run a model forward and return its choices.
 
@@ -72,11 +73,13 @@ def simulate_choices(
         categories: True categories, shape (T,).
         burn_in: Burn-in trials used to initialise the model state.
         seed: RNG seed (used for both state init and the choice draw).
+        no_response: True on the trials the animal did not answer, shape (T,): the model skips them (no choice,
+            no learning). Default: it answers every trial.
 
     Returns:
-        choices: shape (T,), binary.
+        choices: shape (T,), 0/1; NaN on the skipped trials.
     """
-    return _run(_model_key(model), params, stimuli, categories, burn_in, seed)
+    return _run(_model_key(model), params, stimuli, categories, burn_in, seed, no_response=no_response)
 
 
 class _CategorisationModel(Model):

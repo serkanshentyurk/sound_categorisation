@@ -30,11 +30,11 @@ ARGS = ['--cohort', COHORT, '--split', 'last', '--run-id', RUN]
 
 
 @pytest.fixture
-def cohort(tmp_path, monkeypatch):
+def cohort(tmp_path, monkeypatch, named_run):
     monkeypatch.setenv('SC_DATA_ROOT', str(tmp_path / 'data'))
     monkeypatch.setenv('SC_RESULTS_ROOT', str(tmp_path / 'results'))
     make_cohort(COHORT, distribution='uniform', n_per_model=1, n_sessions=5, trials=60, burn_in=20, seed=1)
-    return tmp_path / 'results' / 'disrnn' / COHORT / RUN / 'last'
+    return named_run('disrnn', COHORT, RUN) / 'last'
 
 
 

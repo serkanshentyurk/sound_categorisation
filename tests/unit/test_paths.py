@@ -101,11 +101,11 @@ def test_start_run_creates_logs_and_latest(tmp_path):
     assert resolve_run('opto_contrasts', 'coh', str(run), root=tmp_path) == run
 
 
-def test_start_run_records_the_environment_once(tmp_path):
+def test_start_run_records_the_environment_once(tmp_path, named_run):
     """A new run lists every installed package with its version; reopening the run keeps the first list."""
     import numpy
 
-    run = start_run('opto_contrasts', 'coh', '2026-01-01_0000000', root=tmp_path)
+    run = named_run('opto_contrasts', 'coh', '2026-01-01_0000000', root=tmp_path)
     lines = (run / 'environment.txt').read_text().splitlines()
     assert lines[0].startswith('# python ') and f'numpy=={numpy.__version__}' in lines
     packages = [line for line in lines if not line.startswith('#')]
@@ -117,27 +117,38 @@ def test_start_run_records_the_environment_once(tmp_path):
     assert (run / 'environment.txt').read_text() == 'as first written\n'
 
 
-def test_latest_moves_with_each_start(tmp_path):
-    a = start_run('opto_contrasts', 'coh', '2026-01-01_0000000', root=tmp_path)
-    b = start_run('opto_contrasts', 'coh', '2026-01-02_0000000', root=tmp_path)
+def test_latest_moves_with_each_start(tmp_path, named_run):
+    a = named_run('opto_contrasts', 'coh', '2026-01-01_0000000', root=tmp_path)
+    b = named_run('opto_contrasts', 'coh', '2026-01-02_0000000', root=tmp_path)
     assert latest_run('opto_contrasts', 'coh', root=tmp_path) == b
     mark_latest(a)
     assert latest_run('opto_contrasts', 'coh', root=tmp_path) == a
 
 
-def test_reopening_a_run_leaves_latest_alone(tmp_path):
+def test_reopening_a_run_leaves_latest_alone(tmp_path, named_run):
     """Only a new run becomes `latest`: a Slurm array task, --gather or a later step that reopens an earlier run
     does not move it."""
-    a = start_run('opto_contrasts', 'coh', '2026-01-01_0000000', root=tmp_path)
-    b = start_run('opto_contrasts', 'coh', '2026-01-02_0000000', root=tmp_path)
+    a = named_run('opto_contrasts', 'coh', '2026-01-01_0000000', root=tmp_path)
+    b = named_run('opto_contrasts', 'coh', '2026-01-02_0000000', root=tmp_path)
     assert start_run('opto_contrasts', 'coh', a.name, root=tmp_path) == a
     assert latest_run('opto_contrasts', 'coh', root=tmp_path) == b
     assert (b.parent / 'latest.txt').read_text().strip() == b.name
 
 
-def test_latest_falls_back_to_txt_then_newest_dir(tmp_path):
-    a = start_run('switch_adaptation', 'coh', '2026-01-01_0000000', root=tmp_path)
-    b = start_run('switch_adaptation', 'coh', '2026-01-03_0000000', root=tmp_path)
+def test_a_run_id_that_is_not_there_makes_no_run(tmp_path, named_run):
+    """A mistyped --run-id is refused with the runs that are there; 'latest' reopens the newest run."""
+    with pytest.raises(FileNotFoundError, match='no run'):
+        start_run('opto_contrasts', 'coh', 'latest', root=tmp_path)                        # none yet
+    a = named_run('opto_contrasts', 'coh', '2026-01-01_0000000', root=tmp_path)
+    with pytest.raises(FileNotFoundError, match="no run '2026-01-01_000000'.*runs there: .*2026-01-01_0000000"):
+        start_run('opto_contrasts', 'coh', '2026-01-01_000000', root=tmp_path)
+    assert start_run('opto_contrasts', 'coh', 'latest', root=tmp_path) == a
+    assert sorted(p.name for p in a.parent.iterdir()) == ['2026-01-01_0000000', 'latest', 'latest.txt']
+
+
+def test_latest_falls_back_to_txt_then_newest_dir(tmp_path, named_run):
+    a = named_run('switch_adaptation', 'coh', '2026-01-01_0000000', root=tmp_path)
+    b = named_run('switch_adaptation', 'coh', '2026-01-03_0000000', root=tmp_path)
     link = a.parent / 'latest'
     if link.is_symlink():
         link.unlink()
@@ -146,7 +157,7 @@ def test_latest_falls_back_to_txt_then_newest_dir(tmp_path):
     assert latest_run('switch_adaptation', 'coh', root=tmp_path) == b        # newest run-id-shaped dir
     (a.parent / 'not_a_run').mkdir()
     assert latest_run('switch_adaptation', 'coh', root=tmp_path) == b
-    start_run('switch_adaptation', 'coh', '2026-01-04_0915_0000000', root=tmp_path)   # the timed form sorts after
+    named_run('switch_adaptation', 'coh', '2026-01-04_0915_0000000', root=tmp_path)   # the timed form sorts after
     (a.parent / 'latest').unlink(missing_ok=True)
     (a.parent / 'latest.txt').unlink()
     assert latest_run('switch_adaptation', 'coh', root=tmp_path).name == '2026-01-04_0915_0000000'

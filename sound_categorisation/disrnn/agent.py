@@ -2,7 +2,7 @@
 choice from its own probabilities and gets the feedback that choice earns, and its next trial's inputs carry that
 choice and feedback, not the mouse's. Plain arrays only, like ``networks`` and ``training``.
 
-The inputs are built as ``data`` builds them from a mouse's sessions (``FEATURES``, the same order): the current
+The inputs are built as ``data`` builds them from a mouse's sessions (``data.FEATURES``, in that order): the current
 stimulus; the previous trial's stimulus, choice (-1 A, +1 B; 0 after none) and outcome (-1 error, +1 correct; 0 after
 none); zeros on a sequence's first trial. Each sequence starts from the network's own starting state, as in
 training. Run the noiseless network (``networks.disrnn_config(..., noiseless=True)``): no bottleneck noise.
@@ -26,8 +26,6 @@ import jax.numpy as jnp
 import numpy as np
 
 from sound_categorisation.disrnn.networks import N_CHOICES, network_inputs
-
-FEATURES = ('stimulus', 'prev_stimulus', 'prev_choice', 'prev_outcome')   # data.FEATURES (tests check they agree)
 
 
 def _program(make: Callable[[], hk.RNNCore], sample: bool) -> Callable:

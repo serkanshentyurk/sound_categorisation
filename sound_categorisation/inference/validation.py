@@ -31,16 +31,17 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 
-from sound_categorisation.inference.consensus import REPORTED_METHODS
+from sound_categorisation.inference.consensus import DEFAULT_METHODS, REPORTED_METHODS, method_label
 
 ALPHA = 0.05
 RULES = (1, 2)                      # min_significant_votes of the two consensus rules reported
-VOTERS = ('GS-UM', 'SBI-pooled-UM')         # the methods that vote in the consensus
-REPORTED = ('SBI-single-UM',)               # listed beside them, not counted (consensus.REPORTED_METHODS)
-RETIRED = ('SBI-moments-UM',)               # voted until mid-November 2026; listed for the October runs
+RETIRED_METHODS = [('sbi', 'moments', 'update_matrix')]      # voted until mid-November 2026; listed for the October runs
+VOTERS = tuple(method_label(*m) for m in DEFAULT_METHODS)         # 'GS-UM', 'SBI-pooled-UM'
+REPORTED = tuple(method_label(*m) for m in REPORTED_METHODS)      # 'SBI-single-UM': listed beside them, not counted
+RETIRED = tuple(method_label(*m) for m in RETIRED_METHODS)        # 'SBI-moments-UM'
 # What an October run is loaded with: today's two voters, the single and the moments network listed beside
 # them without a vote, so old and new runs are scored with the same rule.
-LISTED_METHODS = [*REPORTED_METHODS, ('sbi', 'moments', 'update_matrix')]
+LISTED_METHODS = [*REPORTED_METHODS, *RETIRED_METHODS]
 VOTE_COLUMNS = ['run', 'id', 'method', 'voting', 'lower', 'p_value', 'call', 'be_error', 'sc_error']
 
 

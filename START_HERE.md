@@ -29,6 +29,7 @@ cluster (Slurm)            model identification       →  ceph  $BEHAV_DATA_DIR
 | I want to | go to |
 |---|---|
 | see how the animals are doing each day | [DAILY_TRACKER.md](DAILY_TRACKER.md) |
+| see what the two models, BE and SC, do | [notebooks/dev/models_be_vs_sc.ipynb](notebooks/dev/models_be_vs_sc.ipynb) (made-up sounds, no data needed); with sliders, [model_explorer.ipynb](notebooks/dev/model_explorer.ipynb) |
 | fit BE and SC to my mice with the networks that are already trained | [Run the pretrained networks](#run-the-pretrained-networks-laptop-or-cluster) |
 | analyse new sessions of ours (opto contrasts, switches) | [New sessions → snapshot](#new-sessions--snapshot-cluster), then [Reports](#reports-laptop) |
 | add my own animals | [New animals](#new-animals) |

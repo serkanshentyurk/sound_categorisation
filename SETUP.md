@@ -32,7 +32,7 @@ cd sound_categorisation
 pip install -e ".[dev]"
 ```
 
-`[dev]` adds pytest and ruff; `[fit]` adds torch and sbi, at the versions the thesis networks were trained with. The
+`[dev]` adds pytest, ruff and Jupyter; `[fit]` adds torch and sbi, at the versions the thesis networks were trained with. The
 cluster needs them for model identification; a laptop only to run the pretrained networks there (then
 `pip install -e ".[dev,fit]"` on it too). The rest is whatever is newest; to
 rebuild the environment of the thesis's final runs package for package, use the lock files instead
@@ -134,11 +134,11 @@ created, and every network file the commit and the torch and sbi that trained it
 `pyproject.toml` pins only torch and sbi (to the versions the thesis networks were trained with) and the disRNN stack,
 so the cluster environment of the thesis's final runs is committed as `environment.lock.yml`: the export of 26
 November 2026, at 2e52ece. Its header
-says what was edited so that it rebuilds: the `prefix:` line removed, behav_utils pinned to its git tag (v1.2.1 since 26 December 2026; the export had v1.1.0,
-1.2.0 only adds the post-error update matrix, and 1.2.1 only changes the packaging),
-the sound-categorisation line removed (this checkout is installed instead) and ssm kept as a comment (no final run
-uses it, and it builds only with `pip install --no-build-isolation`). It rebuilds on Linux x86-64 only: its conda
-packages and torch's CUDA wheels have no macOS builds.
+says what was edited so that it rebuilds: the `prefix:` line removed, behav_utils pinned to its git tag (v1.3.0; the
+export had v1.1.0, and the versions between change no number), the sound-categorisation line removed (this checkout
+is installed instead) and ssm kept as a comment (no final run uses it, and it builds only with
+`pip install --no-build-isolation`). It rebuilds on Linux x86-64 only: its conda packages and torch's CUDA wheels
+have no macOS builds.
 
 ```bash
 conda env create -f environment.lock.yml
@@ -153,13 +153,16 @@ conda env export -n sound_cat --no-builds > environment.lock.yml
 ```
 
 The disRNN environment has its own lock, `environment.disrnn.lock.yml`, exported from the cluster's
-`sound_cat_disrnn` after analysis 5's final runs, with the same edits. It rebuilds the same way:
+`sound_cat_disrnn` after analysis 5's final runs, with the same edits and one more: conda exports `python-graphviz`
+among the pip packages, where its name is `graphviz`. It rebuilds the same way:
 
 ```bash
 conda env create -f environment.disrnn.lock.yml
 conda activate sound_cat_disrnn
 pip install -e . --no-deps
 ```
+
+Both were rebuilt from nothing on 27 December 2026, and this repository's tests passed in them.
 
 ## Troubleshooting
 
@@ -172,7 +175,7 @@ pip install -e . --no-deps
 | `KeyError: preset 'expert_uniform'` | presets come from `config.yaml`: load the snapshot first, or call `sound_categorisation.data.cohort.ensure_presets()` |
 | warning "config has changed" on loading the snapshot | column mappings, `session_types` or `sessions_to_ignore` changed: run `sc-export-snapshot` again (they are applied when the data are loaded); editing presets alone is fine |
 | "Snapshot format N, this code reads 4", or "is a pickle snapshot" | run `sc-export-snapshot` again on the cluster, then `sc-fetch snapshot` |
-| `ImportError: cannot import name … from 'behav_utils.data'` | this environment has behav_utils older than 1.0: `pip install -e .`, or `python -m pip install --upgrade "behav_utils[store] @ git+https://github.com/serkanshentyurk/behav_utils.git@v1.2.1"` |
+| `ImportError: cannot import name … from 'behav_utils.data'` | this environment has behav_utils older than 1.0: `pip install -e .`, or `python -m pip install --upgrade "behav_utils[store] @ git+https://github.com/serkanshentyurk/behav_utils.git@v1.3.0"` |
 | "the store needs pyarrow" | `pip install -e .` (it brings behav_utils' `store` extra), or `pip install pyarrow` |
 | `which python` is the shared miniconda, not `~/.conda/envs/sound_cat/bin/python` (pip then fails with "Permission denied") | `source slurm/env.sh`, which puts the environment first; if `~/.bashrc` activates it too, wrap those lines in `if [[ $- == *i* ]]; then … fi` |
 | export stops: "the animal_id column says 'X' but the reader says 'Y'" | a session folder filed under the wrong animal: move it to the right animal's folder, or list its date under `sessions_to_ignore` |

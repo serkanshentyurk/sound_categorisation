@@ -53,6 +53,19 @@ def draws():
 
 
 @pytest.fixture
+def named_run(monkeypatch):
+    """``named_run(report, cohort, run_id, root=None)`` makes a run under a name the test chooses. A command names a
+    new run itself, by the time and the commit, and refuses a --run-id that is not there."""
+    from sound_categorisation.data import paths
+
+    def make(report, cohort, run_id, root=None):
+        with monkeypatch.context() as patch:
+            patch.setattr(paths, 'new_run_id', lambda **_: run_id)
+            return paths.start_run(report, cohort, root=root)
+    return make
+
+
+@pytest.fixture
 def rng():
     """Deterministic random generator."""
     return np.random.default_rng(42)

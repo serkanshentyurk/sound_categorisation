@@ -99,7 +99,7 @@ def check_sessions(cohort: str, run_id: str, old: pd.DataFrame, distribution: st
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--cohort', default=None, help='the run to write into (normally the validation cohort)')
-    p.add_argument('--run-id', default=None)
+    p.add_argument('--run-id', default=None, help='write into this existing run id instead of a new one')
     p.add_argument('--networks-dir', default=None, help='default: <data root>/snpe_networks')
     p.add_argument('--label', default=None, help='output name; default the networks directory name')
     p.add_argument('--real-run', default=None, help='<cohort>/<run_id> of a run whose sessions to re-check')

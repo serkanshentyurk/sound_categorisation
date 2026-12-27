@@ -45,6 +45,7 @@ from behav_utils.tasks import Outcome, TwoAFC
 from joblib import Parallel, delayed
 
 from sound_categorisation.inference.fold_utils import split_masks
+from sound_categorisation.models.simulate import simulate_choices
 from sound_categorisation.settings import SBI_PRIOR
 
 if TYPE_CHECKING:
@@ -174,39 +175,8 @@ def simulate_model_matrices(
     Returns:
         (update_matrix, conditional_matrix): each (n_bins, n_bins)
     """
-    rng = np.random.default_rng(seed)
-
-    if model_type.upper() == 'BE':
-        from sound_categorisation.models.be_core import BEModel, BEParams
-
-        params = BEParams(**params)
-        state = BEModel.create_initial_state(
-            burn_in=burn_in, params=params, seed=seed,
-        )
-        choices, _, _, _ = BEModel.simulate_session(
-            params, state, stimuli, categories, rng,
-            no_response=no_response,
-            not_blockstart=not_blockstart,
-            return_history=False,
-        )
-
-    elif model_type.upper() == 'SC':
-        from sound_categorisation.models.sc_core import SCModel, SCParams
-
-        params = SCParams(**params)
-        state = SCModel.create_initial_state(
-            burn_in=burn_in, params=params, seed=seed,
-        )
-        choices, _, _, _ = SCModel.simulate_session(
-            params, state, stimuli, categories, rng,
-            no_response=no_response,
-            not_blockstart=not_blockstart,
-            return_history=False,
-        )
-    else:
-        raise ValueError(f"Unknown model_type: {model_type}")
-
-    # Compute both matrices using behav_utils
+    choices = simulate_choices(model_type, params, stimuli, categories, burn_in=burn_in, seed=seed,
+                               no_response=no_response)
     truth = (task if task is not None else TwoAFC()).truth(stimuli)
     um, cm, _ = fit_update_matrix(
         stimuli, choices, correct=score_choices(choices, truth, task),

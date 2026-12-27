@@ -18,6 +18,10 @@ conditioning (intervals, narrowing, the example posterior), whose median is the
 conditioning (``posterior`` is None): its results are one per session, each with that
 session's own estimate as ``best_params`` and a held-out error from the two halves of the session.
 
+The posterior draws and the simulations are seeded (--seed), so a second run gives the same numbers, and for the
+pooled Uniform networks they are sc-sbi-pretrained's. Runs before 27 December 2026, the thesis's among them, drew
+without a seed, so a rerun of one gives slightly other errors.
+
 --distribution is required: condition ONE phase per launch (its networks + its
 sessions). For real data the sessions default to the model_id_<distribution> preset unless
 --preset is given; for synthetic the --cohort name should encode the phase. The sessions each
@@ -67,7 +71,12 @@ from sound_categorisation.errors import one_line_errors
 from sound_categorisation.inference.amortised import AmortisedSBI
 from sound_categorisation.inference.cv_utils import save_cv_result
 from sound_categorisation.inference.fold_utils import SPLITS
-from sound_categorisation.inference.selection import condition_posterior, condition_sbi, fold_sessions
+from sound_categorisation.inference.selection import (
+    condition_posterior,
+    condition_sbi,
+    fold_sessions,
+    seeded_draws,
+)
 from sound_categorisation.inference.tasks import CONDITION_GRID
 from sound_categorisation.settings import (
     BASE_SEED,
@@ -109,7 +118,9 @@ def condition_cohort(records, rep, model, distribution, out_dir, fit_target,
     that yields no usable reps (all skipped) still writes an empty result, which
     load_cv_results drops cleanly. With ``split`` 'last' the saved posterior is
     conditioned on the training sessions only, and a single-session network is
-    skipped (it has no split 2).
+    skipped (it has no split 2). ``seed`` starts each animal's posterior draws
+    (SC's one higher than BE's) and its simulations (the same for both models,
+    which are compared repeat by repeat).
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     net_path = trained_net_path(rep, model, distribution)
@@ -129,6 +140,7 @@ def condition_cohort(records, rep, model, distribution, out_dir, fit_target,
         network_mode=net.mode, network_N=net.N, network_T=net.T,
     )
 
+    draws = seed + MODEL_TYPES.index(str(model).upper())
     written = 0
     for record in records:
         # A single-session network is trained on one session: all of an animal's sessions pooled are
@@ -136,14 +148,16 @@ def condition_cohort(records, rep, model, distribution, out_dir, fit_target,
         # are the best_params of its results.
         try:
             fitted = record.sessions if split == 'session' else fold_sessions(record.sessions, split=split)[0][0]
-            posterior = (None if net.N == 1 else
-                         condition_posterior(fitted, net, n_samples=n_posterior_samples_saved))
+            with seeded_draws(draws):
+                posterior = (None if net.N == 1 else
+                             condition_posterior(fitted, net, n_samples=n_posterior_samples_saved))
             best = posterior['point_estimate'] if posterior else None
-            results = condition_sbi(
-                record.sessions, net, model, fit_target=fit_target,
-                n_folds=n_folds, n_repeats=n_repeats,
-                n_posterior_samples=n_posterior_samples,
-                n_bins=n_bins, seed=seed, best_params=best, split=split)
+            with seeded_draws(draws):
+                results = condition_sbi(
+                    record.sessions, net, model, fit_target=fit_target,
+                    n_folds=n_folds, n_repeats=n_repeats,
+                    n_posterior_samples=n_posterior_samples,
+                    n_bins=n_bins, seed=seed, best_params=best, split=split)
         except ValueError as e:
             print(f'[sbi] {rep}/{model}/{distribution}: SKIP {record.animal_id} ({e})')
             continue
@@ -183,7 +197,8 @@ def main(argv=None):
                         'Default: model_id_<distribution>.')
     p.add_argument('--n-repeats', type=int, default=None,
                    help='Override repeats (multi-session path).')
-    p.add_argument('--seed', type=int, default=BASE_SEED)
+    p.add_argument('--seed', type=int, default=BASE_SEED,
+                   help='of the posterior draws and the simulations (default %(default)s)')
     p.add_argument('--split', default='session', choices=list(SPLITS),
                    help="the sessions' split into training and test (pooled network): 'session' (two folds) or "
                         "'last' (the last session held out); one per run, as the grid search's")

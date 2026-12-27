@@ -96,7 +96,7 @@ def main(argv=None):
 
 
 def run(a):
-    from sound_categorisation.data.paths import build_metadata, resolve_run, run_dir, start_run
+    from sound_categorisation.data.paths import build_metadata, run_dir, start_run
     from sound_categorisation.disrnn import sweep
     from sound_categorisation.disrnn.data import load_folds
     from sound_categorisation.inference.tasks import slurm_array
@@ -106,8 +106,6 @@ def run(a):
         directory = sweep.split_dir(run_dir('disrnn', a.cohort, a.run_id), a.split)
         if not (directory / 'plan.json').exists():
             raise SystemExit(f'no plan in {directory}: no round 1 was submitted there (check --run-id and --split)')
-    elif a.round_name == 'score':                    # it reads round 1, so a mistyped id makes no run either
-        directory = sweep.split_dir(resolve_run('disrnn', a.cohort, a.run_id), a.split)
     else:
         directory = sweep.split_dir(start_run('disrnn', a.cohort, a.run_id, fast=a.fast), a.split)
     run_path = directory.parent

@@ -137,7 +137,8 @@ docs/                runs.md (every command and where it writes), results_guide.
 its `meta.json`; every consumer (`sc-reports summary`, `sc-consensus`, the notebooks) resolves a run with
 `paths.resolve_run(report, cohort, 'latest' | run_id)`. On the cluster the run id is created once by
 `slurm/submit.sh` (`sc-new-run`) and shared by every array task, whose logs land in `<run>/logs/`.
-`start_run` also writes `<run>/environment.txt` (every installed package and its version) when it creates a run.
+`start_run` also writes `<run>/environment.txt` (every installed package and its version) when it creates a run. Given a
+run id that is not there, it stops: only `sc-new-run` and a command without `--run-id` make a run.
 
 ## The report pipeline
 
@@ -201,8 +202,8 @@ Each Hard session is therefore one switch, and the trajectory is per session, no
 `notebooks/README.md` lists them, what each reads and how to run them. Each says what produced its tables and
 how to run that, reads the run `latest` points at (`notebooks/nb_setup.py: open_run`), and walks one animal
 through the library pipeline before showing the cohort. CI executes `00`, `10` to `13`, `20` and `21` (`nbmake`)
-against `sc-make-synthetic-run` output with `SC_NB_SYNTHETIC=1`; `14` and `15` need the disRNN environment and `90`
-and `91` the SBI runs, so CI does not run them.
+against `sc-make-synthetic-run` output with `SC_NB_SYNTHETIC=1`, and the two in `dev/`, which need no data; `14` and
+`15` need the disRNN environment and `90` and `91` the SBI runs, so CI does not run them.
 
 The thesis figures are not notebooks of the story but `figures/` (figures/README.md): one folder per figure, its
 script and notebook the same cells (jupytext), reading the runs `figures/runs.yaml` pins, writing the numbers it

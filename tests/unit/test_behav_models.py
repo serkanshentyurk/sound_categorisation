@@ -8,7 +8,12 @@ import numpy as np
 import pytest
 from behav_utils.models import Design, generate_synthetic_animal, make_design, simulate, simulate_responses
 from behav_utils.tasks import TwoAFC
-from sound_categorisation.data.stimuli import RigDistribution, sample_distribution
+from sound_categorisation.data.stimuli import (
+    RigDistribution,
+    compute_distribution_density,
+    compute_normative_pse,
+    sample_distribution,
+)
 from sound_categorisation.inference.simulator import get_bounds_arrays, simulate_sessions, theta_to_params
 from sound_categorisation.inference.types import ModelType
 from sound_categorisation.models import (
@@ -103,5 +108,7 @@ def test_the_rig_distributions():
         assert np.sum(dist.pdf(points)) * (points[1] - points[0]) == pytest.approx(1.0, rel=1e-3)
     hard_a = RigDistribution('Hard-A')
     assert hard_a.pdf(-0.05) > hard_a.pdf(0.05)                  # the hard side is A, crowded near 0
-    with pytest.raises(ValueError, match='unknown distribution'):
-        RigDistribution('Hard-C')
+    for call in (RigDistribution, lambda name: sample_distribution(5, name),
+                 lambda name: compute_distribution_density(name, 0.1), lambda name: compute_normative_pse(name, 0.2)):
+        with pytest.raises(ValueError, match="unknown distribution 'Hard-C'"):
+            call('Hard-C')

@@ -1,6 +1,6 @@
 """The pretrained networks on any animals, with real networks (tiny, trained here): the command's numbers are those of
-the notebook's steps, a second run and more animals at a time change nothing, and notebooks/01 runs as it is written.
-tests/unit/test_pretrained.py has the tables, the notes and the mistakes."""
+the notebook's steps and of model identification, a second run and more animals at a time change nothing, and
+notebooks/01 runs as it is written. tests/unit/test_pretrained.py has the tables, the notes and the mistakes."""
 
 import re
 from datetime import date
@@ -15,10 +15,12 @@ torch = pytest.importorskip('torch')
 pytest.importorskip('sbi')
 
 from behav_utils.data import AnimalData, ExperimentData, SessionMetadata, session_from_arrays  # noqa: E402
-from sound_categorisation.cli import sbi_pretrained  # noqa: E402
+from sound_categorisation.cli import sbi_condition, sbi_pretrained, sbi_sbc  # noqa: E402
+from sound_categorisation.data.cohort import AnimalRecord, ensure_presets, model_id_sessions  # noqa: E402
 from sound_categorisation.data.lab_csv import export_lab_csv  # noqa: E402
 from sound_categorisation.data.paths import REPO_ROOT, snpe_net_path, snpe_training_set_path  # noqa: E402
 from sound_categorisation.inference.amortised import AmortisedSBI  # noqa: E402
+from sound_categorisation.inference.cv_utils import load_cv_results  # noqa: E402
 from sound_categorisation.inference.pretrained import (  # noqa: E402
     describe_networks,
     fit_pretrained,
@@ -99,6 +101,43 @@ def test_the_numbers_repeat(networks_folder, data, fits):
     pd.testing.assert_frame_equal(two_at_a_time.results, fits.results)
     pd.testing.assert_frame_equal(two_at_a_time.parameters, fits.parameters)
     pd.testing.assert_frame_equal(alone.results, fits.results.iloc[[1]].reset_index(drop=True))
+
+
+@pytest.fixture
+def trained_here(networks_folder, monkeypatch):
+    """The model-identification commands take the networks trained here."""
+    for command in (sbi_condition, sbi_sbc):
+        monkeypatch.setattr(command, 'trained_net_path',
+                            lambda rep, model, distribution: snpe_net_path(rep, model, distribution, networks_folder))
+
+
+def test_a_model_identification_fit_gives_the_same_numbers(trained_here, data, fits, tmp_path):
+    """sc-sbi-condition on the same sessions gives the pretrained command's numbers, and gives them again; another
+    seed gives others."""
+    ensure_presets()
+    records = [AnimalRecord(a, model_id_sessions(animal), None, None)
+               for a, animal in load_data(data / 'store').animals.items()]
+    errors = {}
+    for run, seed in (('first', 42), ('again', 42), ('other', 43)):
+        for model in ('BE', 'SC'):
+            sbi_condition.condition_cohort(records, 'pooled', model, 'uniform', tmp_path / run, 'update_matrix',
+                                           n_repeats=6, seed=seed)
+        errors[run] = load_cv_results(tmp_path / run)
+    pd.testing.assert_frame_equal(errors['first'].long, errors['again'].long)
+    assert not np.allclose(errors['first'].long['avg_test_error'], errors['other'].long['avg_test_error'])
+    called = errors['first'].comparison.set_index('animal_id')
+    expected = fits.results.set_index('animal')
+    np.testing.assert_array_equal(called['be_mean'], expected['um_error_BE'])
+    np.testing.assert_array_equal(called['sc_mean'], expected['um_error_SC'])
+    np.testing.assert_array_equal(called['p_value'], expected['p_value'])
+
+
+def test_the_calibration_repeats(trained_here, tmp_path):
+    for run in ('first', 'again'):
+        sbi_sbc.sbc_one('pooled', 'BE', 'uniform', tmp_path / run, 6, 2, 50, 3, None)
+    first, again = (pd.read_pickle(tmp_path / run / 'BE.pkl') for run in ('first', 'again'))
+    np.testing.assert_array_equal(first['ranks'], again['ranks'])
+    np.testing.assert_array_equal(first['theta_quantiles'], again['theta_quantiles'])
 
 
 def test_the_command(networks_folder, data, fits, tmp_path, capsys):

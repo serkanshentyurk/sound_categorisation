@@ -61,14 +61,14 @@ if needs_build(DATA, REBUILD):
     from opto_runs import OPTO_STATS, condition, opto_run, read_blocked, read_opto
 
     from sound_categorisation.data.cohort import gather_genotypes, mouse_counts, without_excluded
-    from sound_categorisation.data.paths import REPO_ROOT
+    from sound_categorisation.data.paths import DEFAULT_CONFIG
 
     experiment = load_experiment()
     genotype_of, _ = gather_genotypes(experiment)
     if SYNTHETIC:
         members, absent, left_out = {experiment.metadata.get('cohort', 'synthetic'): sorted(experiment.animals)}, {}, {}
     else:
-        listed = load_cohorts(REPO_ROOT / 'config.yaml')
+        listed = load_cohorts(DEFAULT_CONFIG)
         members = {c: [a for a in without_excluded(listed[c], what=c) if a in experiment.animals] for c in COHORTS}
         absent = {c: sorted(set(listed[c]) - set(experiment.animals)) for c in COHORTS}
         absent = {c: animals for c, animals in absent.items() if animals}

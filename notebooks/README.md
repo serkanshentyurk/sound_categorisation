@@ -24,7 +24,8 @@ on the Hard phases.
 | `21_opto_hard` | opto on the Hard phases and the per-session trajectory | `opto_contrasts/<cohort>/latest` |
 | `90_sbi_feature_selection` | appendix: choosing the SBI summary-statistic vector (simulates; slow; cached) | nothing |
 | `91_sbi_validation` | appendix: SBI networks against the current code, calibration and coverage, parameter and model recovery (synthetic cohort, both consensus rules), the real animals' σ and calls | `model_identification/synthetic_uniform_learning_k100/latest` (`tables/`, `network_check/`) |
-| `dev/` | model explorers, not maintained against the current API | — |
+| `dev/models_be_vs_sc` | the two models on made-up sounds, step by step: what each learns, its psychometric curve and update matrix, what each parameter does | nothing (simulates, under a minute) |
+| `dev/model_explorer` | the same models with sliders | nothing (needs ipywidgets, in the `dev` extra) |
 
 ## Running them
 
@@ -54,7 +55,7 @@ SC_NB_SYNTHETIC=1 SC_RESULTS_ROOT=/tmp/sc_results SC_DATA_ROOT=/tmp/sc_data jupy
 To execute them all, as CI does:
 
 ```bash
-SC_NB_SYNTHETIC=1 SC_RESULTS_ROOT=/tmp/sc_results SC_DATA_ROOT=/tmp/sc_data pytest --nbmake notebooks/00_*.ipynb notebooks/1[0-3]_*.ipynb notebooks/2*.ipynb -q
+SC_NB_SYNTHETIC=1 SC_RESULTS_ROOT=/tmp/sc_results SC_DATA_ROOT=/tmp/sc_data pytest --nbmake notebooks/00_*.ipynb notebooks/1[0-3]_*.ipynb notebooks/2*.ipynb notebooks/dev/*.ipynb -q
 ```
 
 `01_pretrained_networks` is run by `pytest tests/fit`, with tiny networks trained there. `14_disrnn` needs a disRNN run, which the synthetic runs do not include (training needs JAX, in `sound_cat_disrnn`);

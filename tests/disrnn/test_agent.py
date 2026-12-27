@@ -37,10 +37,6 @@ def sequences():
     return data.cohort_folds(records, 'session')[0].train
 
 
-def test_features_are_the_data_features():
-    assert agent.FEATURES == data.FEATURES
-
-
 @pytest.mark.parametrize('kind,all_mice', [('disrnn', False), ('disrnn', True), ('gru', False), ('gru', True)])
 def test_fed_the_mouse_choices_it_is_the_trained_network(sequences, kind, all_mice):
     n_subjects = len(sequences.animal_ids) if all_mice else None

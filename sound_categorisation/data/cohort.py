@@ -30,7 +30,7 @@ from behav_utils.data import (
     session_from_arrays,
 )
 
-from sound_categorisation.data.paths import REPO_ROOT, cohort_path
+from sound_categorisation.data.paths import DEFAULT_CONFIG, REPO_ROOT, cohort_path
 from sound_categorisation.errors import InputError
 from sound_categorisation.settings import MODEL_ID_MIN_SESSIONS
 
@@ -56,7 +56,7 @@ def ensure_presets(config_path: Path | None = None) -> None:
     if 'expert_uniform' in list_presets():
         return
     import yaml
-    path = Path(config_path) if config_path else REPO_ROOT / 'config.yaml'
+    path = Path(config_path) if config_path else DEFAULT_CONFIG
     if path.exists():
         register_presets_from_config(yaml.safe_load(path.read_text()))
 
@@ -70,7 +70,7 @@ def load_experiment_any(config_path: Path | None = None, snapshot_path: Path | N
     sent are removed, as loading the snapshot does, so both paths give the same trials. Raises InputError,
     naming both places, if neither is on this machine.
     """
-    config_path = Path(config_path) if config_path else REPO_ROOT / 'config.yaml'
+    config_path = Path(config_path) if config_path else DEFAULT_CONFIG
     if snapshot_path is None:
         try:
             from sound_categorisation.data.snapshot import default_output_path
@@ -111,7 +111,7 @@ def excluded_animals(config_path: Path | None = None) -> Dict[str, str]:
         InputError: the block is not a mapping of animal ids to reasons.
     """
     import yaml
-    path = Path(config_path) if config_path else REPO_ROOT / 'config.yaml'
+    path = Path(config_path) if config_path else DEFAULT_CONFIG
     if not path.exists():
         return {}
     block = ((yaml.safe_load(path.read_text()) or {}).get('custom') or {}).get('excluded_animals') or {}
@@ -144,7 +144,7 @@ def cohort_experiment(cohort: str, config_path: Path | None = None, experiment=N
     config does not name.
     """
     from behav_utils.data import ExperimentData
-    cfg = Path(config_path) if config_path else REPO_ROOT / 'config.yaml'
+    cfg = Path(config_path) if config_path else DEFAULT_CONFIG
     cohorts = load_cohorts(cfg)
     if cohort not in cohorts:
         raise InputError(f'unknown cohort {cohort!r}; cohorts in config.yaml: {sorted(cohorts)}')
@@ -287,7 +287,7 @@ def model_id_sessions(animal, preset: str = 'model_id_uniform', **overrides) -> 
 
 
 def _real_records(cohort, config_path=None, preset='model_id_uniform', experiment=None):
-    cfg = Path(config_path) if config_path else REPO_ROOT / 'config.yaml'
+    cfg = Path(config_path) if config_path else DEFAULT_CONFIG
     check_cohort(cohort, cfg)
     cohorts = load_cohorts(cfg)
     if experiment is None:
@@ -313,7 +313,7 @@ def check_cohort(cohort: str, config_path: Path | None = None) -> None:
     writes under a cohort's name without loading its animals (loading them checks the name)."""
     if is_synthetic_cohort(cohort):
         return
-    cohorts = load_cohorts(Path(config_path) if config_path else REPO_ROOT / 'config.yaml')
+    cohorts = load_cohorts(Path(config_path) if config_path else DEFAULT_CONFIG)
     if cohort not in cohorts:
         synthetic = sorted(p.stem for p in cohort_path(cohort).parent.glob('*.pkl'))
         raise InputError(f'unknown cohort {cohort!r}; cohorts in config.yaml: {sorted(cohorts)}; '
@@ -349,7 +349,7 @@ def select_animals(cohort, config_path=None, preset='model_id_uniform', experime
     """
     import pandas as pd
     if is_synthetic_cohort(cohort):
-        cfg = Path(config_path) if config_path else REPO_ROOT / 'config.yaml'
+        cfg = Path(config_path) if config_path else DEFAULT_CONFIG
         if cfg.exists() and cohort in load_cohorts(cfg):
             raise InputError(f'{cohort!r} is both a synthetic cohort ({cohort_path(cohort)}) and a cohort in {cfg}: '
                              'rename the synthetic one, so that the real mice are not silently replaced')
@@ -382,8 +382,6 @@ def session_preset(name: str):
     what a session must be to be selected."""
     import yaml
     from behav_utils.data import preset_from_spec
-
-    from sound_categorisation.data.paths import DEFAULT_CONFIG
     spec = ((yaml.safe_load(DEFAULT_CONFIG.read_text()) or {}).get('session_presets') or {}).get(name)
     if not isinstance(spec, dict):
         raise InputError(f'config.yaml has no session preset {name}')
