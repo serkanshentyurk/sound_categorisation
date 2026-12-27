@@ -29,10 +29,10 @@
 # **Reads.** The `switch_adaptation` runs (`runs.yaml`): `sessions.csv`, `convergence.csv`, `overnight.csv`,
 # `animals.csv`, `bias.csv`.
 #
-# **Caption notes.** Real runs: within a block the criterion shows no steady drift (last session minus first
-# −0.13 [−0.38, +0.13] over 12 blocks; the checks print it). A mouse has one switch of each kind and the distance to
-# go can be 0.01–0.06, so the black curve swings widely and leaves the view after about 200 trials: clipping is
-# what keeps the manuscript's curve between 0 and 1. The black curve has one mouse fewer (its legend gives n).
+# **Caption notes.** The checks print the drift within a block (last session minus first, with its interval). A mouse
+# has one switch of each kind and the distance to go can be small, so the black curve can swing widely and leave the
+# view: clipping is what keeps the manuscript's curve between 0 and 1. The two curves can differ in their number of
+# mice (the legend gives n).
 
 # %%
 import sys

@@ -26,8 +26,8 @@
 # same analysis.
 #
 # **Caption notes.** 18 mice on the real snapshot: SS10, SS17 and SS19 have too few sessions that qualify, and
-# `config.yaml` leaves SS12 out (the build prints both). The midpoint is positive in 15 of 18 (sign test p printed
-# below). Each curve is a 4-parameter fit on every trial of the mouse's expert sessions pooled.
+# `config.yaml` leaves SS12 out (the build prints both). The checks print how many midpoints are positive, with the
+# sign test. Each curve is a 4-parameter fit on every trial of the mouse's expert sessions pooled.
 
 # %%
 import sys

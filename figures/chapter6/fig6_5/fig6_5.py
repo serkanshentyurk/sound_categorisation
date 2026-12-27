@@ -25,10 +25,9 @@
 # `equivalence.csv` at Hard-A and Hard-B; the group folder's `group_tests.csv` (printed in the checks only).
 # Notebook 21 §4.
 #
-# **Caption notes.** Expected from the repository notes: 4 HET, 3 WT (the smallest p these allow is 0.057); the WT
-# light effect has the direction it has on Uniform (μ +0.36 Hard-A, +0.15 Hard-B, against about +0.06 for HET;
-# p 0.114). Why these sessions cannot test whether PPC is needed for updating: the criterion followed the
-# alternation partly at most (Fig 3.6), so there was little updating to disrupt.
+# **Caption notes.** 4 HET and 3 WT mice; 0.057 is the smallest p these allow. The checks print the medians. Read the
+# figure beside Fig 3.6: these sessions can test whether PPC is needed for updating only as far as the criterion
+# followed the alternation.
 
 # %%
 import sys

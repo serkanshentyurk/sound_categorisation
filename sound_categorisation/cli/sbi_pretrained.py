@@ -56,7 +56,7 @@ Written by `sc-sbi-pretrained`. Data: `{data}`. Networks: `{networks}`.
 |---|---|
 | `n_sessions`, `n_trials` | the sessions used and their answered trials. `sessions.csv` lists every session and why it was left out |
 | `winner` | BE or SC: the model with the lower update-matrix error, if `p_value` is below {alpha}; `Unclear` otherwise; `not fitted` with fewer than {min_sessions} sessions that qualify, or with stimuli on another scale |
-| `p_value` | paired Wilcoxon over {n_repeats} repeats of the comparison, each with new random draws on the same sessions: not how likely the animal is to be BE or SC. A second run with other draws gives another p. In two runs of the thesis's 18 mice no call with p below {unsure_low} changed; two of the others did, one mouse going from 0.12 to 0.003 |
+| `p_value` | paired Wilcoxon over {n_repeats} repeats of the comparison, each with new random draws on the same sessions: not how likely the animal is to be BE or SC. A second run with other draws gives another p |
 | `um_error_BE`, `um_error_SC` | the update-matrix error: parameters estimated from half of the sessions, the model simulated on the other half, mean squared difference between its update matrix and the animal's there. Both directions, mean over the repeats. Lower is better |
 | `um_error_floor` | the same error between the animal's own two halves. A correct model scores about this |
 | `um_error_no_history` | the same error for the animal's psychometric curve with no effect of the previous trial. A model that does not beat it adds nothing on these sessions |
@@ -67,12 +67,11 @@ Written by `sc-sbi-pretrained`. Data: `{data}`. Networks: `{networks}`.
 
 - **p between {unsure_low} and {unsure_high}: other random draws can change this call.** Do not rest a conclusion on it.
 - **neither model beats the curve with no trial history: the updating is too weak to show.** The winner is only the better
-  of the two. It is no sign of a wrong model: the right one did not beat the curve either in 14 of 108 simulated BE mice
-  with the thesis mice's parameters and trial counts.
+  of the two. It is no sign of a wrong model: the right one did not beat the curve either in 14 of 108 simulated BE mice.
 - **outside what the network was trained on.** The named statistics of the animal lie outside the central 99 % of the
-  simulations, so the network extrapolates, and the parameters are less certain than their intervals say. 16 of the
-  thesis's 18 mice have such a note, mostly for the side bias (`mu`, the midpoint of the psychometric curve) or for
-  `perseveration`: neither model has a parameter for these.
+  simulations, so the network extrapolates, and the parameters are less certain than their intervals say. Neither model
+  has a parameter for the side bias (`mu`, the midpoint of the psychometric curve) or for `perseveration`, so these two
+  can lie outside easily.
 
 ## The parameters
 

@@ -42,9 +42,7 @@ cross-validation, the lower-error model called when p < 0.05. The manuscript use
 seeds; here it is a paired Wilcoxon over seeds (grid search) or posterior-resampling repeats (SBI),
 see ``cv_utils.compare_models``. The seeds and repeats vary simulation noise and posterior samples,
 not the data split, so p covers that noise alone. A vote with p above 0.001 is not firm even so: the
-pooled SBI fits of the thesis's 18 mice, run again with other posterior samples (26 December 2026),
-changed two votes (p 0.12 became 0.003 for one mouse, 0.026 became 0.17 for the other) and none
-with p below 0.001.
+same fits with other posterior samples can change it.
 
 With ground truth (synthetic cohorts), ``consensus_correct`` is True/False for animals that were
 called (BE or SC) and NaN for Unclear / Split, so its mean is the accuracy among called animals;

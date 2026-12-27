@@ -25,8 +25,8 @@
 #
 # **Reads.** The `hard_predictions` runs of both cohorts (`runs.yaml`): `scores.csv`, `totals.csv`.
 #
-# **Caption notes.** Every panel shows the mice the bias check keeps (`KEEP_FLAGGED = False`): five blocked and six
-# daily mice on the real runs; the flagged mice are in the run's tables. The models have no overnight change. CRPS sums
+# **Caption notes.** Every panel shows the mice the bias check keeps (`KEEP_FLAGGED = False`); the flagged mice are in
+# the run's tables. The models have no overnight change. CRPS sums
 # (lower is better) are in the checks below.
 
 # %%

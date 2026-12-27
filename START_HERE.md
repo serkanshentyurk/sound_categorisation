@@ -34,7 +34,8 @@ cluster (Slurm)            model identification       →  ceph  $BEHAV_DATA_DIR
 | add my own animals | [New animals](#new-animals) |
 | identify the model as the thesis does, with the grid search too | [Model identification](#model-identification-cluster) |
 | use another project's trials, or give them ours | [docs/lab_csv.md](docs/lab_csv.md) |
-| read the opto or switch results | [docs/results_guide.md](docs/results_guide.md) |
+| read what the project has found | `RESULTS.md`, which is not in this repository ([Status](#status-december-2026) says where) |
+| read the tables and pages of an opto or switch run | [docs/results_guide.md](docs/results_guide.md) |
 | draw a thesis figure again | [figures/README.md](figures/README.md) |
 | look up a command | [docs/runs.md](docs/runs.md) |
 
@@ -198,8 +199,12 @@ sc-sbi-pretrained <data> --networks /ceph/akrami/Serkan/Head_Fixed_Behavior/Data
 - a behav_utils store, which is a folder: our snapshot ("Where things are" has its path), or an experiment you loaded
   with behav_utils, from whatever format your files have, and saved with `experiment.save('my_mice')`.
 
-`--networks` is the folder that holds `snpe_pooled_BE_uniform.pkl` and `snpe_pooled_SC_uniform.pkl`. The one above is on
-ceph, so the line works as it is on the cluster. On a laptop, copy the folder once and give the copy:
+`--networks` is the folder that holds `snpe_pooled_BE_uniform.pkl` and `snpe_pooled_SC_uniform.pkl`. **The one above is
+in Serkan's own folder on ceph**, the only copy that others can reach. The files are read-only since 26 December 2026. If
+that folder ever moves or goes, the line stops working for everyone, so copy it into your own data folder if you depend on
+it, and ask Serkan if it is not there.
+
+On the cluster the line works as it is. On a laptop, copy the folder once and give the copy:
 
 ```bash
 BEHAV_DATA_DIR=/ceph/akrami/Serkan/Head_Fixed_Behavior/Data sc-fetch networks 2026-12-thesis
@@ -231,14 +236,13 @@ What to know before you use the numbers:
 - `eta_relax` (BE) and `gamma` (SC) cannot be recovered from Uniform sessions. Do not interpret them.
 - The winner is one vote, not the thesis's call, which also asks a grid search (the next section). On simulated mice this
   vote called 13 % of the true SC mice BE, and 1 % of the true BE mice SC.
-- A call with a p-value between 0.001 and 0.2 is not firm: other random draws can change it. We fitted our 18 mice twice,
-  and two calls changed; one mouse went from p = 0.12 to 0.003. No call with p below 0.001 changed. The `note` marks them.
-- BE or SC wins against the other model only. In four of our 18 mice neither beats a curve with no trial history
-  (`um_error_no_history`): their updating is too weak to show in held-out sessions, and the `note` says so. It is no sign
-  of a wrong model: the right one failed this too in 14 of 108 simulated BE mice.
-- Expect a note that some statistics are outside what a network was trained on: 16 of our 18 mice have one, mostly for the
-  side bias (`mu`) or perseveration, for which neither model has a parameter. Their best parameters are less certain than
-  the 90 % intervals say.
+- A call with a p-value between 0.001 and 0.2 is not firm: other random draws can change it. The `note` marks these calls.
+- BE or SC wins against the other model only. It can happen that neither beats a curve with no trial history
+  (`um_error_no_history`): the animal's updating is then too weak to show in held-out sessions, and the `note` says so. It
+  is no sign of a wrong model: the right one failed this too in 14 of 108 simulated BE mice.
+- Expect a note that some statistics are outside what a network was trained on, such as the side bias (`mu`) or
+  perseveration, for which neither model has a parameter. The best parameters are then less certain than the 90 %
+  intervals say.
 
 **In a notebook:** [notebooks/01_pretrained_networks.ipynb](notebooks/01_pretrained_networks.ipynb) loads the networks and
 goes through one animal step by step, with figures. Fill in the two paths in its first code cell and run it. The same
@@ -342,9 +346,10 @@ A cohort member with no data yet is left out of the reports with a warning.
 | raw sessions | `$BEHAV_DATA_DIR/Raw/<animal>/SOUND_CAT_<animal>_<Y>_<M>_<D>/` | not needed |
 | genotypes | `$BEHAV_DATA_DIR/Raw/animal_metadata.json` | in the snapshot |
 | snapshot | `$BEHAV_DATA_DIR/Processed/behaviour/snapshots/sound_cat_store/` | `<X>/data/behaviour/snapshots/sound_cat_store/` |
-| SBI networks | `$BEHAV_DATA_DIR/Processed/snpe_networks/`; the thesis's, unchanged, in its `2026-12-thesis/` | `<X>/data/snpe_networks/` |
+| SBI networks | `$BEHAV_DATA_DIR/Processed/snpe_networks/`; the thesis's are in Serkan's own folder, `/ceph/akrami/Serkan/Head_Fixed_Behavior/Data/Processed/snpe_networks/2026-12-thesis/` (read-only) | `<X>/data/snpe_networks/` |
 | synthetic cohorts | `$BEHAV_DATA_DIR/Processed/synthetic_cohorts/` | `<X>/data/synthetic_cohorts/` |
 | results | `$BEHAV_DATA_DIR/Processed/results/<report>/<cohort>/<run>/` | `<repo>/results/<report>/<cohort>/<run>/` |
+| what the project has found, in words and numbers | `/ceph/akrami/Serkan/Head_Fixed_Behavior/Data/Processed/results/RESULTS.md` | `<repo>/results/RESULTS.md` |
 | cohorts, session types, presets | `config.yaml` in this repository | same |
 
 `<X>` is the folder that holds `repos/`: clone this repository into `<X>/repos/sound_categorisation` and
@@ -417,34 +422,29 @@ manuscript; ask Serkan or Athena Akrami for the current draft.
 
 ## Status (December 2026)
 
-- Expert phase, PPC (opto1 cohort, 5 HET and 4 WT): no large effect of silencing in HET animals, but the null
-  is only partly shown: against margins set in advance, about 2 of 5 HET animals are within the margin for the
-  criterion, accuracy and lapses, and every HET animal is unclear for the history statistics. Light alone
-  shifts the criterion in WT animals, and the side bias in both genotypes (notebook 20).
-- Adaptation (notebook 13): in the daily Hard-A/B alternation (opto1, six clean mice) the criterion followed
-  partly at most — on masking days about 0.4 of the way to the new normative criterion over trials 100–300,
-  with a 95 % interval from about 0 to 0.85; two mice went most of the way. In the blocks (behaviour1, five clean
-  mice, whole-block fits) one mouse followed every switch by about the normative amount, two partly, one until
-  its last block went one-sided and one the wrong way; Hard-A → Hard-B, which a slow upward drift would work
-  against, is the switch that tells following from drift. The post-shift prediction could not be tested
-  cleanly on either design.
-- Model identification on the 18 mice (the run of 30 November 2026 without SS12, notebooks 11 and 91): 14 BE, 4
-  unclear, no SC. Grid search agrees in 2 mice; the other 12 BE calls rest on SBI alone. The same fits with the last
-  session held out (split 2) do not confirm the calls, so they are tentative. It describes the animals; with no SC
-  call there is no BE/SC split of the opto effects. On 100 BE + 100 SC synthetic mice shaped like ours, the
-  consensus is right for 136 of the 154 calls it makes. The BE and SC fits score about the noise floor of the
-  held-out error, so the data can hardly separate them. The October 2026 run (12 BE, 3 SC, 4 unclear) is
-  superseded: its networks were conditioned on CV halves (2–3 sessions) outside their 4–6-session training design.
-- Hard sessions predicted from the Uniform fits (notebook 11 §6): both models under-predict the Hard-phase
-  criterion; SC is closer on the Hard-A − Hard-B shift, clearly in two of the five block mice. Whether a silenced
-  trial is remembered (notebook 20 §7): no reading is consistent with blocking, and most are too weak to test.
-- disRNN and the GRU (analysis 5, notebooks 14 and 15) are done on both splits, and the networks trained on all mice
-  were trained again without SS12 on 24 December. disRNNs are read at the end of training, the latents on the all-mice
-  network as Miller et al. (2023) read theirs, by their sigmas and update rules; the one-mouse disRNNs serve for fit
-  only.
-- The thesis's coded figures (chapters 1 to 6 and the appendix) are in `figures/`, built from the runs that
+**The results are not in the files here.** The repository is public and they are not published yet, so they are in
+`RESULTS.md`, outside git: on ceph `/ceph/akrami/Serkan/Head_Fixed_Behavior/Data/Processed/results/RESULTS.md`, on
+Serkan's laptop `<repo>/results/RESULTS.md`. Please keep it so: no number and no finding from the mice goes into a file
+here, a notebook's output, a figure or a commit message. What simulations say about how far a method can be trusted is
+fine.
+
+Done:
+
+- The opto battery on expert Uniform and on Hard (opto1 cohort, 5 HET and 4 WT), with the equivalence margins set in
+  advance, and whether a silenced trial is remembered on the next one (notebooks 20 and 21).
+- Adaptation when the distribution switches: the daily Hard-A/B alternation (opto1) and the blocks of days (behaviour1)
+  (notebooks 12 and 13).
+- Model identification on the 18 mice (the run of 30 November 2026, notebooks 11 and 91), and the same fits with the last
+  session held out (split 2). On 100 BE + 100 SC synthetic mice shaped like ours, the consensus is right for 136 of the
+  154 calls it makes. The October 2026 run is superseded: its networks were conditioned on CV halves (2–3 sessions)
+  outside their 4–6-session training design.
+- The Hard sessions predicted from the Uniform fits (notebook 11 §6).
+- disRNN and the GRU (analysis 5, notebooks 14 and 15) on both splits; the networks trained on all mice were trained
+  again without SS12 on 24 December. disRNNs are read at the end of training, the latents on the all-mice network as
+  Miller et al. (2023) read theirs, by their sigmas and update rules; the one-mouse disRNNs serve for fit only.
+- The thesis's coded figures (chapters 1 to 6 and the appendix), in `figures/`, built from the runs that
   `figures/runs.yaml` names.
-- Not done: the learning phase (state-space models), imaging. Networks for the Hard distributions are not planned:
-  the Hard sessions are predicted from the Uniform fits instead. The single-session network is
-  trained beside the pooled one but does not vote, since a single-session voter cannot reach p < 0.05 with ≤ 5
-  sessions; its per-session fits are exploratory.
+
+Not done: the learning phase (state-space models), imaging. Networks for the Hard distributions are not planned: the Hard
+sessions are predicted from the Uniform fits instead. The single-session network is trained beside the pooled one but does
+not vote, since a single-session voter cannot reach p < 0.05 with ≤ 5 sessions; its per-session fits are exploratory.

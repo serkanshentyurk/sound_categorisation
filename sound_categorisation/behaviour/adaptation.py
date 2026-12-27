@@ -9,9 +9,8 @@ How fast the criterion moves is measured one way everywhere (manuscript Fig. 5C,
                  so only the criterion is fitted (``pinned_pse``). The shape is the phase's own: one
                  4-parameter fit on the pooled trials of the phase (``phase_shape``), where a phase is a
                  block of days, or in the daily alternation every day of one distribution and session type
-                 (``phase_shapes``); the Uniform phase takes the expert-Uniform fit. Slope and lapses do
-                 change between phases in some mice, and one shape for all of them shows that change as a
-                 criterion shift. A fit that ends at ±1, the edge of the stimulus range, is not a
+                 (``phase_shapes``); the Uniform phase takes the expert-Uniform fit. Slope and lapses can
+                 change between phases, and one shape for all of them shows that change as a criterion shift. A fit that ends at ±1, the edge of the stimulus range, is not a
                  measurement (the mouse chose mostly one side, so its 50 % point is off the scale) and
                  counts as missing.
     curve        that criterion in running 50-trial windows, every 10 trials (``criterion_curve``)
@@ -21,7 +20,7 @@ How fast the criterion moves is measured one way everywhere (manuscript Fig. 5C,
     convergence  (criterion − before) / (normative − before): 0 = where it was, 1 = the normative criterion
                  of the new distribution at the animal's expert-Uniform sigma; not clipped (``convergence``)
     one number   ``convergence_100_300``: the mean over windows centred on trials 100-300 after the switch,
-                 inside the first day, so the slow drift across days hardly enters. It is the result for
+                 inside the first day, so a slow drift across days hardly enters. It is the result for
                  the daily alternation (five or six days per mouse and kind); a block of days is judged by
                  its whole-block fit instead (the switch report's ``block_convergence``).
 

@@ -74,7 +74,7 @@ marker on the summary pages means that permutation p < 0.05.
 
 **Masking-session contrast** — "flagged trials minus the rest, inside the masking sessions".
 The same computation on sessions where the laser was off. It should show nothing; it checks that the trial flag
-and the masking light are inert. (They are.)
+and the masking light are inert.
 
 **Between-session contrast** — "laser sessions minus masking sessions, using all trials of each".
 This asks whether whole sessions with the laser in play differ from whole sessions without it — for instance,
@@ -86,15 +86,13 @@ means that interval excludes zero.
 
 **Compensation contrast** — "laser-off trials of the laser sessions minus the unflagged trials of the masking
 sessions".
-Asks whether the animal's baseline moves in a session where a third of trials are lasered. In WT it does: the
-laser-off trials sit below the masking sessions by about as much as the laser-on trials sit above them — the
-animal offsets the light-driven push. Same statistical status as the between-session contrast (session
-bootstrap, no permutation, order caveat).
+Asks whether the animal's baseline moves in a session where a third of trials are lasered: an animal that offsets
+a push on the laser trials would show laser-off trials shifted the other way. Same statistical status as the
+between-session contrast (session bootstrap, no permutation, order caveat).
 
 **Delta of deltas** (in the CSVs, not on the summary pages) — "the within-session laser effect minus the
-within-masking flagged-trial effect". The idea was to subtract whatever the trial flag or masking light does
-from the laser effect. Since the masking-session contrast is null, this ends up equal to the within-session
-contrast and adds nothing; it is kept in the tables for completeness.
+within-masking flagged-trial effect". The idea is to subtract whatever the trial flag or masking light does
+from the laser effect. Where the masking-session contrast is null, it equals the within-session contrast.
 
 **Genotype comparison** — every contrast is computed per animal, then WT and HET animals are compared with a
 rank test on those per-animal numbers ("WT vs HET p" in the panel corner). With 4 WT and 5 HET the smallest p
@@ -111,14 +109,14 @@ Instead of pooling the six Hard-A sessions, these rows show every session in the
   sign day by day.
 - **Row 6** — the criterion again (the 50 % point), but fitted with the curve's slope and lapses held fixed, so
   only the criterion can move. The slope and lapses are those of the day's kind: all the animal's days of that
-  distribution and session type pooled (Hard-A masking days, say), because some mice change their lapses between
+  distribution and session type pooled (Hard-A masking days, say), because a mouse may change its lapses between
   the distributions, and one shape for all of them would show that as a criterion shift. This is the steadier
   estimate when sessions are short and noisy. A session where the fit ends at the edge of the stimulus range (the
   mouse chose mostly one side) has no value here.
 - The dotted vertical line is where the laser sessions end and the masking sessions begin.
 
-Two further numbers in `trajectory.csv` are **not** on the summary pages because they turned out to be
-uninformative at this cohort's trial counts and noise levels (they are on the per-animal PDFs):
+Two further numbers in `trajectory.csv` are **not** on the summary pages because one session has too few trials
+to pin them down (they are on the per-animal PDFs):
 
 - **τ (tau)** — from a fit of how the PSE moves *within* one session, τ is the number of trials it takes the
   criterion to get about two-thirds of the way to where it settles. A value near or above the session length
@@ -137,7 +135,7 @@ switch (laser days measured on their laser-off trials). After each switch the cr
 is fitted with the curve's slope and lapses held at those of its phase — the block, or all the days of one
 distribution and session type — in running 50-trial windows, and not clipped; a window where the fit ends at the
 edge of the stimulus range (the mouse chose mostly one side) is left out. Holding one shape (the Uniform one) for
-every phase would read a change of lapses between phases as a criterion shift: up to 0.09 in the blocked mice.
+every phase would read a change of lapses between phases as a criterion shift.
 
 The one number per mouse and kind of switch depends on the design. For days, `convergence_100_300` averages
 trials 100–300 after the switch: inside the first day, so a slow drift of the criterion across days hardly
@@ -145,8 +143,8 @@ enters; a mouse's five or six days of one kind are combined weighted by how far 
 almost nothing to converge to cannot swamp the average. For blocks, `block_convergence` compares the whole
 block's PSE with the previous phase's (each a 4-parameter fit on thousands of trials) and divides by how far the
 ideal observer's criterion moved: 1 = moved by the normative amount, 0 = did not move. The curve's numbers do not
-hold for one block: a mouse has one switch of each kind, the distance still to go can be 0.01–0.06, and a
-50-trial window moves by 0.3–0.6 either way. A block whose PSE lies outside the stimulus range is not a
+hold for one block: a mouse has one switch of each kind, the distance still to go can be small, and a 50-trial
+window moves by many times more from noise alone. A block whose PSE lies outside the stimulus range is not a
 measurement and is left empty.
 
 Page 1 is the bias check (`bias.csv`): every animal's Hard sessions in order, with accuracy, the criterion and

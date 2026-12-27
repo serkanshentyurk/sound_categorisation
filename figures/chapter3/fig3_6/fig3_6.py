@@ -26,9 +26,8 @@
 # **Reads.** The `switch_adaptation` runs of both cohorts (`runs.yaml`): `convergence.csv`, `animals.csv`,
 # `pre_post.csv`, `bias.csv`. Mice the bias check flags are left out.
 #
-# **Caption notes.** Real runs: daily 6 clean mice (SS16 flagged); masking days about 0.4, interval about 0 to 0.85
-# (the checks print it). The blocked curve is not shown: with one switch of each kind per mouse it swings between −1
-# and 2.
+# **Caption notes.** The checks print the clean mice and each kind of day's mean with its interval. The blocked curve
+# is not shown: with one switch of each kind per mouse it swings too widely to read.
 
 # %%
 import sys

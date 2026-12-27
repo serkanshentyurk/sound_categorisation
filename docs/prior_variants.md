@@ -53,10 +53,9 @@ Hence `gamma` 0.30 to 0.999 (uniform) and `sigma_update` unchanged.
 
 ## What the wider ranges gain and cost
 
-Gain, on the 19 expert mice (Uniform, pooled statistics; an animal is covered by a model when no
-statistic is outside the central 99 % of the model's simulations and a simulation lies nearby):
-BE covered 4 animals under `manuscript` and 13 under `learning`; SC 6 and 15; neither model 9 and 3.
-(`manuscript` from 2,000 draws per model, `learning` from 1,000.)
+Gain: both models cover more of our expert mice (Uniform, pooled statistics; an animal is covered by a model when
+no statistic is outside the central 99 % of the model's simulations and a simulation lies nearby). `sc-sbi-range`
+counts them per prior; the counts are in `RESULTS.md`, outside this public repository (START_HERE.md, "Status").
 
 Cost: positive recency is BE's signature under the manuscript prior. A BE that learns slowly has
 none, and an SC with `gamma` below about 0.5 and a broad update has some, so the wider ranges make the
@@ -85,20 +84,18 @@ update matrix separates the two there is a separate question.
 
 Two choice parameters shared by both models were tried in November 2026,
 `P(B) = (1 - lapse) * P_model(B at s_hat - bias) + lapse / 2`, with bias within ±0.4 on the stimulus
-axis and lapse 0 to 0.3, alone and together with the wider learning ranges. They did not bring the
+axis and lapse 0 to 0.3, alone and together with the wider learning ranges. They did not bring more
 animals inside the models, and the lapse cost BE accuracy it does not have to spare:
 
-| prior | BE covers | SC covers | neither | BE draws passing the accuracy rule |
-|---|---|---|---|---|
-| `manuscript` | 4 | 6 | 9 | 3.6 % |
-| `manuscript` + bias and lapse | 1 | 5 | 14 | 0.8 % |
-| `learning` | 13 | 15 | 3 | 11.4 % |
-| `learning` + bias and lapse | 4 | 14 | 5 | 3.3 % |
+| prior | BE draws passing the accuracy rule |
+|---|---|
+| `manuscript` | 3.6 % |
+| `manuscript` + bias and lapse | 0.8 % |
+| `learning` | 11.4 % |
+| `learning` + bias and lapse | 3.3 % |
 
-(19 expert mice, Uniform, pooled, 1,000 draws per model; the `manuscript` coverage from 2,000.) The
-positive psychometric midpoints that motivated the bias (16 of 19 animals, median 0.19) are inside
-what the models produce under `learning` without it. The parameters and the two variants that used them were
-removed from the code.
+(Uniform, pooled, 1,000 draws per model.) The side bias that the first parameter was for lies inside what the models
+produce under `learning` without it. The parameters and the two variants that used them were removed from the code.
 
 ## Running it
 

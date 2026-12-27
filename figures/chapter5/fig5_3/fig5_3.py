@@ -39,8 +39,8 @@
 #
 # **Caption notes.** The latents are read by eye, as Miller et al. read theirs; each is signed so that up means more B
 # choices. A and E draw only the open latents' rows (a closed latent carries nothing); every latent keeps its column.
-# E reads round 1's networks, so its chosen-strength graph is not B's network (round 2). D's sound lines overlap
-# where the latent reads only the previous choice.
+# E reads round 1's networks, so its chosen-strength graph is not B's network (round 2). In D, sound lines that
+# overlap mean that the latent does not read the previous sound there.
 
 # %%
 import sys

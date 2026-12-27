@@ -26,8 +26,7 @@
 #
 # **Caption notes.** Sessions were not randomised, so these contrasts carry everything that differs between the
 # session types (order, days), and the interval resamples whole sessions; with three to six sessions per set it is
-# rough (an interval meant to cover 95 % covers roughly 80-90 %). Expected from the 19 November run (repository
-# notes): compensation μ WT −0.24 against HET +0.06, p 0.11, not separated.
+# rough (an interval meant to cover 95 % covers roughly 80-90 %). The checks print each genotype's medians.
 
 # %%
 import sys

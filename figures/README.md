@@ -62,6 +62,8 @@ Building needs the runs on this machine (`sc-fetch results ...`). Figs 4.1 and 5
 - Run ids live in `runs.yaml`, nowhere else; `meta.json` records the ones each `data/` was built from.
 - Commit the notebooks without outputs (`make.py --strip`): outputs carry the real numbers, and the repository is
   public. A unit test fails on a notebook with outputs or a pair out of step.
+- The caption notes say how to read a figure, not what the mice did: the checks print that, and it belongs in
+  `RESULTS.md`, outside git (START_HERE.md, "Status").
 - `SC_NB_SYNTHETIC=1` reads the synthetic runs (`sc-make-synthetic-run`) and writes `data_synthetic/` and
   `<name>.synthetic.pdf`, which `--collect` skips: a synthetic figure never reaches Overleaf. That command trains no
   networks, so the figures that read their runs stop and say which one they miss: Figs 4.1-4.5, 5.2 and 5.3, table 4.1,

@@ -99,8 +99,7 @@ SBI_SESSIONS_RANGE = (2, 5)   # multi-session reps draw N ~ uniform{2..5} per si
                               # Nov 2026: (4, 6).
 SBI_TRAIN_T = (250, 600)   # trials per session of the multi-session reps: T ~ uniform{250..600} per
                            # session. 250 is the model_id preset's min_trials; some animals' sessions
-                           # pass 500 (two animals average 501 and 524 valid trials a session).
-                           # Until mid-Nov 2026: (250, 500). An int fixes T instead.
+                           # pass 500 valid trials. Until mid-Nov 2026: (250, 500). An int fixes T instead.
 SBI_SINGLE_T = (100, 600)  # the single-session network is also conditioned on half a session
                            # (inference.selection._condition_single), so it trains from 100 trials
 SBI_DESIGN_FEATURES = ('n_sessions', 'n_valid_trials')
@@ -126,7 +125,7 @@ SBI_TRAIN_DISTRIBUTIONS = ('uniform',)
 # the job grids. Widen these tuples to bring them back.
 # 'pooled' votes in the consensus; 'single' is reported beside it (per-session fits, exploratory).
 # 'moments' was trained until mid-Nov 2026: its between-session variances rest on 2-5 sessions, and
-# the animals vary across days more than a model with fixed parameters does.
+# an animal may vary across days in ways that a model with fixed parameters cannot.
 SBI_TRAIN_REPS = ('pooled', 'single')
 
 # Fast runs: used when --fast is passed on the command line (same code path, fewer draws)

@@ -23,8 +23,8 @@
 #
 # **Reads.** The `switch_adaptation` runs of both cohorts (`runs.yaml`): `switches/bias.csv`, `switches/animals.csv`.
 #
-# **Caption notes.** The rule is `adaptation.BiasRule`. Real runs: blocks 9 mice, biased SS01, SS08, SS11, SS13;
-# daily 7 mice, biased SS16 (the checks print the lists).
+# **Caption notes.** The rule is `adaptation.BiasRule`. Real runs: blocks 9 mice, daily 7 mice; the checks print the
+# biased ones.
 
 # %%
 import sys

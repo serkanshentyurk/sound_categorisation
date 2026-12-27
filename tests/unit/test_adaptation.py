@@ -32,8 +32,8 @@ from sound_categorisation.data.stimuli import sample_distribution
 from sound_categorisation.reports.tables import _qc
 
 SHAPE = (0.4, 0.05, 0.2)        # unequal lapses: the 50 % point sits ~0.1 above the location parameter
-# a mouse whose lapses change between phases (SS05's pooled fits, rounded): Uniform, Hard-A, Hard-B
-U_SHAPE, A_SHAPE, B_SHAPE = (0.45, 0.15, 0.03), (0.31, 0.20, 0.03), (0.46, 0.11, 0.20)
+# made-up shapes with lapses that change between phases: Uniform, Hard-A, Hard-B
+U_SHAPE, A_SHAPE, B_SHAPE = (0.4, 0.1, 0.1), (0.3, 0.25, 0.05), (0.4, 0.05, 0.25)
 SHAPE_COLUMNS = ['shape_sigma', 'shape_lapse_low', 'shape_lapse_high']
 
 
@@ -135,9 +135,9 @@ def test_a_block_is_judged_by_its_share_of_the_normative_shift():
 
 
 def test_each_block_is_fitted_with_its_own_shape():
-    """Lapses that change between blocks, the criterion's location fixed (SS05's pattern). With each block's shape
-    the 50 % point is read right; one shape for every block (the expert-Uniform fit, as before) reads the lapse
-    change as a criterion shift of ~0.08 between Hard-A and Hard-B."""
+    """Lapses that change between blocks, the criterion's location fixed. With each block's shape the 50 % point is
+    read right; one shape for every block (the expert-Uniform fit, as before) reads the lapse change as a criterion
+    shift between Hard-A and Hard-B."""
     mu = 0.15
     schedule = ([('Uniform', 'regular', mu, U_SHAPE)] * 6 + [('Hard-A', 'regular', mu, A_SHAPE)] * 8
                 + [('Hard-B', 'regular', mu, B_SHAPE)] * 8)

@@ -26,12 +26,8 @@
 # **Reads.** The `blocked_update` run (`runs.yaml`): `summary.csv` and `sessions.csv`. Notebook 20 §7.
 #
 # **Caption notes.** The light was on from stimulus onset to the response and off during feedback, so complete
-# blocking is an upper bound on what silencing could do. Expected from the repository notes for the 1 December run:
-# no reading consistent with blocking; of 30 HET readings (5 mice, 3 measures, 2 models) 21 too weak to test and 9
-# unclear; WT 8 too weak, 6 unclear, 4 not fully blocked (SS20); complete blocking would move recency and win-stay
-# by about −0.04 to −0.05 under BE and −0.03 under SC, lose-shift by −0.02 and −0.03 (HET medians), against
-# observed intervals of ±0.14 to ±0.22. The plan's "about −0.08 under BE" is checked against the medians printed
-# below.
+# blocking is an upper bound on what silencing could do. 30 HET readings: 5 mice, 3 measures, 2 models. The checks
+# print the verdict counts and the medians.
 
 # %%
 import sys

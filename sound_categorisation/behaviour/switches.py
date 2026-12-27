@@ -16,8 +16,8 @@ One number per mouse and kind of switch (``switch_tables(...)['animals']``), by 
     blocked  ``block_convergence``: the whole block's 4-parameter fit against the previous phase's, as a share
              of the normative shift (``adaptation.block_convergence``); empty when either PSE lies outside the
              stimulus range (the mouse chose mostly one side). A mouse has one switch of each kind, the
-             distance to go can be 0.01-0.06 and a 50-trial window moves by 0.3-0.6, so the curve's numbers do not
-             hold for one block; the curve stays as a description. A slow drift of the criterion across days
+             distance to go can be small and a 50-trial window moves by many times more, so the curve's numbers do
+             not hold for one block; the curve stays as a description. A slow drift of the criterion across days
              adds to Hard-B → Hard-A and works against Hard-A → Hard-B, so the latter is the check that drift
              cannot fake.
 

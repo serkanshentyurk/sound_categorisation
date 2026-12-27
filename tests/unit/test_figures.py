@@ -1,10 +1,11 @@
 """The thesis figures folder (``figures/``): its data/ tables keep every update-matrix field, the rows of the animals
 config.yaml leaves out are dropped from older runs, the register has the same entries in both modes, each figure's
-script and notebook hold the same cells, and no notebook carries outputs (the real numbers; the repository is
-public)."""
+script and notebook hold the same cells, and no notebook here or in ``notebooks/`` carries outputs (the real numbers;
+the repository is public)."""
 
 import importlib.util
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -142,6 +143,20 @@ def test_every_figure_is_a_pair_without_outputs():
         nb = json.loads(notebook.read_text())
         dirty = [i for i, c in enumerate(nb['cells']) if c['cell_type'] == 'code' and c.get('outputs')]
         assert not dirty, f'{folder.name}.ipynb has outputs (python figures/make.py --strip)'
+
+
+def test_no_notebook_in_git_has_outputs():
+    def git(*args):
+        return subprocess.run(['git', *args], cwd=FIGURES.parent, capture_output=True)
+
+    listed = git('ls-files', 'notebooks/*.ipynb')
+    if listed.returncode != 0:
+        pytest.skip('not a git checkout')
+    names = listed.stdout.decode().split()
+    assert 'notebooks/01_pretrained_networks.ipynb' in names and 'notebooks/dev/model_explorer.ipynb' in names
+    held = {n: json.loads(git('cat-file', 'blob', f':{n}').stdout) for n in names}  # git's copy: yours may have outputs
+    dirty = [n for n, nb in held.items() if any(c.get('outputs') for c in nb['cells'])]
+    assert not dirty, f'outputs in {dirty}: jupyter nbconvert --clear-output --inplace <notebook>, then git add it'
 
 
 @pytest.mark.skipif(importlib.util.find_spec('jupytext') is None, reason='jupytext not installed')

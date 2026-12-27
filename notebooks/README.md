@@ -21,7 +21,7 @@ on the Hard phases.
 | `14_disrnn` | what the mice carry from trial to trial (analysis 5): the disRNN and GRU sweep and the strengths chosen; their scores beside BE and SC (error over the noise floor, held-out likelihood); the all-mice network's latents as Miller et al. (2023) read them: per copy what feeds them (the sigmas), their update rules in the paper's format with their split into choice, category and outcome, across strengths, and each mouse's choice rule, timescale and choice weight per fold (the one-mouse disRNNs for fit only); the update matrices side by side; after errors, whether the next choice leans towards the previous choice or the previous category, beside BE, SC and the networks | `disrnn/<cohort>/latest/session/` (`curves.csv`, `chosen.csv`, `summary.csv`, `matrices.csv`, `after_errors.csv`, `matrices_post_error.csv`, `latents/`) |
 | `15_disrnn_synthetic` | analysis 5's synthetic check (step 7) on 20 BE and 20 SC synthetic mice: training length, fit and open bottlenecks against the strength by true model (Miller et al. 2023, Fig. A3), the scores beside the true model's, the latents against the true model's log-odds at the boundary, beside how far the previous trial alone gives it, the all-mice network's latents read as in 14, by true model; after errors by true model; what round 1 settled and round 2 decides | `disrnn/synthetic_uniform_learning_k100_first20/latest/session/` (as 14), `noise_floor/<that cohort>/latest/`; the cohort's truths |
 | `20_opto_expert` | PPC inactivation in experts, the light itself (light-artefact report), ALM specificity, WT vs HET, equivalence; whether a silenced trial is remembered on the next one (each animal's fitted models with learning blocked on laser trials, against the observed post-laser effect) | `opto_contrasts/…/latest`, `light_artefact/…/latest`, `blocked_update/…/latest` |
-| `21_opto_hard` | opto on the Hard phases and the per-session trajectory (partial adaptation at most to disrupt) | `opto_contrasts/<cohort>/latest` |
+| `21_opto_hard` | opto on the Hard phases and the per-session trajectory | `opto_contrasts/<cohort>/latest` |
 | `90_sbi_feature_selection` | appendix: choosing the SBI summary-statistic vector (simulates; slow; cached) | nothing |
 | `91_sbi_validation` | appendix: SBI networks against the current code, calibration and coverage, parameter and model recovery (synthetic cohort, both consensus rules), the real animals' σ and calls | `model_identification/synthetic_uniform_learning_k100/latest` (`tables/`, `network_check/`) |
 | `dev/` | model explorers, not maintained against the current API | — |
@@ -66,5 +66,6 @@ notebook 40's figures moved there on 20 December 2026.
 Runs made before 24 December 2026 still hold SS12, which every analysis leaves out since (`config.yaml`,
 `custom.excluded_animals`): `11` and `91` show its row; the thesis figures drop it.
 
-`SC_NB_RUN=<run_id>` pins a run instead of `latest`. Outputs are not committed (strip before commit:
-`jupyter nbconvert --clear-output --inplace notebooks/*.ipynb`, or `nbstripout`).
+`SC_NB_RUN=<run_id>` pins a run instead of `latest`. Outputs are not committed: they carry the real numbers, and the
+repository is public (strip before commit: `jupyter nbconvert --clear-output --inplace notebooks/*.ipynb`, or
+`nbstripout`). A unit test fails if git holds one with outputs.

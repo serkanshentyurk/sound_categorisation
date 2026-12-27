@@ -29,13 +29,10 @@
 # `choice_by_bin.csv`, and the group folder's `group_tests.csv` (WT against HET per set, printed in the checks).
 # Notebook 20 §3.
 #
-# **Caption notes.** The comparison of the WT shift at PPC with the WT shift at ALM is descriptive (4 WT mice):
-# the run's `site_dod` is masking sessions − ALM, not PPC laser − ALM, so it does not test whether the shift needs
-# laser light at PPC; the checks print it for reference only. Expected from the repository notes: the WT shift at
-# PPC (μ +0.19 in the opto-contrasts run, all four WT above all five HET), a criterion of about 0.04 at ALM; masking
-# sessions do not reproduce it; the HET criterion moves a lot at ALM (medians 0.94 unilateral, 1.16 bilateral), so
-# silencing itself works in these mice, at ALM at least. The run predates the bin-centre fix of 11 December (`centre` was the
-# equal-width centre); on Uniform the two nearly coincide.
+# **Caption notes.** Comparing the WT mice at PPC with the WT mice at ALM is descriptive (4 WT mice): the run's
+# `site_dod` is masking sessions − ALM, not PPC laser − ALM, so it does not test whether an effect needs laser light
+# at PPC; the checks print it for reference only. The run predates the bin-centre fix of 11 December (`centre` was
+# the equal-width centre); on Uniform the two nearly coincide.
 
 # %%
 import sys

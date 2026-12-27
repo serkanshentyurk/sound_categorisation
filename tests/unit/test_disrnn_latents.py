@@ -105,9 +105,8 @@ def test_graph_partly_open_links(_close):
 
 def test_graph_links_between_their_boxes(_close):
     """Fig. 4.8 E draws three graphs across the page with small box text: every link must still run from the edge of
-    its source's box to the edge of its target's (no point of it under either), under the boxes. The network is the
-    real one at the chosen strength: one latent, the previous choice partly open into it (a level link from the
-    widest box)."""
+    its source's box to the edge of its target's (no point of it under either), under the boxes. The network has one
+    latent with the previous choice partly open into it (a level link from the widest box)."""
     obs = np.full((3, 3), SHUT)
     obs[1, 0] = 0.45                                                          # prev_choice -> 0: partly open
     b = latents.bottleneck_table(_params([OPEN, SHUT, SHUT], obs, np.full((3, 3), SHUT), [0.25, SHUT, SHUT],

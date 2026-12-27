@@ -3,6 +3,12 @@
 
 ## Unreleased
 
+- **Results out of the files, and a licence (26 December 2026).** No number changes. The repository is public and
+  the results are not published yet, so everything found in the real mice is out of the documents, the
+  notebooks' text, the figures' caption notes, the comments and this changelog, and `figures/talk/` is gone. It is in
+  `RESULTS.md`, outside git (START_HERE.md, "Status"). Licence: Apache-2.0, as behav_utils (`LICENSE`). START_HERE says
+  that the trained networks are in Serkan's own folder on ceph. A test keeps the outputs of `notebooks/` empty, as it did
+  those of `figures/`.
 - **The pretrained networks on any animals, in one line or in a notebook (26 December 2026).** No number changes.
   `sc-sbi-pretrained DATA --networks FOLDER` fits BE and SC to every animal of a lab-format CSV or a behav_utils store
   with the two trained pooled networks, and gives each animal's best parameters under both models, their held-out
@@ -18,10 +24,9 @@
   project could have failed from then on. `pyproject.toml` and both lock files install v1.2.1.
 - **The pretrained line says when a call is not firm (26 December 2026).** No number changes. `sc-sbi-pretrained` ran on
   the thesis's 18 mice beside the run their calls come from: the same sessions and trials, update-matrix errors within
-  3 %, but two of 18 calls changed, because the thesis's posterior draws were not seeded (SS06 from p = 0.12 to 0.003,
-  SS14 from 0.026 to 0.17). No call with p below 0.001 did. The `note` now marks a call with p between 0.001 and 0.2, and
-  an animal whose no-history reference neither model beats (four of the 18: weak updating; the right model fails this too
-  in 14 of 108 simulated BE mice). START_HERE, ARCHITECTURE, LLM_CONTEXT, notebooks 01, 11 and 91 and
+  3 %, but a call with p above 0.001 can change, because the thesis's posterior draws were not seeded. The `note` now
+  marks a call with p between 0.001 and 0.2, and an animal whose no-history reference neither model beats (weak updating:
+  the right model fails this too in 14 of 108 simulated BE mice). START_HERE, ARCHITECTURE, LLM_CONTEXT, notebooks 01, 11 and 91 and
   `inference/consensus.py` no longer say that a significant call is stable under simulation noise. START_HERE has the time
   measured on the cluster. `tests/fit/test_pretrained.py` is renamed `test_pretrained_networks.py`: a second test file of
   the same name stopped a plain `pytest`.
@@ -31,8 +36,8 @@
   whose dates Excel has rewritten: read as they stand, day and month could be swapped and the sessions' order wrong.
 - **Documents brought up to date (26 December 2026).** START_HERE gains a table of what to open for what, a section on
   the pretrained networks, and a Status that has SS12 left out (18 mice) and disRNN done; LLM_CONTEXT's calls and open
-  work likewise. START_HERE, LLM_CONTEXT, the results guide, the switch report's README and notebook 13 no longer state
-  a slow upward drift of the criterion as a fact, as the figure captions stopped doing on 23 December. SETUP's
+  work likewise. START_HERE, LLM_CONTEXT, the results guide, the switch report's README and notebook 13 speak of a slow
+  upward drift of the criterion as a possibility only, as the figure captions do since 23 December. SETUP's
   troubleshooting installs behav_utils v1.2.0, not v1.0.0. Fig 3.1's notes say 18 mice; `figures/README.md` lists the
   figures that the synthetic runs cannot build. `figures/make.py` shows a figure's warnings.
 - **Figs 5.2 and 5.3 print split 2's numbers; no false warning (26 December 2026).** No number or figure changes.
@@ -45,8 +50,7 @@
   all-mice disRNN runs `2026-12-24_1402_60caaf8_no-ss12` (split 1) and `2026-12-24_1402_60caaf8_no-ss12-split2`
   (split 2), trained on the 18 mice with `sc-disrnn-train --disrnn-only`, and the GRU-only runs
   `2026-12-24_1402_60caaf8_gru-no-ss12` and `2026-12-24_1402_60caaf8_gru-no-ss12-split2`, also on the 18 mice. Every
-  setting is that of the runs they replace, and they chose the same strengths and GRU sizes. Figs 4.5, 5.2 and 5.3
-  and Appendix sweep build from them. Table 2.1's caption gives `config.yaml`'s reason for each mouse it leaves out
+  setting is that of the runs they replace. Figs 4.5, 5.2 and 5.3 and Appendix sweep build from them. Table 2.1's caption gives `config.yaml`'s reason for each mouse it leaves out
   (SS12: no genotype recorded). Appendix overfitting's notes no longer say that it draws the GRU: its run's one-mouse
   GRUs are of the GRU's first design, and the GRU-only runs train the all-mice network alone; the figure is unchanged.
 - **SS12 left out of every analysis (24 December 2026).** `config.yaml` names the animals left out
@@ -102,12 +106,12 @@
   `genotype_handles` and the palettes); `behaviour.contrasts.verdict_counts` counts the verdicts; and
   `reports.tables.read_tables` reads every per-animal table of a run as one frame, which the summary pages now use
   in place of their own reader. The light-artefact run's `site_dod` is masking sessions − ALM, so it cannot show
-  that the WT criterion shift needs laser light at PPC: Fig 6.3 sets the WT shift at PPC beside the WT shift at
-  ALM and reads the comparison descriptively.
+  whether an effect of the light needs laser light at PPC: Fig 6.3 sets the WT mice at PPC beside the WT mice at ALM
+  and reads the comparison descriptively.
 
 - **Fig 3.6 C without the drift label (23 December 2026).** No number changes. The label "(drift works against)"
-  under Hard-A → Hard-B is gone, and the captions of Figs 3.4–3.6 no longer claim a slow upward drift: within the
-  blocks (Fig 3.5 A) the clean mice's criterion shows none (last session minus first −0.13 [−0.38, +0.13]).
+  under Hard-A → Hard-B is gone, and the captions of Figs 3.4–3.6 no longer claim a slow upward drift; Fig 3.5's checks
+  print the drift within the blocks.
 
 - **Chapter 3's figures (23 December 2026).** No number changes. `figures/chapter3/fig3_1` to `fig3_6`: expert
   behaviour on Uniform and its trial history from the snapshot (notebook 10's mice and fits, with the midpoints'
@@ -302,8 +306,7 @@
   changes.
 - **Bottleneck graphs: no link hidden under the boxes (11 December 2026).** `plotting.disrnn.plot_graph` stopped each
   link 14 pt from the centres of its two boxes, so in a narrow panel, as in the three graphs of Fig 4.8 E, a link
-  between a wide box and a near one ran under the boxes: the real run's chosen strength showed no link from the
-  previous choice into its latent. Each link now runs from the edge of one box to the edge of the other (the boxes
+  between a wide box and a near one ran under the boxes and could not be seen. Each link now runs from the edge of one box to the edge of the other (the boxes
   are placed before the links are drawn), still under any other box it crosses. Only the drawing changes.
 - **Chapter 4 figures: fixes after the first real run, and print size (11 December 2026).** Three errors in the first
   real run's figures, all in the drawing. Fig 4.8 B and E left out links that are partly open (sigma 0.3 to 0.9), so a
@@ -349,13 +352,10 @@
   `SC_NB_SYNTHETIC`), in the table and in a new section 3, which counts the animals whose interval lies above 0,
   below 0 or across it. The aborted-trial fix of 29 November did not change this notebook: its `filter_trials`
   call has always dropped aborts.
-- **After errors: the result and corrected texts (10 December 2026).** Text only: nothing computed changes. On the
-  rescored runs the mice repeat their previous choice after an error more than BE and SC do at their fits (median
-  +0.06 over the 19 mice, against about 0 and -0.07; paired Wilcoxon p = 0.002 and about 1e-4), and the all-mice
-  network more than the mice (+0.10); on the synthetic cohort each model's mice match their own model's plays. The
-  texts had quoted where BE and SC sat over the priors (BE well below 0 after errors, SC near 0); at the fits BE sits
-  near 0 and SC below it, so notebooks 14 (sections 5 and 6) and 15 (section 7, What it settles), the
-  `disrnn/score.py` docstring and LLM_CONTEXT now say so. They also state what the number cannot say: a habit of
+- **After errors: corrected texts (10 December 2026).** Text only: nothing computed changes. On the synthetic cohort
+  each model's mice match their own model's plays. The texts had quoted where BE and SC sat over the priors, not at the
+  mice's fits; notebooks 14 (sections 5 and 6) and 15 (section 7, What it settles), the `disrnn/score.py` docstring and
+  LLM_CONTEXT now read the models at the fits. They also state what the number cannot say: a habit of
   repeating choices and a slowly drifting side bias give the same number. A lag analysis would separate them; it is
   not run for the thesis (agreed 10 December), so notebook 14 gives the agreed wording with that caveat.
 - **The after-errors check, behav_utils 1.2.0 (9 December 2026).** Every scored update matrix is post-correct, where
@@ -388,8 +388,7 @@
   (bottleneck heatmaps, graphs, update rules) and mentions its three copies' agreement only in passing; the signature
   count of 6 December was our own, and it failed on the synthetic check: every copy of the all-mice network there has
   one latent of the same make, but its previous-choice and outcome inputs sit at sigma 0.29-0.38, either side of the
-  0.3 threshold, so its signature flipped between copies and nothing counted (the real mice's latent counted only
-  because its inputs sit clear of 0.3). `held_signatures`, `count_latents`, `held.csv` and `latents.csv`'s `counted`
+  0.3 threshold, so its signature flipped between copies and nothing counted. `held_signatures`, `count_latents`, `held.csv` and `latents.csv`'s `counted`
   are gone (`sc-disrnn-latents` removes an old `held.csv`); the signature stays, reported. New in `disrnn.latents`:
   `input_table` (each open latent's own sigma and the sigma of each thing that can feed it, as numbers),
   `strengths_below` (the chosen strength and the next weaker ones, as the paper reads its rats across strengths),
@@ -491,13 +490,10 @@
   result with `read_cv_result`, which puts a placeholder where a module is missing (the numbers are plain), and new
   metadata stores the versions as plain strings. `tests/unit/test_cv_utils.py` writes a result with a module that
   is gone when it is read.
-- **LLM_CONTEXT.md and START_HERE.md with the numbers after the abort fix (2 December 2026).** The calls, range
-  check, noise floor, Hard predictions and silenced-trial memory are now those of the runs of 30 November and
-  1 December (`model_identification/all-mice/2026-11-30_1603_92f93bc` and the runs that read its fits). Two
-  statements changed with them: SC is no longer closer on block convergence for all five block mice (SC for SS04,
-  SS05 and SS07, BE for SS06, SS09 a tie), and BE now predicts about as large a Hard-A − Hard-B shift as SC for
-  three of the five, so SC is clearly closer on it only for SS04 and SS07. The commands' examples name that run
-  instead of October's.
+- **LLM_CONTEXT.md and START_HERE.md after the abort fix (2 December 2026).** The calls, range check, noise floor,
+  Hard predictions and silenced-trial memory are now those of the runs of 30 November and 1 December
+  (`model_identification/all-mice/2026-11-30_1603_92f93bc` and the runs that read its fits). The commands' examples
+  name that run instead of October's.
 - **Commands exit 0 (1 December 2026).** `sc-hard-predictions`, `sc-blocked-update`, `sc-noise-floor` and
   `sc-disrnn-choose` returned their output folder from `main`, which the console script turns into exit status 1
   (`sys.exit(path)` prints the path and exits 1): a `&&` chain stopped after the first of them, as the
@@ -590,8 +586,8 @@
   the October networks were a first attempt that the thesis does not describe. Notebook 91 loses its October
   validation section, says why the single-session network has no vote (one pair per session, at most 5: the exact
   Wilcoxon's smallest p is 0.0625) and where the network checks are (`<run>/network_check/`). Notebook 11 gives the
-  validation cohort's size, 100 + 100. `LLM_CONTEXT.md`: 9 of 19 calls unchanged against the October run (not 8)
-  and no mouse SC in both; the grid over the SBI prior listed among the departures from the manuscript.
+  validation cohort's size, 100 + 100. `LLM_CONTEXT.md`: the comparison with the October run's calls corrected; the grid
+  over the SBI prior listed among the departures from the manuscript.
   `--october-validation` stays: it compares any older validation run.
 - **Notebook 91 reads each network's SBC at its own full data** (5 sessions for pooled, 1 for single): it assumed 5
   for every network and stopped at the single network, whose SBC is at one session. The CV-halves panel lists only
@@ -665,13 +661,11 @@
 - **`no_learning` renamed `no_history`** in `noise_floor.csv`, `noise_floor_sessions.csv`, `floor_ratios` and the plot: the
   reference's curve is fitted on choices the animal made while updating, so it carries the average of that updating;
   it lacks only the dependence on the previous trial, which is what the update matrix measures. Rerun
-  `sc-noise-floor`. First real run (all-mice, 6fd4a93): the no-history reference scores a median 1.20 times the floor
-  on the session split, above 1.35 in 6 of 19 mice, and 1.11 within sessions (above 1.35 in 4).
+  `sc-noise-floor`.
 - **Laser days in the trajectory on laser-off trials.** `compute_trajectory` measured every session on all trials,
   so a laser day's criterion and the shape of the laser days included the laser-on trials, while the switch
   report measures a laser day on its laser-off trials, as the docs said both did. On the opto cohort's battery
-  (6fd4a93) the two reports agreed exactly on masking days and differed on laser days by a median 0.26 in a day's
-  convergence. One rule now (`adaptation.measured_trials`: laser-off trials on a laser day, all trials otherwise),
+  (6fd4a93) the two reports agreed exactly on masking days and differed on laser days. One rule now (`adaptation.measured_trials`: laser-off trials on a laser day, all trials otherwise),
   the trajectory's default (`trials='auto'`) and the switch report's; the shapes of a laser phase are fitted on
   the same trials. The battery's trajectory pages need a rerun; its contrasts are untouched.
 - **Noise floor for the held-out error** (thesis analysis 1, agreed 18 November 2026). `sc-noise-floor --cohort C`
@@ -692,36 +686,31 @@
   - The criterion is fitted with the slope and lapses of its phase, not the expert-Uniform ones: one 4-parameter
     fit on the phase's pooled trials (`phase_shape`), a phase being a block of days or, in the daily alternation,
     every day of one distribution and session type (`phase_shapes`; laser days on laser-off trials); the Uniform
-    phase keeps the expert-Uniform fit, and the criterion before a switch takes the previous phase's shape. Some
-    blocked mice change their lapses between phases (SS05: lower lapse 0.20 in Hard-A, upper 0.20 in Hard-B), and
-    one shape for every phase read that as a criterion shift: −0.09 on SS05's Hard-A − Hard-B, −0.08 on SS09's first
-    switch, −0.04 on SS07; 0.02 or less in the opto mice. In simulation with SS05's shapes the expert shape reads
-    Hard-A − Hard-B as −0.235 against a true −0.162; each phase's shape reads −0.148 (six seeds). The cost is
+    phase keeps the expert-Uniform fit, and the criterion before a switch takes the previous phase's shape. A mouse may
+    change its lapses between phases, and one shape for every phase reads that as a criterion shift: in simulation (six
+    seeds) the expert shape reads a Hard-A − Hard-B of −0.162 as −0.235; each phase's shape reads −0.148. The cost is
     precision: Hard stimuli sit near the boundary and pin the lapses down loosely, so a phase's shape carries its
     own error. In simulation of opto-like mice (lapses the same in every phase, 400 trials a day, 40 mice per
     case) neither rule is biased, and the per-mouse spread of `convergence_100_300` (robust SD) goes from 0.16 to
     0.19 on masking days at half-following, 0.09 to 0.13 at full following, 0.30 to 0.45 on laser days with no
-    following. For the opto mice the old shape's bias was 0.02 or less, so for days the two rules are close; for
-    blocks the bias was the larger error. The shapes are
+    following. For days the two rules are close; for blocks the bias was the larger error. The shapes are
     in `trajectory.csv` (`shape_*`) and `switches.csv` (`pre_shape_*`, `shape_*`). The bias check keeps the
     expert-Uniform shape (a coarse |criterion| > 0.4 screen; the excluded mice do not move with the method).
   - Blocks: the result per mouse is `block_convergence` (`pre_post.csv`, `animals.csv`): the whole block's pooled
     PSE − the previous phase's, over the normative shift, from 4-parameter fits on thousands of trials; empty when
     either PSE lies outside ±1. The curve's `convergence_100_300` and `convergence_final` are no longer given per
-    mouse for blocks (one switch per kind, spans of 0.01–0.06 against window noise of 0.3–0.6 put them between
-    −3.6 and +7.8); the curve stays as a description (the mean over mice, no interval). The blocked speed page shows
-    `block_convergence` by direction, Hard-A → Hard-B being the switch the slow upward drift works against. `SwitchResult.normative_from`;
+    mouse for blocks (one switch per kind, and a span that can be small against the noise of a window); the curve stays
+    as a description (the mean over mice, no interval). The blocked speed page shows `block_convergence` by direction,
+    Hard-A → Hard-B being the switch that a slow upward drift would work against. `SwitchResult.normative_from`;
     `switches.block_table`; `meta.json` records `criterion_shape: phase`.
   - `compute_switch(shape=…)` is now `expert_shape=…` (the Uniform phase's shape); the switch report's
     `sessions.csv` drops `pse_fixed` (the bias check's column lives in `bias.csv`).
   - The blocked before/after page counts only the blocks whose PSEs lie inside ±1, as `block_convergence` does
     (the others drawn dotted and named), and puts each number on its own title line (they ran into each other).
-    First real runs on this measure (b194525): days, masking 0.41 [−0.04, 0.85], laser 0.24 [−0.15, 0.62] over
-    six mice (0.39 and 0.24 with the expert shape); blocks unchanged (whole-block fits do not use the shape).
+    Blocks are unchanged by the shape (whole-block fits do not use it).
   - Notebook 13 (Fig 3.6) shows days by `convergence_100_300` and blocks by `block_convergence`; its curve panel
-    shows the days alone (on the real tables the blocked curve swung between −1 and 2 and hid them); notebook 21,
-    START_HERE and the notebooks README reword the claim: the opto mice followed the daily switch partly at most,
-    and in the blocks one clean mouse followed, two partly, one until one-sided, one the wrong way.
+    shows the days alone (the blocked curve swings widely and hid them); notebook 21, START_HERE and the notebooks
+    README reword the claim to match.
   - `reports/summary.py` skips header-only CSVs when gathering tables (pandas' FutureWarning on empty frames).
 
 - **One adaptation measure for both Hard designs; the timescale analysis removed** (agreed 18 November 2026).
@@ -734,11 +723,11 @@
   are combined weighted by |normative − before| (`pool_convergence`); in simulation the plain mean of the ratios
   read a half shift as 0.42 and no shift as −0.13, this gives 0.49 and 0.01.
   - Fixed: the switch report's shape-fixed methods (`pinned`, `pinned_running`) set the fitted location parameter
-    of each window against a 50 % point before the switch; with unequal lapses no change then read anywhere from
-    −0.97 to +0.75 on the behaviour1 switches. Both sides are now 50 % points with one shape per animal (the expert-Uniform fit,
+    of each window against a 50 % point before the switch; with unequal lapses no change then did not read as 0.
+    Both sides are now 50 % points with one shape per animal (the expert-Uniform fit,
     no longer a 250-trial pre-switch fit, whose upper lapse reached its 0.5 bound in some mice).
   - Fixed: `toward_pre` (overnight) was signed by the end-of-session value it is measured from, so noise alone
-    made it positive (+0.06 to +0.20 in simulation at these mice's noise; the clean behaviour1 mice read +0.12).
+    made it positive (+0.06 to +0.20 in simulation at these mice's noise).
     It is now signed by the direction of the switch, and pairs at the edge are missing. Notebook 12's overnight
     panel counted the sum of the values as a number of pairs; it counts pairs.
   - The switch report handles the daily alternation: `hard_design` per animal (median run of days on one
@@ -746,7 +735,7 @@
     laser day measured on laser-off trials (its own and the day before's); `switch_kind` = first / novel / return
     for blocks, first day / laser day / masking day / mixed day for days. New tables `animals.csv` (one number per
     animal and kind) and `bias.csv`; a speed page per design (the curve with 95 % t intervals over mice, the number
-    per mouse, and for blocks where the Hard-A → Hard-B block ends, the switch the slow upward drift works
+    per mouse, and for blocks where the Hard-A → Hard-B block ends, the switch a slow upward drift would work
     against). The manuscript recipe stays for comparison, with the normative criterion at the expert-Uniform sigma.
   - One bias check, `bias_sessions` (every Hard session on laser-off trials, `BiasRule`), used by the switch
     report and the battery (`compute_trajectory(bias=True)`, `Trajectory.bias`); each report used to apply the rule
@@ -757,7 +746,7 @@
     `convergence_final` is over the session's last 250 trials. The per-animal trajectory page shows
     `convergence_100_300`, summary row 6 the 50 % point.
   - Removed: `behaviour/timescale.py`, `plotting/timescale.py`, `reports/timescale.py`, `sc-reports timescale` and
-    its tests (the session-level memory model could not pin the memory down: 2 of 16 mice). Notebook `13_timescale`
+    its tests (the session-level memory model could not pin the memory down). Notebook `13_timescale`
     is replaced by `13_adaptation_speed` (Fig 3.6 from one switch run per cohort). The synthetic switch run holds
     the blocked and the daily animals.
 - **Training sets saved beside the networks** (agreed 17 November 2026). `sc-sbi-train` writes each network's
@@ -788,7 +777,7 @@
     session of 100–600 trials (its held-out test conditions on half-sessions), 200,000, no accuracy rule (for one
     session the rule is readable from the accuracy statistic, and half-sessions are not selected by it).
     Moments is no longer trained: its between-session variances rest on 2–5 sessions, and under `learning` it
-    covered 10 (SC) and 3 (BE) of 19 animals against 15 and 13 for pooled.
+    covered fewer animals than pooled.
   - *Consensus:* grid search and pooled SBI vote; the single-session network is listed beside them
     (`SBI-single-UM_be` / `_sc` / `_lower` / `_lower_pvalue`) without a vote, and the summary prints every
     method's mean held-out error. `sc-sbi-sbc` covers pooled at 5 / 3 / 2 sessions and single at 1 (8 tasks).
@@ -813,22 +802,20 @@
   were trained on) and `learning` (the same four parameters with wider learning ranges: BE `eta_learning` 0.005
   to 0.9 and `eta_relax` 0.001 to 0.4, drawn uniformly in the logarithm; SC `gamma` 0.30 to 0.999). The wider
   ranges come from a scan of the simulator, recorded in the doc.
-  Why: `sc-sbi-range` put 9 of 19 expert mice outside both models under the trained ranges (Uniform, pooled).
+  Why: under the trained ranges `sc-sbi-range` found expert mice that neither model covers (Uniform, pooled).
 - **`sc-sbi-range --prior {manuscript,learning,all}`**: the range tables under a prior variant, written to
   `<run>/range/<D>/<prior>/` (a table made before the variants is in `<run>/range/<D>/`: move it into
   `manuscript/`). New per prior: `recognised.csv`, the share of each model's draws that a classifier trained on
   other draws of both models calls that model (every draw; draws passing the accuracy rule). `comparison.csv`
   and `comparison_animals.csv` beside the variants put them side by side: how many animals each prior covers
   per model, how well each model's draws are recognised, and which models cover each animal.
-  Result when added (19 expert mice, Uniform, pooled; `learning` from 1,000 draws per model, `manuscript` from
-  2,000): animals covered by BE / SC / neither were 4 / 6 / 9 under `manuscript` and 13 / 15 / 3 under
-  `learning`; BE's passing draws were recognised 0.92 and 0.59. The wider ranges cover the animals, and where
-  the animals are, a slowly learning BE and SC give the same statistics.
+  When added (Uniform, pooled; `learning` from 1,000 draws per model, `manuscript` from 2,000), `learning` covered
+  more of the expert mice under both models; BE's passing draws were recognised 0.92 under `manuscript` and 0.59 under
+  `learning`: where the animals are, a slowly learning BE and SC give the same statistics.
 - **Tried and removed: a side bias and a lapse** shared by both models
   (`P(B) = (1 - lapse) * P_model(B at s_hat - bias) + lapse / 2`), with the prior variants `nuisance` and `wide`.
-  They did not bring the animals inside the models (BE / SC / neither: 1 / 5 / 14 on the trained ranges, 4 / 14 /
-  5 on the wider ones) and the lapse cost BE accuracy it cannot spare. `docs/prior_variants.md` keeps the
-  table. The models are unchanged from before; `tests/unit/test_models.py` now pins their choices.
+  They did not bring more animals inside the models, and the lapse cost BE accuracy it cannot spare.
+  `docs/prior_variants.md` keeps a table. The models are unchanged from before; `tests/unit/test_models.py` now pins their choices.
 - **`sc-sbi-range`** (`inference/prior_range.py`, `cli/sbi_range.py`): where each animal's statistics fall in
   what BE and SC simulate at the training configuration. Per representation and model it draws parameters from
   the prior (2,000 by default), simulates them exactly as the training simulator does (a test keeps the two
@@ -997,10 +984,9 @@
   Hard-B criterion difference with the ideal observer's.
 - `20`, §4b: equivalence — per animal and statistic, is the 95 % interval inside a margin set in advance
   (`mu`, `sigma` ±0.10; the rest ±0.05).
-- `21`: neither design produced adaptation, so the post-shift prediction is untested.
-- START_HERE "Status" and LLM_CONTEXT "What the data say" carry the November 2026 numbers.
-- With the real-data results of §4b (equivalence) and §6 (blocks), and the size of the silent-trial residue
-  (about 1 % of Hard trials) in the caveats.
+- `21`: what the post-shift prediction needs, and how far either design can test it.
+- START_HERE and LLM_CONTEXT brought up to November 2026, with the size of the silent-trial residue (about 1 % of
+  Hard trials) in the caveats.
 
 - `sc-reports opto-contrasts` / `battery --jobs N`: N animals computed at once (separate processes). Same
   numbers as one at a time, since every resampling is seeded; writing and plotting stay in the main process.
@@ -1052,7 +1038,7 @@ Handover review, batch 3. Report numbers change (▲). Needs `behav_utils` 0.9.0
 Handover review, batch 1. No report numbers change.
 
 - `compare_models` pairs BE and SC by seed. It used to pair them by position after dropping NaNs, which could
-  misalign the pairs. On the October all-mice run no call changed.
+  misalign the pairs.
 - `sc-consensus` with ground truth reports how many animals were called and how many of those were right;
   Unclear and Split no longer count as wrong.
 - `snapshot_dir()` follows `SC_DATA_ROOT` on every machine (it ignored it on any Linux machine).

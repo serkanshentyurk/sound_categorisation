@@ -72,3 +72,9 @@ is always the newest page. Setting it up from scratch, reading the page, and wha
 - [ARCHITECTURE.md](ARCHITECTURE.md): how the code is built.
 - [CHANGELOG.md](CHANGELOG.md): what changed when.
 - [LLM_CONTEXT.md](LLM_CONTEXT.md): orientation for an AI assistant.
+
+## Licence
+
+[Apache-2.0](LICENSE), as behav_utils: you may use, change and share the code if you keep the licence and its
+copyright notice. The BE and SC models and the way they are compared come from the lab's manuscript (August 2025,
+unpublished): credit it when you use them. The results are not published yet, so they are not in the files here.

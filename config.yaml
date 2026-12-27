@@ -388,9 +388,9 @@ session_presets:
   # Regular sessions only (no laser, masking, washout or ALM); the last 5 that
   # pass the quality rules, kept at full length. An animal with fewer than
   # MODEL_ID_MIN_SESSIONS (settings.py) of these is left out of the fits.
-  # min_trials counts valid (responded) trials; 250 keeps 19/22 mice, the three
-  # left out never reach 0.70 (checked 22 Oct 2026). The networks simulate
-  # T ~ U{250..600} trials per session (settings.SBI_TRAIN_T) to match.
+  # min_trials counts valid (responded) trials; a lower number brings in no further
+  # mouse (checked 22 Oct 2026). The networks simulate T ~ U{250..600} trials per
+  # session (settings.SBI_TRAIN_T) to match.
   model_id_uniform:
     stage: "Full_Task_Cont"
     distribution: "Uniform"

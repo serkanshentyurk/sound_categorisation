@@ -117,8 +117,8 @@ from the one bias check (`adaptation.bias_sessions`, as in the switch report). `
 criterion within each session in running 50-trial windows every 10 trials (`trial` = the window's centre),
 with its convergence.
 
-Caveats that apply to every trajectory number: one session (~500 trials) at sigma 0.3-0.7 pins the PSE to about
-+/-0.1 and tau only loosely; `pse_censored` = 1 means the fit did not plateau within the session; |shape_daic| < 2
+Caveats that apply to every trajectory number: one session (~500 trials) pins the PSE to about +/-0.1 and tau only
+loosely; `pse_censored` = 1 means the fit did not plateau within the session; |shape_daic| < 2
 is no evidence either way.
 
 The expert-Uniform baseline (`expert_pse`, the sigma of `normative_pse`, and the sigma and lapses used for
@@ -138,7 +138,7 @@ distribution and session type in the daily alternation; the Uniform phase takes 
 50 % point, in running 50-trial windows; 0 = the criterion over the last 250 trials before the switch (with the
 previous phase's shape), 1 = the normative criterion at the animal's expert-Uniform σ; not clipped; a window at
 the ±1 edge is missing. One shape for every phase would show a change of slope or lapses between phases as a
-criterion shift (up to 0.09 in the blocked mice). In the daily design a laser day is measured on laser-off
+criterion shift. In the daily design a laser day is measured on laser-off
 trials (its own and the day before's; `trials` = non_opto). `switch_kind`: blocks — the transition (first =
 Uniform→Hard, novel, return); days — first day, laser day (after a laser day), masking day (after a masking day)
 or mixed day.
@@ -146,8 +146,8 @@ or mixed day.
 The result per mouse depends on the design. Days: `convergence_100_300`, the curve averaged over trials 100-300,
 five or six days of one kind combined. Blocks: `block_convergence` = (the block's pooled PSE − the previous
 phase's) / (the normative shift), from 4-parameter fits on thousands of trials: 1 = moved with the distribution by
-the normative amount, 0 = did not move. A mouse has one block switch of each kind, the distance to go can be
-0.01-0.06 and a 50-trial window moves by 0.3-0.6, so the curve's numbers do not hold for one block. A slow
+the normative amount, 0 = did not move. A mouse has one block switch of each kind, the distance to go can be small
+and a 50-trial window moves by many times more, so the curve's numbers do not hold for one block. A slow
 upward drift of the criterion across days would add to Hard-B → Hard-A and work against Hard-A → Hard-B, so a
 mouse that moves with Hard-A → Hard-B does so whether or not there is one.
 

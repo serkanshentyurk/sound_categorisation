@@ -72,9 +72,8 @@ PRESET = 'model_id_uniform'         # config.yaml: which sessions of an animal a
 SEEDS = {'BE': BASE_SEED, 'SC': BASE_SEED + 1}      # torch's seed before each step, so a second run gives the same
                                     # numbers, and an animal's do not depend on which others are fitted
 ALPHA = 0.05                        # the winner is called below this p, as in inference.consensus
-UNSURE_P = (0.001, 0.2)             # other random draws can change a call with p in between. The thesis's 18 mice fitted
-                                    # twice: two calls changed (p 0.12 and 0.003 for one mouse, 0.026 and 0.17 for the
-                                    # other), none with p < 0.001
+UNSURE_P = (0.001, 0.2)             # other random draws can change a call with p in between (set from two runs of the
+                                    # same fits, 26 December 2026)
 LOW_ACCEPTANCE = 0.01               # fewer posterior draws than this inside the prior: sbi's own warning level
 
 # results: one row per animal. parameters: one row per animal, model and parameter. sessions: one row per session of

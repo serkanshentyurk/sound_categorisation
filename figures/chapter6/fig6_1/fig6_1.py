@@ -27,12 +27,9 @@
 # `equivalence.csv`; the group folder's `group_tests.csv` (WT against HET, printed in the checks only). Notebook 20
 # §2 and §4b.
 #
-# **Caption notes.** Expected from the 19 November run (repository notes): 5 HET, 4 WT; HET medians near 0 (μ
-# +0.006, accuracy +0.003); within margin in 2 of 5 HET for μ, accuracy, easy accuracy and the lapses, unclear in
-# all 5 for hard accuracy and the history measures; side bias moves on laser trials in 4 of 5 HET (median −0.05),
-# the same direction as the WT light effect (−0.12, 4 of 4). WT μ +0.19 against HET +0.01 (p 0.016, the smallest
-# p 4 against 5 mice allow): Fig 6.3. The μ margin (0.10) is larger than the normative Uniform-to-Hard shift
-# (about 0.08), so an effect as large as the whole learnt shift would still pass as within margin.
+# **Caption notes.** 5 HET and 4 WT mice; 0.016 is the smallest p that 4 against 5 mice allow. The checks print the
+# medians and the verdict counts. The μ margin (0.10) is larger than the normative Uniform-to-Hard shift (about
+# 0.08), so an effect as large as the whole learnt shift would still pass as within margin.
 
 # %%
 import sys
