@@ -19,7 +19,7 @@
 # **Shows.** A: the daily alternation (opto1), each clean mouse's midpoint (the criterion at its expert-Uniform shape)
 # on each of its Hard days, Hard-A days red circles and Hard-B days blue squares; laser days on their laser-off trials;
 # dashed: the ideal observer's midpoint. B: per mouse, the midpoint in Hard-A less that in Hard-B, for the blocks
-# (behaviour1, as Fig 3.4 B), the laser days and the masking days, with the mean over mice and its 95 % t interval;
+# (behaviour1, as Fig 3.4 C), the laser days and the masking days, with the mean over mice and its 95 % t interval;
 # dashed: the ideal difference.
 #
 # **Reads.** The `switch_adaptation` runs of both cohorts (`runs.yaml`): `bias.csv`, `switches.csv`, `animals.csv`,
@@ -27,7 +27,7 @@
 #
 # **Caption notes.** The checks print the clean mice, each group's mean ± half its interval with the t tests against 0
 # and against the ideal, every mouse, the daily mice's group tests over all their days (one pooled fit per distribution,
-# as Fig 3.4 B), and the order of the days (not every mouse alternates to the end: say which).
+# as Fig 3.4 C), and the order of the days (not every mouse alternates to the end: say which).
 # Blocks and days are different mice. A block mouse's midpoints are one pooled fit per distribution, a daily mouse's
 # the mean over its days. The mouse named in B is the block mouse furthest from its ideal. The convergence after each
 # day's switch is not shown (notebook 13 has it): mice that ignore the distribution do not get 0 on it.

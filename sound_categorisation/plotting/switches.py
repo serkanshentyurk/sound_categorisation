@@ -5,6 +5,9 @@ Draw-only, single-panel, ``plot_x(table, ax=None)``:
 
     plot_bias_grid(bias)                 one row per mouse, one cell per Hard session: the criterion; flagged sessions
                                          ← bias.csv
+    plot_distribution_curves(points, curves, fits)   one mouse's choices and psychometric fit under each distribution
+                                         ← behaviour.switches.distribution_points, distribution_curves,
+                                           distribution_fits
     plot_phase_pse(pre_post)             each mouse's PSE across its phases, the normative PSE beside it
                                          ← pre_post.csv
     plot_paired_difference(fits, norm)   Hard-A − Hard-B PSE per mouse beside its normative difference
@@ -31,6 +34,7 @@ from matplotlib.ticker import FuncFormatter, MaxNLocator
 
 from sound_categorisation.behaviour.switches import DIRECTIONS, MOVES, t_interval
 from sound_categorisation.plotting._style import MANUSCRIPT_COLOURS
+from sound_categorisation.plotting.behaviour import plot_mouse_curve
 
 BIAS_LIMIT = 1.0                  # the criterion's colour scale, ±; the stimulus range
 BIAS_CMAP = 'PuOr_r'
@@ -39,6 +43,8 @@ BIAS_NORM = TwoSlopeNorm(vmin=-BIAS_LIMIT, vcenter=0.0, vmax=BIAS_LIMIT)
 # blue); the two switches into Hard-B differ by the line, dashed for the first one, from Uniform
 DIRECTION_COLOURS = {d: MANUSCRIPT_COLOURS[d.split(' → ')[1]] for d in DIRECTIONS}
 DIRECTION_LINES = {d: '--' if d.startswith('Uniform') else '-' for d in DIRECTIONS}
+# the three distributions of one mouse, told apart by marker and line as well as colour
+DISTRIBUTION_MARKERS = {'Uniform': ('^', ':'), 'Hard-A': ('o', '-'), 'Hard-B': ('s', '-')}
 DAY_COLOURS = {'masking day': '#2ca02c', 'laser day': '#9467bd'}
 MOVE_COLOURS = {'towards': '#4d4d4d', 'none': '#bdbdbd', 'away': '#d6604d', 'no fit': 'white'}
 CONVERGENCE_COLOUR = '#5db9bb'
@@ -92,6 +98,25 @@ def plot_bias_grid(bias, ax: plt.Axes | None = None) -> plt.Axes:
     ax.tick_params(axis='y', length=0)
     for side in ('top', 'right'):
         ax.spines[side].set_visible(False)
+    return ax
+
+
+def plot_distribution_curves(points, curves, fits, ax: plt.Axes | None = None) -> plt.Axes:
+    """One mouse's psychometric curve under each distribution, in the manuscript's colours: the share of B choices
+    per stimulus bin with its 95 % interval and the fitted curve, one pooled fit per distribution. The thin vertical
+    lines drop from the 50 % point of the Hard-A and Hard-B curves (``pse``, the midpoint) to the axis: the distance
+    between them is the mouse's value in ``plot_paired_difference``."""
+    if ax is None:
+        _, ax = plt.subplots(figsize=(2.6, 2.2))
+    for name, (marker, line) in DISTRIBUTION_MARKERS.items():
+        p, c = points[points['distribution'] == name], curves[curves['distribution'] == name]
+        if not len(c):
+            continue
+        plot_mouse_curve(p, c, ax=ax, colour=MANUSCRIPT_COLOURS[name], marker=marker, line=line, label=name)
+        pse = fits.loc[fits['distribution'] == name, 'pse'].to_numpy(float)
+        if name != 'Uniform' and len(pse) and np.isfinite(pse[0]):
+            ax.plot([pse[0], pse[0]], [ax.get_ylim()[0], 0.5], color=MANUSCRIPT_COLOURS[name], lw=0.6, zorder=1)
+    ax.set(xlabel='distance from boundary', ylabel='P(choice B)')
     return ax
 
 

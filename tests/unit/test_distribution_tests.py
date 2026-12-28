@@ -10,7 +10,9 @@ from sound_categorisation.behaviour.switches import (
     GROUP_TEST_COLUMNS,
     day_differences,
     difference_tests,
+    distribution_curves,
     distribution_fits,
+    distribution_points,
     distribution_tests,
     friedman,
     hard_days,
@@ -161,3 +163,26 @@ def test_the_daily_alternation_compares_hard_a_with_hard_b_days():
     assert row['p_zero'] == pytest.approx(stats.ttest_1samp([0.02, 0.0, 0.04], 0).pvalue)
     assert row['p_normative'] == pytest.approx(stats.ttest_1samp([0.02, 0.0, 0.04], 0.18).pvalue)
     assert hard_days(bias.iloc[:0]).empty
+
+
+def test_the_binned_choices_are_the_trials_of_the_pooled_fits():
+    """Fig 3.4 A: the choices per stimulus bin come from the sessions that the pooled fits use, in blocks and in the
+    daily alternation (laser-off trials), so their numbers agree; the curves are the run's pooled ones."""
+    from sound_categorisation.behaviour.adaptation import compute_phase_curves, design_switches, hard_design
+    from sound_categorisation.data.synthetic import synthetic_experiment
+    experiment = synthetic_experiment()
+    for aid in ('SB00', 'ST00'):
+        animal = experiment.animals[aid]
+        design = hard_design(animal)
+        sessions, switches = design_switches(animal, design, min_block_trials=300)
+        params, curves = compute_phase_curves(animal, sessions, [s for s in switches if s['to_distribution'] != 'Uniform'],
+                                              per_block=design == 'blocked',
+                                              trials='all' if design == 'blocked' else 'non_opto')
+        points = distribution_points(animal, n_bins=8, min_block_trials=300)
+        assert points.groupby('distribution').size().to_dict() == {'Uniform': 8, 'Hard-A': 8, 'Hard-B': 8}
+        fits = distribution_fits(params).set_index('distribution')
+        assert points.groupby('distribution')['n'].sum().to_dict() == fits['n_trials'].astype(int).to_dict()
+        assert ((points['lo'] <= points['p_b']) & (points['p_b'] <= points['hi'])).all()
+        kept = distribution_curves(curves, animals=[aid])
+        assert kept.groupby('distribution').size().to_dict() == {'Uniform': 200, 'Hard-A': 200, 'Hard-B': 200}
+    assert distribution_curves(pd.DataFrame()).empty and distribution_curves(curves, animals=['none']).empty

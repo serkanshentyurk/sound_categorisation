@@ -77,7 +77,8 @@ def plot_dots(groups: dict, ax: plt.Axes | None = None, colours: dict | None = N
     return ax
 
 
-def plot_mouse_curve(points, curve, ax: plt.Axes | None = None, colour: str = MOUSE_COLOUR) -> plt.Axes:
+def plot_mouse_curve(points, curve, ax: plt.Axes | None = None, colour: str = MOUSE_COLOUR, marker: str = 'o',
+                     line: str = '-', label: str | None = None) -> plt.Axes:
     """One mouse's psychometric data and fit, as the manuscript draws a choice curve (dotted guides at P = 0.5 and at
     the boundary): the share of B choices in each stimulus bin with its 95 % interval, and the fitted curve.
 
@@ -86,15 +87,20 @@ def plot_mouse_curve(points, curve, ax: plt.Axes | None = None, colour: str = MO
         curve: Columns x, y (``PsychometricCurve.x`` and ``.y``); NaN where the fit failed, so nothing is drawn.
         ax: Axes to draw on; None makes a new figure.
         colour: The points and the curve.
+        marker: The points' marker.
+        line: The curve's line style.
+        label: The pair's name in a legend, which shows the marker on its line.
 
     Returns:
         The axes drawn on.
     """
     ax = ax if ax is not None else plt.subplots(figsize=(2.0, 1.8))[1]
     p = points[np.isfinite(points['p_b'].to_numpy(float))]
-    ax.errorbar(p['centre'], p['p_b'], yerr=[p['p_b'] - p['lo'], p['hi'] - p['p_b']], fmt='o', color=colour, ms=2,
+    ax.errorbar(p['centre'], p['p_b'], yerr=[p['p_b'] - p['lo'], p['hi'] - p['p_b']], fmt=marker, color=colour, ms=2,
                 lw=0.6, capsize=0, zorder=3)
-    ax.plot(curve['x'], curve['y'], color=colour, lw=0.9, zorder=2)
+    ax.plot(curve['x'], curve['y'], color=colour, lw=0.9, ls=line, zorder=2)
+    if label is not None:
+        ax.plot([], [], color=colour, lw=0.9, ls=line, marker=marker, ms=2, label=label)
     ax.axhline(0.5, color='0.6', ls=':', lw=0.6, zorder=0)
     ax.axvline(0, color='0.6', ls=':', lw=0.6, zorder=0)
     ax.set_xlim(-1.1, 1.1)

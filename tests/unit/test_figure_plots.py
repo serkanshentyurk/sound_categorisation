@@ -307,6 +307,27 @@ def test_plot_mouse_curve(ax):
     assert ax.get_xticks().tolist() == [-1, 0, 1]
 
 
+def test_plot_distribution_curves(ax):
+    """Fig 3.4 A: a mouse's points and curve per distribution, each with its own marker, and a line at the Hard-A and
+    the Hard-B midpoint; a distribution without a fit is left out."""
+    from sound_categorisation.plotting import switches as sp
+    from sound_categorisation.plotting._style import MANUSCRIPT_COLOURS
+    names = ['Uniform', 'Hard-A', 'Hard-B']
+    points = pd.DataFrame({'distribution': names, 'centre': 0.0, 'p_b': 0.5, 'lo': 0.4, 'hi': 0.6})
+    curves = pd.DataFrame({'distribution': np.repeat(names, 2), 'x': [-1, 1] * 3, 'y': [0.1, 0.9] * 3})
+    fits = pd.DataFrame({'distribution': names, 'pse': [0.0, 0.1, -0.1]})
+    sp.plot_distribution_curves(points, curves, fits, ax=ax)
+    handles, labels = ax.get_legend_handles_labels()
+    assert labels == names and len({h.get_marker() for h in handles}) == 3
+    assert [h.get_color() for h in handles] == [MANUSCRIPT_COLOURS[n] for n in names]
+    drops = [ln.get_xdata()[0] for ln in ax.lines if len(set(ln.get_xdata())) == 1 and ln.get_ydata()[-1] == 0.5
+             and len(ln.get_xdata()) == 2]
+    assert drops == [0.1, -0.1]
+    ax.clear()
+    sp.plot_distribution_curves(points, curves[curves['distribution'] != 'Hard-B'], fits, ax=ax)
+    assert ax.get_legend_handles_labels()[1] == ['Uniform', 'Hard-A']
+
+
 def test_the_figures_follow_the_manuscripts_labels_and_colours(ax):
     """As the manuscript: a choice curve's axes are the distance from boundary and P(choice B), Uniform is green, and
     a switch takes the colour of the distribution it goes into (Hard-A red, Hard-B blue), the two switches into

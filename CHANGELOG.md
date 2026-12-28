@@ -3,6 +3,13 @@
 
 ## Unreleased
 
+- **Fig 3.4 opens with one mouse's curves (28 December 2026).** No number changes. A new panel A draws an example mouse's
+  choices and its psychometric curves on Uniform, Hard-A and Hard-B (`plotting.switches.plot_distribution_curves`); the
+  old panels A-C are now B-D. The example is the unbiased mouse with the largest Hard-A less Hard-B midpoint, chosen by
+  the code; `EXAMPLE` names another. The curves are the switch run's (`behaviour.switches.distribution_curves`); the
+  binned choices, which the run does not keep, come from the snapshot (`distribution_points`), and the checks say
+  whether they are the trials that were fitted. `adaptation.phase_sessions` holds the sessions of each pooled fit in one
+  place. Old `data/` lacks the new tables: draw with `--rebuild`.
 - **Fig 3.6 compares Hard-A with Hard-B days (28 December 2026).** The figure asks of the daily alternation what Fig 3.4
   asks of the blocks: A draws each mouse's midpoint day by day beside the ideal observer's, B the Hard-A less Hard-B
   midpoint per mouse for the blocks, the laser days and the masking days (`behaviour.switches.hard_days`,

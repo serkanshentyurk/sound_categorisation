@@ -73,8 +73,8 @@ __all__ = ['Trajectory', 'compute_trajectory', 'expert_reference', 'TRAJECTORY_S
            'phase_shape', 'phase_shapes', 'measured_trials', 'block_convergence', 'MIN_CONV_SPAN',
            'criterion_curve', 'convergence', 'mean_convergence', 'pool_convergence', 'CURVE_WINDOW', 'CURVE_STEP', 'EARLY_TRIALS',
            'SwitchResult', 'compute_switch', 'compute_switches', 'SWITCH_METHODS', 'hard_design',
-           'flag_biased_sessions', 'BiasRule', 'bias_sessions', 'BIAS_COLUMNS', 'compute_phase_curves', 'animal_switches',
-           'switch_min_trials', 'design_switches', 'HARD', 'CONVERGENCE_COLUMNS']
+           'flag_biased_sessions', 'BiasRule', 'bias_sessions', 'BIAS_COLUMNS', 'phase_sessions', 'compute_phase_curves',
+           'animal_switches', 'switch_min_trials', 'design_switches', 'HARD', 'CONVERGENCE_COLUMNS']
 
 HARD = ('Hard-A', 'Hard-B')
 TRAJECTORY_STATS = ['pse', *PSYCHOMETRIC, 'accuracy', 'hard_accuracy', 'side_bias', 'recency', 'win_stay', 'lose_shift']
@@ -816,14 +816,11 @@ def bias_sessions(animal, rule: BiasRule | None = None) -> pd.DataFrame:
 # Psychometrics by phase: Uniform, all Hard-A, all Hard-B, and each block in order
 # ═══════════════════════════════════════════════════════════════════════════
 
-def compute_phase_curves(animal, sessions: list, switches: list, *, per_block: bool = True,
-                         trials: str = 'all') -> tuple:
-    """(params, curves) tables for the pre-switch Uniform reference (last UNIFORM_REF_SESSIONS sessions), every
-    qualifying Hard block in order (``per_block``; off for the daily alternation, where a block is one day),
-    and the pooled Hard-A / Hard-B sessions, on ``trials``. Fits on pooled trials (thousands per phase), no
-    bootstrap."""
-    from behav_utils.readouts import compute_psychometric_curve
-    aid = getattr(animal, 'animal_id', '?')
+def phase_sessions(sessions: list, switches: list, *, per_block: bool = True) -> list:
+    """The phases whose trials are pooled into one fit, as ``(label, distribution, order, sessions)``: the
+    pre-switch Uniform reference (last UNIFORM_REF_SESSIONS sessions), every qualifying Hard block in order
+    (``per_block``; off for the daily alternation, where a block is one day), and all Hard-A / all Hard-B sessions
+    ('Hard-A all', 'Hard-B all')."""
     phases = []
     if switches:
         phases.append(('Uniform', 'Uniform', 0, block_before(sessions, switches[0])[-UNIFORM_REF_SESSIONS:]))
@@ -836,8 +833,17 @@ def compute_phase_curves(animal, sessions: list, switches: list, *, per_block: b
             pooled = [s for sw in switches if sw['to_distribution'] == d for s in block_after(sessions, sw)]
             if pooled:
                 phases.append((f'{d} all', d, 90 + (d == 'Hard-B'), pooled))
+    return phases
+
+
+def compute_phase_curves(animal, sessions: list, switches: list, *, per_block: bool = True,
+                         trials: str = 'all') -> tuple:
+    """(params, curves) tables, one psychometric fit per phase of ``phase_sessions``, on ``trials``. Fits on pooled
+    trials (thousands per phase), no bootstrap."""
+    from behav_utils.readouts import compute_psychometric_curve
+    aid = getattr(animal, 'animal_id', '?')
     prow, crow = [], []
-    for label, dist, order, sess in phases:
+    for label, dist, order, sess in phase_sessions(sessions, switches, per_block=per_block):
         clean = filter_trials(sess, trial_type=trials)
         if not clean:
             continue

@@ -79,7 +79,7 @@ Building needs the runs on this machine (`sc-fetch results ...`). Figs 4.1 and 5
 | `chapter3/fig3_1` | expert behaviour on Uniform: each mouse's curve and their mean, the midpoints with 95 % intervals, width and lapses (the snapshot) | either |
 | `chapter3/fig3_2` | trial history in the experts: recency, win-stay, lose-shift per mouse; the mean update matrix after correct trials (the snapshot) | either |
 | `chapter3/fig3_3` | the bias check: every Hard session's criterion per mouse, the flagged sessions, the biased mice, both designs (the switch runs) | either |
-| `chapter3/fig3_4` | blocks of days: the PSE across phases, Hard-A − Hard-B against normative, each switch towards / none / away | either |
+| `chapter3/fig3_4` | blocks of days: one example mouse's choices and curves under each distribution, the PSE across phases, Hard-A − Hard-B against normative, each switch towards / none / away (the switch runs and, for the example, the snapshot) | either |
 | `chapter3/fig3_5` | inside the blocks: the drift session by session, convergence measured as in the lab manuscript, overnight | either |
 | `chapter3/fig3_6` | the daily alternation: the midpoint day by day, Hard-A − Hard-B per mouse for blocks, laser days and masking days against the ideal | either |
 | `chapter4/fig4_1` | C–E: BE and SC on one trial, their update matrices at the median fits (A–B are drawings) | `sound_cat_disrnn` or `sound_cat` |

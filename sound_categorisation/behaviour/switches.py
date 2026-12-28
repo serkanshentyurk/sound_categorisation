@@ -22,7 +22,8 @@ One number per mouse and kind of switch (``switch_tables(...)['animals']``), by 
              cannot fake.
 
 The group statistics (``t_interval``, ``pooled_curve``, ``block_table``, ``distribution_fits``,
-``distribution_tests``) read the tables only. ``distribution_tests`` is the manuscript's group test across
+``distribution_curves``, ``distribution_tests``) read the tables only; ``distribution_points`` goes back to the
+trials for the binned choices that the run does not keep. ``distribution_tests`` is the manuscript's group test across
 distributions (Fig. 1D: Friedman, here exact for small groups) and its paired Hard-A against Hard-B criterion
 (Fig. 5B: paired t-test), on one pooled fit per mouse and distribution, with paired differences and t intervals
 in place of the manuscript's unpaired Mann-Whitney between pairs (the same mice give every value).
@@ -54,11 +55,13 @@ from sound_categorisation.behaviour.adaptation import (
     compute_switches,
     design_switches,
     hard_design,
+    phase_sessions,
     pool_convergence,
 )
 
 __all__ = ['SwitchesResult', 'animal_switch_result', 'compute_switches_cohort', 'switch_tables', 'wide_switches',
-           'pooled_curve', 't_interval', 'block_table', 'distribution_fits', 'normative_by_distribution',
+           'pooled_curve', 't_interval', 'block_table', 'distribution_fits', 'distribution_curves',
+           'distribution_points', 'normative_by_distribution',
            'friedman', 'distribution_tests', 'LEVEL', 'DAY_KINDS', 'BLOCK_KINDS', 'DIRECTIONS', 'SWITCH_LABELS',
            'GROUP_PHASES', 'GROUP_STATS', 'GROUP_PAIRS', 'GROUP_TEST_COLUMNS', 'MOVE_TOL', 'MOVES', 'switch_moves',
            'move_counts', 'hard_days', 'day_differences', 'difference_tests']
@@ -302,6 +305,46 @@ def distribution_fits(psychometrics: pd.DataFrame, animals: Sequence[str] | None
     out.loc[out['pse'].abs() > 1, 'pse'] = np.nan
     rank = out['distribution'].map({d: i for i, d in enumerate(GROUP_PHASES.values())})
     return out.assign(_rank=rank).sort_values(['animal', '_rank']).drop(columns='_rank').reset_index(drop=True)
+
+
+def distribution_curves(psychometric_curves: pd.DataFrame, animals: Sequence[str] | None = None) -> pd.DataFrame:
+    """The fitted curves of ``distribution_fits``, read from the switch run's ``psychometric_curves.csv``: columns
+    animal, distribution, x, y (P(choice B))."""
+    cols = ['animal', 'distribution', 'x', 'y']
+    if not len(psychometric_curves) or 'phase' not in psychometric_curves:
+        return pd.DataFrame(columns=cols)
+    C = psychometric_curves[psychometric_curves['phase'].isin(list(GROUP_PHASES))]
+    if animals is not None:
+        C = C[C['animal'].isin(list(animals))]
+    return C.assign(distribution=C['phase'].map(GROUP_PHASES))[cols].reset_index(drop=True)
+
+
+def distribution_points(animal, *, n_bins: int = 8, min_block_trials: int = SWITCH_MIN_BLOCK,
+                        min_day_trials: int = DAY_MIN_TRIALS) -> pd.DataFrame:
+    """The choices behind one mouse's ``distribution_fits``: the share of B choices per stimulus bin, on the
+    sessions and trials those fits pool (``phase_sessions``; the daily design on laser-off trials), with the exact
+    95 % binomial interval over the bin's trials. The run does not keep them, so they come from the animal's trials;
+    their number per distribution is ``distribution_fits``' ``n_trials`` when the data are the run's. Columns
+    animal, distribution, centre, n, p_b, lo, hi (NaN in a bin without trials)."""
+    from behav_utils import TrialArrays, compute_psychometric_curve, filter_trials
+    cols = ['animal', 'distribution', 'centre', 'n', 'p_b', 'lo', 'hi']
+    design = hard_design(animal)
+    if design == 'none':
+        return pd.DataFrame(columns=cols)
+    sessions, switches = design_switches(animal, design, min_block_trials=min_block_trials,
+                                         min_day_trials=min_day_trials)
+    switches = [s for s in switches if s['to_distribution'] in HARD]
+    out = []
+    for _, distribution, _, phase in phase_sessions(sessions, switches, per_block=False):
+        clean = filter_trials(phase, trial_type='all' if design == 'blocked' else 'non_opto')
+        if not clean:
+            continue
+        c = compute_psychometric_curve(TrialArrays.from_sessions(clean), n_bins=n_bins, n_bootstrap=0)
+        for centre, share, n in zip(c.bin_centres, c.bin_means, c.bin_counts):
+            ci = stats.binomtest(int(round(share * n)), int(n)).proportion_ci(LEVEL, 'exact') if n > 0 else None
+            out.append((animal.animal_id, distribution, float(centre), int(n), float(share),
+                        ci.low if ci else np.nan, ci.high if ci else np.nan))
+    return pd.DataFrame(out, columns=cols)
 
 
 def normative_by_distribution(pre_post: pd.DataFrame) -> pd.DataFrame:
