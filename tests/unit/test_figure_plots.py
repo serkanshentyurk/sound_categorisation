@@ -211,10 +211,11 @@ def test_the_switch_plots_draw(ax):
                          'method': ['manuscript'] * 4 + ['pinned_running'] * 4,
                          'convergence': [0.2, 0.4, 0.6, 0.8] * 2, 'convergence_clipped': [0.2, 0.4, 0.6, 0.8] * 2,
                          'span': 0.1, 'switch_kind': 'masking day'})
-    sp.plot_convergence_methods(conv, ax=ax)
+    sp.plot_block_convergence(conv, ax=ax)
     first = ax.lines[0]
-    assert first.get_xdata()[0] == 1 and first.get_ydata()[0] == 0           # the manuscript's anchor
-    assert len(ax.get_legend_handles_labels()[1]) == 2
+    assert first.get_xdata()[0] == 1 and first.get_ydata()[0] == 0           # trial 1 is fixed at 0
+    assert first.get_ydata()[1:].round(6).tolist() == [0.3, 0.7]             # the mean over the mice
+    assert ax.get_legend_handles_labels()[1] == ['50-trial bins, values limited to 0 to 1 (n = 2 mice)']
     ax.clear()
     sp.plot_day_curves(conv, ax=ax)
     assert ax.get_legend_handles_labels()[1] == ['masking day (n = 2 mice)']

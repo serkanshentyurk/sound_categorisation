@@ -13,8 +13,8 @@ Draw-only, single-panel, ``plot_x(table, ax=None)``:
                                          ← behaviour.switches.move_counts
     plot_within_block(sessions)          the criterion session by session within a block
                                          ← sessions.csv
-    plot_convergence_methods(conv)       convergence after a block switch: the manuscript's clipped recipe and
-                                         the unclipped running measure ← convergence.csv
+    plot_block_convergence(conv)         convergence after a block switch, measured as in the lab manuscript's Fig 5C
+                                         ← convergence.csv
     plot_day_curves(conv)                convergence after a day's switch, per kind of day
                                          ← convergence.csv
 The mean over mice and its 95 % t interval are ``behaviour.switches.t_interval``'s, the unit being the mouse.
@@ -41,9 +41,7 @@ DIRECTION_COLOURS = {d: MANUSCRIPT_COLOURS[d.split(' → ')[1]] for d in DIRECTI
 DIRECTION_LINES = {d: '--' if d.startswith('Uniform') else '-' for d in DIRECTIONS}
 DAY_COLOURS = {'masking day': '#2ca02c', 'laser day': '#9467bd'}
 MOVE_COLOURS = {'towards': '#4d4d4d', 'none': '#bdbdbd', 'away': '#d6604d', 'no fit': 'white'}
-METHOD_COLOURS = {'manuscript': '#5db9bb', 'pinned_running': 'black'}
-METHOD_LABELS = {'manuscript': "manuscript's recipe: 50-trial bins, clipped to [0, 1]",
-                 'pinned_running': 'used here: running 50-trial windows, not clipped'}
+CONVERGENCE_COLOUR = '#5db9bb'
 
 
 def _flag(values) -> np.ndarray:
@@ -204,22 +202,20 @@ def plot_within_block(sessions, ax: plt.Axes | None = None) -> plt.Axes:
     return ax
 
 
-def plot_convergence_methods(conv, ax: plt.Axes | None = None) -> plt.Axes:
-    """Convergence after a block switch (0 = the criterion before it, 1 = the normative criterion), two ways: the
-    manuscript's recipe (Fig 5C: a fit per 50-trial bin, clipped to [0, 1], a mouse's switches averaged, a point at
-    trial 1 fixed at 0) and the
-    measure used here (running 50-trial windows at the block's shape, not clipped, a mouse's switches weighted
-    by how far they had to go). Mean over mice and its 95 % t interval."""
+def plot_block_convergence(conv, ax: plt.Axes | None = None) -> plt.Axes:
+    """Convergence after a block switch (0 = the criterion before it, 1 = the normative criterion), measured as in the
+    lab manuscript's Fig 5C: a four-parameter fit per 50-trial bin, each value limited to 0 to 1, a mouse's switches
+    averaged, and a point at trial 1 fixed at 0. Mean over mice and its 95 % t interval. Limiting pushes noise
+    towards the middle: a mouse that does not adapt lies above 0 and one that has adapted fully below 1, so the
+    height is no share of the distance covered, and the rise from trial 1 to the first bin says nothing about speed."""
     if ax is None:
         _, ax = plt.subplots(figsize=(2.6, 2.2))
-    m = conv[(conv['method'] == 'manuscript')].dropna(subset=['convergence_clipped'])
-    per = m.groupby(['animal', 'trial'])['convergence_clipped'].mean().rename('convergence').reset_index()
-    if len(per):                      # the manuscript's anchor: trial 1, before any learning, is 0 by definition
+    d = conv[conv['method'] == 'manuscript'].dropna(subset=['convergence_clipped'])
+    per = d.groupby(['animal', 'trial'])['convergence_clipped'].mean().rename('convergence').reset_index()
+    if len(per):                      # trial 1, before any learning, is 0 by definition
         anchor = pd.DataFrame({'animal': per['animal'].unique(), 'trial': 1.0, 'convergence': 0.0})
         per = pd.concat([anchor, per], ignore_index=True)
-    _band(ax, per, METHOD_COLOURS['manuscript'], METHOD_LABELS['manuscript'])
-    _band(ax, pooled_curve(conv[conv['method'] == 'pinned_running']), METHOD_COLOURS['pinned_running'],
-          METHOD_LABELS['pinned_running'])
+    _band(ax, per, CONVERGENCE_COLOUR, '50-trial bins, values limited to 0 to 1')
     ax.axhline(1, ls='--', color='black', lw=0.7)
     ax.axhline(0, color='0.6', lw=0.6)
     ax.set_xscale('log')

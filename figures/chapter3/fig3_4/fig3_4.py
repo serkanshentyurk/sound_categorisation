@@ -25,9 +25,9 @@
 # **Reads.** The `switch_adaptation` runs (`runs.yaml`): `pre_post.csv`, `psychometrics.csv`, `animals.csv`,
 # `bias.csv`. Notebook 12 §2b and §6 hold the same numbers.
 #
-# **Caption notes.** The checks print the clean mice, B's mean difference with its interval and p, and C's counts. A
-# block whose PSE lies beyond the stimulus range is left out of A: say which. The blocks are not counterbalanced
-# (Hard-B first).
+# **Caption notes.** The checks print the clean mice, B's mean difference with its interval and p, the same test with
+# each mouse left out in turn (does the result hang on one mouse?), and C's counts. A block whose PSE lies beyond the
+# stimulus range is left out of A: say which. The blocks are not counterbalanced (Hard-B first).
 
 # %%
 import sys
@@ -73,6 +73,10 @@ NORMATIVE = normative_by_distribution(PRE_POST)
 FITS = distribution_fits(PSYCHOMETRICS, animals=CLEAN)
 tests = distribution_tests(FITS, NORMATIVE)
 display(tests[tests['stat'] == 'pse'].drop(columns='animals').round(4))
+print('Hard-A − Hard-B with one mouse left out:')
+LEFT_OUT = pd.concat([distribution_tests(FITS[FITS['animal'] != a], NORMATIVE).assign(left_out=a) for a in CLEAN])
+LEFT_OUT = LEFT_OUT[(LEFT_OUT['stat'] == 'pse') & (LEFT_OUT['contrast'] == 'Hard-A − Hard-B')]
+display(LEFT_OUT[['left_out', 'test', 'n', 'mean', 'low', 'high', 'statistic', 'p', 'normative']].round(4))
 MOVES = switch_moves(PRE_POST)
 COUNTS = move_counts(MOVES, animals=CLEAN)
 display(COUNTS.round(2))

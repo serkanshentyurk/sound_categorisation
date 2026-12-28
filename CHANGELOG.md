@@ -3,6 +3,11 @@
 
 ## Unreleased
 
+- **Fig 3.5 B draws one curve, and Fig 3.4 leaves each mouse out in turn (28 December 2026).** No number changes. Fig
+  3.5 B keeps the convergence measured as in the lab manuscript's Fig 5C and loses the unclipped curve
+  (`plot_block_convergence` replaces `plot_convergence_methods`); its checks print the mean for trials 1-100, 101-600
+  and later. The caption note says what the limits 0 and 1 do to the height. Fig 3.4's checks print the paired Hard-A
+  against Hard-B test again with each mouse left out. Both draw from the `data/` that is there.
 - **An unknown run id is refused by every command (27 December 2026).** No number changes. `--run-id` with an id that is
   not there made a new run under the mistyped name when a command was started without `slurm/submit.sh`. Now
   `data.paths.start_run` stops and lists the runs that are there; only `sc-new-run` and a command without `--run-id` make

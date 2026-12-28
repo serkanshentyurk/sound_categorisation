@@ -80,7 +80,7 @@ Building needs the runs on this machine (`sc-fetch results ...`). Figs 4.1 and 5
 | `chapter3/fig3_2` | trial history in the experts: recency, win-stay, lose-shift per mouse; the mean update matrix after correct trials (the snapshot) | either |
 | `chapter3/fig3_3` | the bias check: every Hard session's criterion per mouse, the flagged sessions, the biased mice, both designs (the switch runs) | either |
 | `chapter3/fig3_4` | blocks of days: the PSE across phases, Hard-A − Hard-B against normative, each switch towards / none / away | either |
-| `chapter3/fig3_5` | inside the blocks: the drift session by session, convergence clipped (manuscript) and unclipped, overnight | either |
+| `chapter3/fig3_5` | inside the blocks: the drift session by session, convergence measured as in the lab manuscript, overnight | either |
 | `chapter3/fig3_6` | how fast: the days' curves and numbers per mouse, the blocks as a share of the normative shift (notebook 13's figure) | either |
 | `chapter4/fig4_1` | C–E: BE and SC on one trial, their update matrices at the median fits (A–B are drawings) | `sound_cat_disrnn` or `sound_cat` |
 | `chapter4/fig4_2` | the range check: the mice against what BE and SC simulate under both priors, and what the wider prior costs (`sc-sbi-range` on the split-1 run) | either |
