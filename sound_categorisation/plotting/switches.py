@@ -15,8 +15,8 @@ Draw-only, single-panel, ``plot_x(table, ax=None)``:
                                          ← sessions.csv
     plot_block_convergence(conv)         convergence after a block switch, measured as in the lab manuscript's Fig 5C
                                          ← convergence.csv
-    plot_day_curves(conv)                convergence after a day's switch, per kind of day
-                                         ← convergence.csv
+    plot_hard_days(days, norm)           the criterion on each Hard day of the daily alternation, beside the normative
+                                         ← behaviour.switches.hard_days, normative_by_distribution
 The mean over mice and its 95 % t interval are ``behaviour.switches.t_interval``'s, the unit being the mouse.
 """
 
@@ -29,7 +29,7 @@ from matplotlib.colors import TwoSlopeNorm
 from matplotlib.patches import Patch
 from matplotlib.ticker import FuncFormatter, MaxNLocator
 
-from sound_categorisation.behaviour.switches import DAY_KINDS, DIRECTIONS, MOVES, pooled_curve, t_interval
+from sound_categorisation.behaviour.switches import DIRECTIONS, MOVES, t_interval
 from sound_categorisation.plotting._style import MANUSCRIPT_COLOURS
 
 BIAS_LIMIT = 1.0                  # the criterion's colour scale, ±; the stimulus range
@@ -224,22 +224,28 @@ def plot_block_convergence(conv, ax: plt.Axes | None = None) -> plt.Axes:
     return ax
 
 
-def plot_day_curves(conv, ax: plt.Axes | None = None, kinds=DAY_KINDS) -> plt.Axes:
-    """Convergence after a day's switch for each kind of day (running windows at the phase's shape, not clipped;
-    a mouse's days of one kind weighted by how far they had to go), mean over mice and its 95 % t interval; the
-    grey band marks trials 100–300, the window of the per-mouse number."""
+def plot_hard_days(days, normative, ax: plt.Axes | None = None) -> plt.Axes:
+    """The criterion on each Hard day of the daily alternation (``behaviour.switches.hard_days``): a grey line per
+    mouse, a marker per day for its distribution (Hard-A circles, Hard-B squares, the manuscript's colours). Dashed:
+    the normative criterion (``normative_by_distribution``, the mean over these mice) of the distribution most mice had
+    that day. A vertical line parts the laser days from the masking days, each named at the top."""
     if ax is None:
-        _, ax = plt.subplots(figsize=(2.6, 2.2))
-    d = conv[conv['method'] == 'pinned_running']
-    for kind in kinds:
-        sub = d[d['switch_kind'] == kind]
-        if len(sub):
-            _band(ax, pooled_curve(sub), DAY_COLOURS.get(kind, '0.3'), kind)
-    ax.axvspan(100, 300, color='0.93', zorder=0)
-    ax.axhline(1, ls='--', color='black', lw=0.7)
-    ax.axhline(0, color='0.6', lw=0.6)
-    ax.set_xscale('log')
-    ax.set_xticks([25, 50, 100, 200, 400], ['25', '50', '100', '200', '400'])
-    ax.minorticks_off()
-    ax.set(xlim=(20, 600), xlabel='trials after the switch (log)', ylabel='convergence\n(0 = before, 1 = normative)')
+        _, ax = plt.subplots(figsize=(3.2, 2.2))
+    for _, d in days.groupby('animal'):
+        ax.plot(d['day'], d['pse'], color='0.75', lw=0.6, zorder=1)
+    for distribution, marker in (('Hard-A', 'o'), ('Hard-B', 's')):
+        d = days[days['distribution'] == distribution]
+        ax.plot(d['day'], d['pse'], marker, color=MANUSCRIPT_COLOURS[distribution], ms=2.8, alpha=0.85, zorder=2,
+                label=f'{distribution} day')
+    ideal = normative[normative['animal'].isin(set(days['animal']))].groupby('distribution')['normative'].mean()
+    usual = days.groupby('day')[['distribution', 'kind']].agg(lambda s: s.mode().iloc[0])
+    ax.plot(usual.index, usual['distribution'].map(ideal), 'k--', lw=0.9, zorder=3, label='ideal')
+    stretch = (usual['kind'] != usual['kind'].shift()).cumsum()
+    for _, s in usual.groupby(stretch):
+        if s.index[0] > usual.index[0]:
+            ax.axvline(s.index[0] - 0.5, color='0.6', lw=0.6, zorder=0)
+        ax.text((s.index[0] + s.index[-1]) / 2, 1.0, f'{s["kind"].iloc[0]}s', transform=ax.get_xaxis_transform(),
+                ha='center', va='bottom', fontsize=7)
+    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+    ax.set(xlim=(usual.index[0] - 0.6, usual.index[-1] + 0.6), xlabel='Hard day, in order', ylabel='midpoint of the day')
     return ax

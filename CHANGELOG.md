@@ -3,6 +3,13 @@
 
 ## Unreleased
 
+- **Fig 3.6 compares Hard-A with Hard-B days (28 December 2026).** The figure asks of the daily alternation what Fig 3.4
+  asks of the blocks: A draws each mouse's midpoint day by day beside the ideal observer's, B the Hard-A less Hard-B
+  midpoint per mouse for the blocks, the laser days and the masking days (`behaviour.switches.hard_days`,
+  `day_differences`, `difference_tests`; `plotting.switches.plot_hard_days` replaces `plot_day_curves`). The convergence
+  after each day's switch leaves the figure and stays in notebook 13, which now says why: mice that ignore the
+  distribution do not get 0 on it, so it cannot show whether they followed. Old `data/` lacks the new tables: draw with
+  `--rebuild`.
 - **Fig 3.5 B draws one curve, and Fig 3.4 leaves each mouse out in turn (28 December 2026).** No number changes. Fig
   3.5 B keeps the convergence measured as in the lab manuscript's Fig 5C and loses the unclipped curve
   (`plot_block_convergence` replaces `plot_convergence_methods`); its checks print the mean for trials 1-100, 101-600

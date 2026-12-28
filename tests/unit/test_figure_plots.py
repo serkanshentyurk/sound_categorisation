@@ -217,8 +217,14 @@ def test_the_switch_plots_draw(ax):
     assert first.get_ydata()[1:].round(6).tolist() == [0.3, 0.7]             # the mean over the mice
     assert ax.get_legend_handles_labels()[1] == ['50-trial bins, values limited to 0 to 1 (n = 2 mice)']
     ax.clear()
-    sp.plot_day_curves(conv, ax=ax)
-    assert ax.get_legend_handles_labels()[1] == ['masking day (n = 2 mice)']
+    days = pd.DataFrame({'animal': ['a'] * 4 + ['b'] * 4, 'day': [1, 2, 3, 4] * 2,
+                         'kind': ['laser day', 'laser day', 'masking day', 'masking day'] * 2,
+                         'distribution': ['Hard-A', 'Hard-B'] * 4, 'pse': [0.1, 0.0, 0.2, 0.1] * 2})
+    sp.plot_hard_days(days, norm, ax=ax)
+    assert ax.get_legend_handles_labels()[1] == ['Hard-A day', 'Hard-B day', 'ideal']
+    ideal = next(ln for ln in ax.lines if ln.get_label() == 'ideal')
+    assert np.allclose(ideal.get_ydata(), [0.09, -0.09, 0.09, -0.09])        # the normative criterion, day by day
+    assert [t.get_text() for t in ax.texts] == ['laser days', 'masking days']
 
 
 def test_the_opto_plots_draw(ax):

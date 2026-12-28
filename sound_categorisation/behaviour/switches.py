@@ -26,6 +26,9 @@ The group statistics (``t_interval``, ``pooled_curve``, ``block_table``, ``distr
 distributions (Fig. 1D: Friedman, here exact for small groups) and its paired Hard-A against Hard-B criterion
 (Fig. 5B: paired t-test), on one pooled fit per mouse and distribution, with paired differences and t intervals
 in place of the manuscript's unpaired Mann-Whitney between pairs (the same mice give every value).
+``hard_days``, ``day_differences`` and ``difference_tests`` ask the same of the daily alternation (Fig 3.6): each
+mouse's Hard-A days less its Hard-B days, laser and masking days apart. Unlike ``convergence_100_300`` this does not
+depend on where the criterion was the day before, so a side bias or a wandering criterion does not raise it.
 """
 
 from __future__ import annotations
@@ -58,7 +61,7 @@ __all__ = ['SwitchesResult', 'animal_switch_result', 'compute_switches_cohort', 
            'pooled_curve', 't_interval', 'block_table', 'distribution_fits', 'normative_by_distribution',
            'friedman', 'distribution_tests', 'LEVEL', 'DAY_KINDS', 'BLOCK_KINDS', 'DIRECTIONS', 'SWITCH_LABELS',
            'GROUP_PHASES', 'GROUP_STATS', 'GROUP_PAIRS', 'GROUP_TEST_COLUMNS', 'MOVE_TOL', 'MOVES', 'switch_moves',
-           'move_counts']
+           'move_counts', 'hard_days', 'day_differences', 'difference_tests']
 
 LEVEL = 0.95
 BLOCK_KINDS = ('first', 'novel', 'return')          # blocked design: switch_kind = the transition
@@ -435,3 +438,45 @@ def move_counts(moves: pd.DataFrame, animals: Sequence[str] | None = None) -> pd
     out['towards_share'] = out['towards'] / out['n_switches'].replace(0, np.nan)
     out.columns.name = None
     return out.reset_index()
+
+
+def hard_days(bias: pd.DataFrame, animals: Sequence[str] | None = None) -> pd.DataFrame:
+    """The Hard days of the daily alternation, from the switch run's ``bias.csv``: one row per mouse and day, with
+    ``day`` (1, 2, … in order), ``kind`` ('laser day' or 'masking day', from the session type), ``distribution`` and
+    ``pse``, the day's criterion (``pse_fixed``: the shape fixed at the mouse's expert-Uniform fit; a laser day on its
+    laser-off trials). ``animals`` keeps those mice only (the table holds both designs and the biased mice: the caller
+    chooses)."""
+    from sound_categorisation.data.cohort import LASER_TYPES
+    cols = ['animal', 'day', 'kind', 'distribution', 'pse']
+    d = bias if animals is None else bias[bias['animal'].isin(list(animals))]
+    if not len(d):
+        return pd.DataFrame(columns=cols)
+    d = d.sort_values(['animal', 'order']).reset_index(drop=True)
+    return d.assign(day=d.groupby('animal').cumcount() + 1,
+                    kind=['laser day' if s in LASER_TYPES else f'{s} day' for s in d['session_type']],
+                    distribution=d['to_distribution'], pse=pd.to_numeric(d['pse_fixed'], errors='coerce'))[cols]
+
+
+def day_differences(days: pd.DataFrame, a: str = 'Hard-A', b: str = 'Hard-B') -> pd.DataFrame:
+    """Per mouse and kind of day, the mean ``pse`` of its ``a`` days less that of its ``b`` days (``hard_days``);
+    columns animal, kind, difference. A mouse without both distributions on a kind of day has no row for it."""
+    wide = days.pivot_table(index=['kind', 'animal'], columns='distribution', values='pse').reindex(columns=[a, b])
+    return (wide[a] - wide[b]).dropna().rename('difference').reset_index()[['animal', 'kind', 'difference']]
+
+
+def difference_tests(differences: pd.DataFrame, normative: pd.DataFrame, a: str = 'Hard-A', b: str = 'Hard-B',
+                     level: float = LEVEL) -> pd.DataFrame:
+    """Per kind of ``differences`` (``day_differences``; any label in ``kind``), over its mice: the mean difference
+    with its t interval (``half_width`` = the ± beside the mean), the t test against 0 (``p_zero``) and against each
+    mouse's normative difference (``p_normative``; ``normative``: ``normative_by_distribution``). Kinds in the
+    table's order."""
+    norm = normative.pivot_table(index='animal', columns='distribution', values='normative')
+    ideal = norm[a] - norm[b]
+    rows = []
+    for kind, g in differences.groupby('kind', sort=False):
+        d = g.set_index('animal')['difference']
+        zero = _paired_row('pse', 'paired t', f'{a} − {b}', d, level=level)
+        gap = _paired_row('pse', 'paired t vs normative', f'{a} − {b}', (d - ideal.reindex(d.index)).dropna(), level=level)
+        rows.append({'kind': kind, 'n': zero['n'], 'mean': zero['mean'], 'half_width': zero['high'] - zero['mean'],
+                     'p_zero': zero['p'], 'normative': float(ideal.reindex(d.index).mean()), 'p_normative': gap['p']})
+    return pd.DataFrame(rows, columns=['kind', 'n', 'mean', 'half_width', 'p_zero', 'normative', 'p_normative'])

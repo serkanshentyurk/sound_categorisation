@@ -7,8 +7,8 @@ Switch report: how fast the criterion follows a change of stimulus distribution,
 The tables, and what each number means, come from ``behaviour.switches``; this module draws the pages and writes
 the run. Writes into ``<run>/switches/``: switches.csv, convergence.csv, sessions.csv, overnight.csv, pre_post.csv
 (blocks: the pooled fits before and after, ``block_convergence``), psychometrics.csv, psychometric_curves.csv,
-bias.csv, animals.csv, per-animal PDFs and summary_switches.pdf. Notebook 13 draws chapter 3's Fig 3.6 from
-one run per cohort.
+bias.csv, animals.csv, per-animal PDFs and summary_switches.pdf. Chapter 3's figures and
+notebooks 12 and 13 read one run per cohort.
 """
 
 from __future__ import annotations

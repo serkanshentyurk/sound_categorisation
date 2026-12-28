@@ -8,9 +8,12 @@ import pytest
 from scipy import stats
 from sound_categorisation.behaviour.switches import (
     GROUP_TEST_COLUMNS,
+    day_differences,
+    difference_tests,
     distribution_fits,
     distribution_tests,
     friedman,
+    hard_days,
     normative_by_distribution,
 )
 
@@ -131,3 +134,30 @@ def test_empty_tables_give_an_empty_result():
     assert distribution_fits(pd.DataFrame()).empty
     assert distribution_tests(distribution_fits(pd.DataFrame())).empty
     assert normative_by_distribution(pd.DataFrame()).empty
+
+
+def test_the_daily_alternation_compares_hard_a_with_hard_b_days():
+    """``hard_days`` numbers each mouse's days and names their kind; ``day_differences`` is the mean of the Hard-A
+    days less that of the Hard-B days, a side bias cancelling; ``difference_tests`` sets it against 0 and the ideal."""
+    rows = []
+    for m, (side, follows) in enumerate([(0.3, 0.02), (-0.1, 0.00), (0.0, 0.04)]):
+        for k in range(8):                                            # A B A B with laser, then A B A B masking
+            a = k % 2 == 0
+            shift = (1 if a else -1) * (follows / 2 if k >= 4 else 0.0)
+            rows.append({'animal': f'M{m}', 'order': 10 + k, 'session_type': 'opto' if k < 4 else 'masking',
+                         'to_distribution': 'Hard-A' if a else 'Hard-B', 'pse_fixed': side + shift})
+    bias = pd.DataFrame(rows).sample(frac=1, random_state=0)
+    days = hard_days(bias, animals=['M0', 'M1', 'M2'])
+    one = days[days['animal'] == 'M0']
+    assert one['day'].tolist() == list(range(1, 9))
+    assert one['kind'].tolist() == ['laser day'] * 4 + ['masking day'] * 4
+    d = day_differences(days)
+    assert d.loc[d['kind'] == 'masking day', 'difference'].round(6).tolist() == [0.02, 0.0, 0.04]
+    assert np.allclose(d.loc[d['kind'] == 'laser day', 'difference'], 0)
+    ideal = normative_by_distribution(_pre_post(['M0', 'M1', 'M2']))
+    row = difference_tests(d[d['kind'] == 'masking day'], ideal).iloc[0]
+    assert row['n'] == 3 and row['mean'] == pytest.approx(0.02) and row['normative'] == pytest.approx(0.18)
+    assert row['half_width'] == pytest.approx(stats.t.ppf(0.975, 2) * 0.02 / np.sqrt(3))
+    assert row['p_zero'] == pytest.approx(stats.ttest_1samp([0.02, 0.0, 0.04], 0).pvalue)
+    assert row['p_normative'] == pytest.approx(stats.ttest_1samp([0.02, 0.0, 0.04], 0.18).pvalue)
+    assert hard_days(bias.iloc[:0]).empty

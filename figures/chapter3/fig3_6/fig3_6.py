@@ -14,20 +14,23 @@
 # ---
 
 # %% [markdown]
-# # Fig 3.6 · How fast the criterion follows: days and blocks
+# # Fig 3.6 · The daily alternation: does the criterion follow the distribution?
 #
-# **Shows.** Notebook 13's figure. After a switch the criterion moves from where it was (0) towards the new
-# distribution's normative criterion (1). A: daily alternation (opto1), the criterion after a day's switch per kind
-# of day, mean over mice and 95 % t interval (running 50-trial windows at the phase's shape, not clipped; laser days
-# on their laser-off trials); grey band: trials 100–300. B: the days as one number per mouse, the mean over trials
-# 100–300, with the mean over mice and its 95 % t interval. C: the blocks (behaviour1) as one number per mouse and
-# direction, the whole block's PSE change as a share of the normative shift, coloured as in Fig 3.5 A.
+# **Shows.** A: the daily alternation (opto1), each clean mouse's midpoint (the criterion at its expert-Uniform shape)
+# on each of its Hard days, Hard-A days red circles and Hard-B days blue squares; laser days on their laser-off trials;
+# dashed: the ideal observer's midpoint. B: per mouse, the midpoint in Hard-A less that in Hard-B, for the blocks
+# (behaviour1, as Fig 3.4 B), the laser days and the masking days, with the mean over mice and its 95 % t interval;
+# dashed: the ideal difference.
 #
-# **Reads.** The `switch_adaptation` runs of both cohorts (`runs.yaml`): `convergence.csv`, `animals.csv`,
-# `pre_post.csv`, `bias.csv`. Mice the bias check flags are left out.
+# **Reads.** The `switch_adaptation` runs of both cohorts (`runs.yaml`): `bias.csv`, `switches.csv`, `animals.csv`,
+# `psychometrics.csv`. Mice the bias check flags are left out.
 #
-# **Caption notes.** The checks print the clean mice and each kind of day's mean with its interval. The blocked curve
-# is not shown: with one switch of each kind per mouse it swings too widely to read.
+# **Caption notes.** The checks print the clean mice, each group's mean ± half its interval with the t tests against 0
+# and against the ideal, every mouse, the daily mice's group tests over all their days (one pooled fit per distribution,
+# as Fig 3.4 B), and the order of the days (not every mouse alternates to the end: say which).
+# Blocks and days are different mice. A block mouse's midpoints are one pooled fit per distribution, a daily mouse's
+# the mean over its days. The mouse named in B is the block mouse furthest from its ideal. The convergence after each
+# day's switch is not shown (notebook 13 has it): mice that ignore the distribution do not get 0 on it.
 
 # %%
 import sys
@@ -36,80 +39,80 @@ from pathlib import Path
 sys.path.insert(0, str(Path.cwd().parents[1]))                  # figures/
 from common import *
 
-from sound_categorisation.behaviour.switches import DAY_KINDS, DIRECTIONS, block_table, t_interval
+from sound_categorisation.behaviour.switches import (day_differences, difference_tests, distribution_fits,
+                                                     distribution_tests, hard_days, normative_by_distribution,
+                                                     wide_switches)
 from sound_categorisation.plotting.behaviour import plot_dots
-from sound_categorisation.plotting.switches import DAY_COLOURS, DIRECTION_COLOURS, plot_day_curves
+from sound_categorisation.plotting.switches import DAY_COLOURS, plot_hard_days
 
 style()
 banner()
 REBUILD = False                       # True: build data/ again from the runs
 DATA = data_dir()
+GROUPS = {'blocks': 'blocks', 'laser day': 'laser\ndays', 'masking day': 'masking\ndays'}
 
 # %% [markdown]
-# ## Build: the clean mice's convergence, per-mouse numbers and blocks
+# ## Build: the clean mice's days, and Hard-A less Hard-B per mouse
 
 # %%
 if needs_build(DATA, REBUILD):
-    from behaviour_runs import biased_mice, read_switches, switch_runs
+    from behaviour_runs import biased_mice, design_of, read_switches, switch_runs
 
     runs = switch_runs()
-    T = read_switches(runs, ('convergence', 'animals', 'pre_post', 'bias'))
-    biased = set(biased_mice(T['bias']))
-    conv = T['convergence']
-    conv = conv[(conv['method'] == 'pinned_running') & (conv['design'] == 'daily') & ~conv['animal'].isin(biased)]
-    animals = T['animals'][~T['animals']['animal'].isin(biased)]
-    blocks = block_table(T['pre_post'][~T['pre_post']['animal'].isin(biased)]) if len(T['pre_post']) else None
-    write_tables(DATA, convergence=conv, animals=animals, blocks=blocks)
-    write_meta(DATA, {f'switch adaptation, {c}': r for c, r in runs.items()}, biased=sorted(biased))
+    T = read_switches(runs, ('switches', 'psychometrics', 'animals', 'bias'))
+    biased = biased_mice(T['bias'])
+    clean = {a: d for a, d in design_of(T['animals']).items() if a not in biased}
+    days = hard_days(T['bias'], animals=[a for a, d in clean.items() if d == 'daily'])
+    fits = distribution_fits(T['psychometrics'], animals=list(clean))
+    blocks = fits[fits['animal'].map(clean) == 'blocked']
+    differences = pd.concat([day_differences(blocks.assign(kind='blocks')), day_differences(days)], ignore_index=True)
+    normative = normative_by_distribution(wide_switches(T['switches']))
+    write_tables(DATA, days=days, differences=differences, normative=normative[normative['animal'].isin(clean)],
+                 daily_fits=fits[fits['animal'].map(clean) == 'daily'])
+    write_meta(DATA, {f'switch adaptation, {c}': r for c, r in runs.items()}, biased=biased)
 
 # %% [markdown]
 # ## Checks: the numbers
 
 # %%
-CONV, ANIMALS = read_table(DATA, 'convergence'), read_table(DATA, 'animals')
-BLOCKS = read_table(DATA, 'blocks', required=False)
-BLOCKS = BLOCKS if BLOCKS is not None else pd.DataFrame(columns=['animal', 'direction', 'block_convergence'])
+DAYS, DIFFERENCES, NORMATIVE, DAILY_FITS = (read_table(DATA, n) for n in ('days', 'differences', 'normative',
+                                                                          'daily_fits'))
 print('left out by the bias check:', read_meta(DATA).get('biased') or 'none')
-DAYS = ANIMALS[ANIMALS['design'] == 'daily']
-DIRS = [d for d in DIRECTIONS if d in set(BLOCKS['direction'])]
-rows = []
-for kind in DAY_KINDS:
-    m, lo, hi, k = t_interval(DAYS.loc[DAYS['switch_kind'] == kind, 'convergence_100_300'])
-    rows.append({'design': 'daily', 'switch': kind, 'measure': 'convergence_100_300', 'mice': k, 'mean': m,
-                 'low': lo, 'high': hi})
-for d in DIRS:
-    m, lo, hi, k = t_interval(BLOCKS.loc[BLOCKS['direction'] == d, 'block_convergence'])
-    rows.append({'design': 'blocked', 'switch': d, 'measure': 'block_convergence', 'mice': k, 'mean': m,
-                 'low': lo, 'high': hi})
-display(pd.DataFrame(rows).round(2))
-print('daily switches of the clean mice, every kind of day:', int(DAYS['n_switches'].sum()), 'over',
-      DAYS['animal'].nunique(), 'mice')
+print(f"daily mice: {sorted(DAYS['animal'].unique())}; block mice: "
+      f"{sorted(DIFFERENCES.loc[DIFFERENCES['kind'] == 'blocks', 'animal'])}")
+TESTS = difference_tests(DIFFERENCES, NORMATIVE)
+display(TESTS.round(4))
+display(DIFFERENCES.pivot(index='animal', columns='kind', values='difference').round(3))
+print('the daily mice over all their days, one pooled fit per distribution, as Fig 3.4 tests the blocks:')
+pooled = distribution_tests(DAILY_FITS, NORMATIVE)
+display(pooled[pooled['stat'] == 'pse'].drop(columns='animals').round(4))
+print('the order of the days (A or B; capital: laser day):')
+letters = DAYS['distribution'].str[-1].where(DAYS['kind'] == 'laser day', DAYS['distribution'].str[-1].str.lower())
+print(DAYS.assign(letter=letters).groupby('animal')['letter'].agg(''.join).to_string())
 
 # %% [markdown]
 # ## Figure
 
 # %%
 fig = plt.figure(figsize=(WIDTH, 2.7))
-grid = fig.add_gridspec(1, 3, width_ratios=[1.4, 0.7, 1.1], wspace=0.55, left=0.1, right=0.96, bottom=0.36,
-                        top=0.93)
-axes = [fig.add_subplot(grid[0, i]) for i in range(3)]
-plot_day_curves(CONV, ax=axes[0])
-axes[0].set_ylim(-1, 2)
-axes[0].legend(frameon=False, loc='upper left', bbox_to_anchor=(-0.05, -0.24), ncol=2)
-kinds = {k: DAYS.loc[DAYS['switch_kind'] == k, 'convergence_100_300'] for k in DAY_KINDS}
-plot_dots(kinds, ax=axes[1], colours=DAY_COLOURS)
-axes[1].set_ylim(-1, 2)
-axes[1].set_ylabel('convergence over\ntrials 100\u2013300')
-axes[1].set_xticks(range(len(kinds)), [k.replace(' ', '\n') for k in kinds])
-blocks = {d: BLOCKS.loc[BLOCKS['direction'] == d, 'block_convergence'] for d in DIRS}
-plot_dots(blocks, ax=axes[2], colours=DIRECTION_COLOURS)
-axes[2].set_xticks(range(len(DIRS)), [d.replace(' → ', '\n→ ') for d in DIRS])
-axes[2].set_ylabel('share of the normative\nshift (whole block)')
-for ax in axes[1:]:
-    ax.axhline(1, ls='--', color='black', lw=0.7)
-    ax.axhline(0, color='0.6', lw=0.6)
-for ax, text in zip(axes, 'ABC'):
-    letter(ax, text, x=-0.2 if text == 'A' else -0.4)
+grid = fig.add_gridspec(1, 2, width_ratios=[1.6, 1.0], wspace=0.35, left=0.1, right=0.97, bottom=0.28, top=0.9)
+axes = [fig.add_subplot(grid[0, i]) for i in range(2)]
+plot_hard_days(DAYS, NORMATIVE, ax=axes[0])
+axes[0].legend(frameon=False, loc='upper center', bbox_to_anchor=(0.5, -0.2), ncol=3)
+kinds = {k: DIFFERENCES[DIFFERENCES['kind'] == k].sort_values('difference') for k in GROUPS}
+plot_dots({k: d['difference'] for k, d in kinds.items()}, ax=axes[1], colours=DAY_COLOURS)
+axes[1].axhline(0, color='0.6', lw=0.6, zorder=0)
+ideal = TESTS['normative'].mean()
+axes[1].axhline(ideal, ls='--', color='black', lw=0.9, zorder=0)
+axes[1].text(2.55, ideal, 'ideal', ha='right', va='bottom')
+blocks = kinds['blocks'].reset_index(drop=True)
+far = (blocks['difference'] - ideal).abs().idxmax()              # the block mouse furthest from the ideal, by name
+axes[1].annotate(blocks.loc[far, 'animal'], (np.linspace(-0.15, 0.15, len(blocks))[far], blocks.loc[far, 'difference']),
+                 xytext=(4, 0), textcoords='offset points', va='center', fontsize=6)
+axes[1].set_xticks(range(len(GROUPS)), [f'{g}\n({len(kinds[k])} mice)' for k, g in GROUPS.items()])
+axes[1].set_ylabel('Hard-A \u2212 Hard-B midpoint')
+letter(axes[0], 'A', x=-0.12)
+letter(axes[1], 'B', x=-0.24)
 shrink(fig)
 
 # %%
