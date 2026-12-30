@@ -83,7 +83,7 @@ Building needs the runs on this machine (`sc-fetch results ...`). Figs 4.1 and 5
 | `chapter3/fig3_5` | inside the blocks: the drift session by session, convergence measured as in the lab manuscript, overnight | either |
 | `chapter3/fig3_6` | the daily alternation: the midpoint day by day, Hard-A − Hard-B per mouse for blocks, laser days and masking days against the ideal | either |
 | `chapter4/fig4_1` | C–E: BE and SC on one trial, their update matrices at the median fits (A–B are drawings) | `sound_cat_disrnn` or `sound_cat` |
-| `chapter4/fig4_2` | the range check: the mice against what BE and SC simulate under both priors, and what the wider prior costs (`sc-sbi-range` on the split-1 run) | either |
+| `chapter4/fig4_2` | the range check: the mice against what BE and SC simulate with the first and the final ranges, and what the wider ranges cost (`sc-sbi-range` on the split-1 run) | either |
 | `chapter4/fig4_3` | the pooled network's calibration (SBC) and coverage (the validation run's tables) | either |
 | `chapter4/fig4_4` | parameter recovery and the confusion matrices of the voters and the consensus (the validation run's tables) | either |
 | `chapter4/fig4_5` | the calls: each call's matrices, the shares on both splits; `fig4_5_split2` | either |
@@ -97,7 +97,7 @@ Building needs the runs on this machine (`sc-fetch results ...`). Figs 4.1 and 5
 | `chapter6/fig6_4` | the trial after a laser trial against complete blocking under BE and SC (the blocked-update run) | either |
 | `chapter6/fig6_5` | Hard-A and Hard-B days, laser-on − laser-off trials per mouse with the margins (the opto-contrasts run) | either |
 | `appendix/figA_sweep` | the sweep: fit and open bottlenecks against the strength | either |
-| `appendix/figA_overfitting` | round-1 training curves of six one-mouse networks | either |
+| `appendix/figA_overfitting` | held-back likelihood of five one-mouse networks against the bottleneck strength | either |
 | `appendix/figA_conditional` | conditional psychometric curves by call | either |
 | `appendix/figA_parameters` | BE and SC parameters per mouse, by call | either |
 | `appendix/figA_per_mouse` | Appendix F, a page each: every expert mouse's binned choices and psychometric fit (`_psychometrics`), its update matrix after correct trials (`_matrices`) (the snapshot) | either |

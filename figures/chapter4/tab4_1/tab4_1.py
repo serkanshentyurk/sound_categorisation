@@ -65,16 +65,16 @@ display(pd.concat({SPLITS[s]: c.set_index('id')['Consensus'] for s, c in CALLS.i
 # %%
 contested = any(t['contested'].fillna(False).astype(bool).any() for t in CALLS.values() if 'contested' in t)
 CAPTIONS = {
-    'session': (r"Model identification per mouse on split 1 (each mouse's sessions in two contiguous folds). For "
-                r"each method, BE's and SC's mean held-out update-matrix error ($\times 10^{-3}$) and the $p$-value "
-                r'of their paired Wilcoxon test over seeds (grid search) or posterior-resampling repeats (pooled '
-                r'SBI); the lower error is bold where $p < 0.05$. Call: the consensus (at least one significant '
-                r'vote, and a majority of the significant votes); Tied, as many significant votes each way; '
-                r'Unclear, no significant vote'
-                + (r'; $^\dagger$, a significant vote against the call' if contested else '')
-                + r'. The $p$-values cover simulation noise, not the choice of sessions.'),
-    'last': (r'Model identification per mouse on split 2 (its last session held out), as in '
-             r'Table~\ref{tab:calls}.')}
+    'session': (r'\textbf{The call of each mouse, split 1.} The models were fitted to one half of the sessions and '
+                r"tested on the other half, and the reverse. For grid search and SBI (``Pooled SBI''), the columns BE "
+                r'and SC give the mean error of the update matrix in the sessions held out ($\times 10^{-3}$), and $p$ '
+                r'is from a paired Wilcoxon test over the 16 or 64 repeats. The lower error is bold where $p < 0.05$, '
+                r'which counts as a vote. Call: BE or SC if at least one method voted and the other did not disagree. '
+                r'Unclear: no vote.'
+                + (r' $^\dagger$: a vote against the call.' if contested else '')
+                + r' The $p$-values cover the noise of the simulations, not the choice of the sessions.'),
+    'last': (r'\textbf{The call of each mouse, split 2.} As Table~\ref{tab:calls}, but the models were fitted to all '
+             r'sessions except the last and tested on the last one. Tied: the two methods voted for different models.')}
 for s, name, label in (('session', 'tab4_1', 'tab:calls'), ('last', 'tab4_1_split2', 'tab:calls_split2')):
     tex = calls_latex({SPLITS[s]: CALLS[s]}, label_header=None, caption=CAPTIONS[s], label=label,
                       call_names=CALL_NAMES)

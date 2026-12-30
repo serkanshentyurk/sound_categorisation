@@ -26,12 +26,10 @@
 # blocked-update summary (Fig 6.4). **Writes** `tab2_1.tex`: in Overleaf, `\input{tab2_1}` where the table goes.
 #
 # **Caption notes** are in the caption below. The checks list every cell's mice and any mouse whose genotype in a
-# run differs from the snapshot's; a mouse that `config.yaml` lists but the snapshot lacks is named there too. A mouse
-# that `config.yaml` leaves out of every analysis (`custom.excluded_animals`) is in no row; the caption names it, with
-# the reason `config.yaml` gives.
+# run differs from the snapshot's. A mouse that `config.yaml` leaves out of every analysis (`custom.excluded_animals`)
+# or that the snapshot lacks is in no row; the caption names it, and the checks give the reason.
 
 # %%
-import re
 import sys
 from pathlib import Path
 
@@ -44,12 +42,13 @@ DATA = data_dir()
 COHORTS = {'behaviour1-cohort': 'behaviour1', 'opto1-cohort': 'opto1'}     # config.yaml's cohorts, in column order
 GENOTYPE_NAMES = {'het': 'HET', 'wt': 'WT'}
 HARD = ('Hard-A', 'Hard-B')
-ROWS = {'cohort': 'With data',                                  # the table's rows; the data has two more sets,
-        'expert': 'Expert Uniform (ch. 3--5)',                  # laser_hard_a and laser_hard_b, for the checks
-        'switches': 'Distribution switches (ch. 3)',
-        'laser_uniform': 'Laser at PPC, Uniform (ch. 6)',
-        'laser_hard': 'Laser at PPC, Hard (ch. 6)',
-        'blocked_update': 'Blocked-update test (ch. 6)'}
+ROWS = {'cohort': 'Mice with data',                             # the table's rows; the data has two more sets,
+        'expert': r'Expert sessions on Uniform (Chapters~\ref{chap:behaviour} to~\ref{chap:networks})',   # laser_hard_a
+        'switches': r'Hard-A and Hard-B (Chapter~\ref{chap:behaviour})',              # and laser_hard_b, for the checks
+        'laser_uniform': r'Laser at PPC, Uniform (Chapter~\ref{chap:ppc})',
+        'laser_hard': r'Laser at PPC, Hard-A or Hard-B (Chapter~\ref{chap:ppc})',
+        'blocked_update': r'Test of blocked updates (Chapter~\ref{chap:ppc})'}
+COHORT_NAMES = {'behaviour1-cohort': 'Behaviour cohort', 'opto1-cohort': 'Optogenetics cohort'}   # in the table's head
 
 # %% [markdown]
 # ## Build: each set's mice, counted by cohort and genotype
@@ -121,36 +120,28 @@ print('left out of every analysis by config.yaml:',
 # ## Table
 
 # %%
-CAPTION = (r'Mice per cohort and genotype, and how many each analysis used. HET, heterozygous VGAT-ChR2-EYFP (ChR2 '
-           r'active); WT, wild type (light-delivery control). behaviour1, behaviour only, before the optogenetic '
-           r"experiments; opto1, the optogenetics cohort. With data: the cohort's mice with sessions in the data. "
-           r'Expert Uniform: mice with at least four expert Uniform sessions without light (at least 70\,\% correct '
-           r'and 250 trials), as in Figs~3.1--3.2 and chapters~4--5. Distribution switches: the mice of '
-           r'Figs~3.3--3.6 (Hard blocks in behaviour1, daily alternation in opto1). Laser at PPC: mice with '
-           r'laser-trial contrasts at PPC on that distribution (Figs~6.1 and 6.5; Hard, Hard-A or Hard-B). '
-           r'Blocked-update test: the mice of Fig.~6.4.')
-
-
-def tex(text) -> str:
-    """``config.yaml``'s words as LaTeX text: & % $ # _ { } escaped."""
-    return re.sub(r'([&%$#_{}])', r'\\\1', str(text))
-
-
-if LEFT_OUT:                          # each with config.yaml's reason
-    CAPTION += (' Left out of every analysis, and of this table: '
-                + ', '.join(f'{a} ({COHORTS.get(c, c)}; {tex(reason)})'
-                            for a, (c, reason) in LEFT_OUT.items()) + '.')
+CAPTION = (r'\textbf{Number of mice in each cohort and analysis.} HET mice have ChR2 in their inhibitory neurons, WT '
+           r'mice do not. Mice with expert sessions have at least four expert sessions on Uniform '
+           r'(Section~\ref{sec:selection}). In the behaviour cohort, the Hard distributions came in blocks of sessions. '
+           r'In the optogenetics cohort, they alternated every day (Section~\ref{sec:designs}). The last row is the test '
+           r'that uses models that do not learn from laser trials (Fig.~\ref{fig:6_4}).')
+absent = read_meta(DATA).get('absent_from_snapshot') or {}      # {cohort: its mice without data}
+missing = sorted({*LEFT_OUT, *(a for animals in absent.values() for a in animals)}, reverse=True)
+if missing:
+    CAPTION += f" {' and '.join(missing)} {'are' if len(missing) > 1 else 'is'} not included."
 pairs = list(dict.fromkeys(zip(COUNTS['cohort'], COUNTS['genotype'])))
 groups = list(dict.fromkeys(c for c, _ in pairs))
 n = COUNTS.set_index(['set', 'cohort', 'genotype'])['n']
 head, rules, column = [''], [], 2
 for c in groups:
     width = sum(cohort == c for cohort, _ in pairs)
-    head.append(rf'\multicolumn{{{width}}}{{c}}{{{COHORTS.get(c, c)}}}')
+    name = COHORT_NAMES.get(c, c)
+    head.append(rf'\multicolumn{{{width}}}{{c}}{{{name}}}' if width > 1 else name)
     rules.append(rf'\cmidrule(lr){{{column}-{column + width - 1}}}')
     column += width
 lines = [r'\begin{table}[htbp]', r'\centering', r'\small', rf'\caption{{{CAPTION}}}', r'\label{tab:mice}',
-         r'\begin{tabular}{l' + 'r' * (len(pairs) + 1) + '}', r'\toprule', ' & '.join(head) + r' & \\',
+         r'\setlength{\tabcolsep}{4pt}', r'\begin{tabular}{l' + 'c' * (len(pairs) + 1) + '}', r'\toprule',
+         ' & '.join(head) + r' & \\',
          ''.join(rules), ' & ' + ' & '.join(GENOTYPE_NAMES.get(g, g) for _, g in pairs) + r' & All \\', r'\midrule']
 for i, (key, label) in enumerate(ROWS.items()):
     values = [int(n.get((key, c, g), 0)) for c, g in pairs]

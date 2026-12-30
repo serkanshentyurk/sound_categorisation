@@ -72,8 +72,12 @@ Pooled statistics, 1,000 draws per model, Uniform, training configuration:
 | `manuscript` | 0.99 | 0.92 (36 draws) | 0.99 | 1.00 (777) |
 | `learning` | 0.86 | 0.59 (114) | 0.89 | 0.96 (571) |
 
-Under `learning` a BE draw that passes the accuracy rule is called BE little more often than a coin
-would. The confusion sits where BE learns slowly: among BE draws with a pooled accuracy of 0.70 to
+Read the two columns of passing draws with care. The classifier learns from every draw, and among the draws that pass
+there are about five SC for each BE under `learning`, so it leans towards SC there. A classifier that learns from 500
+passing draws of each model calls 99 % of BE and 99 % of SC draws right under `manuscript`, and 85 % and 81 % under
+`learning` (`checks/be_or_sc_equal_numbers.py`, December 2026).
+
+The confusion sits where BE learns slowly: among BE draws with a pooled accuracy of 0.70 to
 0.83, those with `eta_learning` below 0.05 were called BE 34 to 46 % of the time, those above 0.15,
 86 %. An accurate BE needs a stable boundary, and a stable boundary leaves no trial-to-trial trace: on
 a stationary distribution it is then the same observer as a slowly updating SC. This is a limit of

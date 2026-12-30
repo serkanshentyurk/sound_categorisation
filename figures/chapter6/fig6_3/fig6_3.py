@@ -17,13 +17,14 @@
 # # Fig 6.3 · The light itself: WT mice, and the ALM sessions
 #
 # **Shows.** Expert Uniform, light-on − light-off trials on every session set that carries light: PPC laser sessions,
-# PPC masking sessions (blue light, no laser; their flagged trials against the rest), and laser at ALM, unilateral and
-# bilateral. A: the change in the signal-detection criterion c (positive: towards A); B: the change in sensitivity d′.
-# One dot per mouse with its 95 % trial-bootstrap interval, WT left and HET right in each set; bar: the genotype's
-# median. A WT mouse has no opsin, so every WT dot is what the light (and anything that comes with it) does; a HET dot
-# at PPC adds the silencing, and at ALM the silencing of ALM. C: the WT mice on PPC laser sessions, P(choice B)
-# light-on − light-off per stimulus bin (8 bins of equal trial counts), one line per mouse and their mean: a criterion
-# shift moves every bin by about the same amount.
+# PPC masking sessions (blue light, no laser; their flagged trials against the rest), and laser on one side of ALM.
+# The sessions with laser on both sides of ALM are not drawn (reaction times were not analysed, thesis section 2.7);
+# the checks still print them. A: the change in the signal-detection criterion c (positive: towards A); B: the change
+# in sensitivity d′. One dot per mouse with its 95 % trial-bootstrap interval, WT left and HET right in each set; bar:
+# the genotype's median. A WT mouse has no opsin, so every WT dot is what the light (and anything that comes with it)
+# does; a HET dot at PPC adds the silencing, and at ALM the silencing of ALM. C: the WT mice on PPC laser sessions,
+# P(choice B) light-on − light-off per stimulus bin (8 bins of equal trial counts), one line per mouse and their mean:
+# a criterion shift moves every bin by about the same amount.
 #
 # **Reads.** The `light_artefact` run (`runs.yaml`), Uniform: each mouse's `light_contrasts.csv` and
 # `choice_by_bin.csv`, and the group folder's `group_tests.csv` (WT against HET per set, printed in the checks).
@@ -71,6 +72,7 @@ if needs_build(DATA, REBUILD):
 LIGHT, BINS = read_table(DATA, 'light'), read_table(DATA, 'bins')
 TESTS = read_table(DATA, 'tests', required=False)
 SETS = [s for s in LIGHT_SETS if s in set(LIGHT['kind'])]
+DRAWN = [s for s in SETS if s != 'alm_bi']                       # printed below, not drawn: laser on both sides of ALM
 TRIALS = LIGHT[LIGHT['unit'] == 'trials']
 print('mice per set:')
 display(TRIALS.drop_duplicates(['animal', 'kind']).groupby(['kind', 'genotype'])['animal'].agg(['count', list]))
@@ -94,7 +96,7 @@ grid = fig.add_gridspec(2, 2, height_ratios=[1.0, 0.9], hspace=0.6, wspace=0.3, 
                         bottom=0.1)
 for col, (stat, label) in enumerate((('criterion', 'Δ criterion c'), ('dprime', 'Δ d′'))):
     ax = fig.add_subplot(grid[0, col])
-    plot_set_dots(TRIALS[TRIALS['stat'] == stat], SETS, ax=ax)
+    plot_set_dots(TRIALS[TRIALS['stat'] == stat], DRAWN, labels={'alm_uni': 'ALM\none side'}, ax=ax)
     ax.set_ylabel(f'{label}, light-on − off')
     letter(ax, 'AB'[col], x=-0.17)
 ax = fig.add_subplot(grid[1, 0])

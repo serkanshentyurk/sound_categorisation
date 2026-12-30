@@ -3,6 +3,17 @@
 
 ## Unreleased
 
+- **The thesis's final labels and captions (30 December 2026).** No number changes, and every figure draws from the
+  `data/` that is there. Fig 4.2 calls the priors as the thesis does, first and final ranges (`LABELS`; the data and the
+  package keep `manuscript` and `learning`). Tables 2.1 and 4.1 write the thesis's captions and row names. Fig 6.3 leaves
+  out the sessions with laser on both sides of ALM, which its checks still print. The notes of the appendix's
+  overfitting figure say what its x axis is. `checks/sbi_statistics_final_ranges.py` repeats the choice of the ten SBI
+  statistics on the mice that the networks learned from. `sc-feature-selection` simulates others: always the first
+  ranges, and BE and SC from their default state, on an axis from -1 to 1 and without burn-in, where BE is far more
+  accurate (docs/runs.md). Only the choice of the statistics rests on it.
+  docs/prior_variants.md now says how to read Fig 4.2 C's passing draws: the classifier learns from every draw and leans
+  towards SC there. `checks/be_or_sc_equal_numbers.py` gives the shares for equally many of each: 99 % for both models
+  under the first ranges, 85 % (BE) and 81 % (SC) under the final ones.
 - **Fig 3.4 opens with one mouse's curves (28 December 2026).** No number changes. A new panel A draws an example mouse's
   choices and its psychometric curves on Uniform, Hard-A and Hard-B (`plotting.switches.plot_distribution_curves`); the
   old panels A-C are now B-D. The example is the unbiased mouse with the largest Hard-A less Hard-B midpoint, chosen by

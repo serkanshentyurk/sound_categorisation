@@ -14,7 +14,7 @@
 # ---
 
 # %% [markdown]
-# # Fig 4.2 · The mice against what BE and SC simulate, under both priors
+# # Fig 4.2 · The mice against what BE and SC simulate, with the first and the final ranges
 #
 # **Shows.** The range check (`sc-sbi-range`): each mouse's pooled statistics (its model-identification sessions,
 # Uniform) placed among each model's simulations at the networks' training configuration, 2,000 prior draws per model
@@ -30,7 +30,9 @@
 # **Caption notes.** A model covers a mouse when no statistic is outside and a simulation lies nearby. A mouse that
 # truly comes from a model still has each statistic outside one time in a hundred, so about one such mouse in ten
 # (12 statistics) is not counted as covered. The classifier (gradient boosting on the same statistics) stands in for
-# what a network could tell apart; it is not the network. The `learning` prior is the one the networks are trained on.
+# what a network could tell apart; it is not the network. The figure calls the priors as the thesis does (`LABELS`):
+# `manuscript` is the first ranges, which are not the lab manuscript's, and `learning` the final ones, which the
+# networks are trained on.
 
 # %%
 import json
@@ -43,6 +45,7 @@ from model_runs import *
 
 from sound_categorisation.inference.prior_range import cover_table, outside_counts
 from sound_categorisation.models.priors import PRIOR_VARIANTS
+from sound_categorisation.plotting import prior_range
 from sound_categorisation.plotting.prior_range import plot_outside_counts, plot_range_cover, plot_recognised
 
 style()
@@ -51,6 +54,7 @@ REBUILD = False                       # True: build data/ again from the runs
 DATA = data_dir()
 REP = 'pooled'                        # the network that votes
 NAMES = {'n_sessions': 'sessions', 'n_valid_trials': 'valid trials'}      # the rest: '_' as a space
+LABELS = {'manuscript': 'first', 'learning': 'final'}                     # the priors' names in the thesis
 
 # %% [markdown]
 # ## Build: the range tables of both priors, the called mice only
@@ -98,11 +102,13 @@ display(COUNTS.pivot_table(index='feature', columns=['prior', 'model'], values='
 # ## Figure
 
 # %%
-counts = COUNTS.assign(feature=COUNTS['feature'].map(lambda f: NAMES.get(f, f.replace('_', ' '))))
+prior_range.PRIOR_COLOURS.update({name: prior_range.PRIOR_COLOURS[p] for p, name in LABELS.items()})
+cover, counts, told = (t.assign(prior=t['prior'].map(LABELS)) for t in (COVER, COUNTS, TOLD))
+counts = counts.assign(feature=counts['feature'].map(lambda f: NAMES.get(f, f.replace('_', ' '))))
 fig = plt.figure(figsize=(WIDTH, 0.13 * COVER['animal_id'].nunique() + 1.1))
 grid = fig.add_gridspec(1, 3, wspace=0.8, left=0.07, right=0.96, top=0.88)
 ax = fig.add_subplot(grid[0, 0])
-plot_range_cover(COVER, ax=ax)
+plot_range_cover(cover, ax=ax)
 ax.set_title('per mouse', pad=10)
 letter(ax, 'A', x=-0.3)
 ax = fig.add_subplot(grid[0, 1])
@@ -110,8 +116,10 @@ plot_outside_counts(counts, ax=ax)
 ax.set_title('per statistic', pad=10)
 letter(ax, 'B', x=-0.75)
 ax = fig.add_subplot(grid[0, 2])
-plot_recognised(TOLD, ax=ax)
-ax.legend(*legend_handles(ax), frameon=False, loc='upper center', bbox_to_anchor=(0.5, -0.12))
+plot_recognised(told, ax=ax)
+handles, names = legend_handles(ax)
+ax.legend(handles, [t.replace('prior', 'ranges') for t in names], frameon=False,
+          loc='upper center', bbox_to_anchor=(0.5, -0.12))
 ax.set_title('the models told apart', pad=10)
 letter(ax, 'C', x=-0.3)
 shrink(fig)

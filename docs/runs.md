@@ -381,6 +381,11 @@ remade.
 
 `SBI_STATS` (`settings.py`) is set by hand from these outputs; the networks are trained on that vector.
 
+The command does not simulate the mice that the networks are trained on. It draws from the first, narrower ranges
+(`manuscript`) whatever `SBI_PRIOR` says, and it starts BE and SC from their default state, on an axis from -1 to 1 and
+without the 1,000 trials of burn-in that every fit uses. BE is far more accurate that way. For the training set's own
+mice use `python checks/sbi_statistics_final_ranges.py OUT_FOLDER` (thesis, appendix on the summary statistics).
+
 ## The pretrained networks on any animals
 
 ### `sc-sbi-pretrained`
